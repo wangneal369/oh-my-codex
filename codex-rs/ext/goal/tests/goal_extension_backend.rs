@@ -8,7 +8,6 @@ use std::sync::PoisonError;
 use std::sync::Weak;
 use std::time::Duration;
 
-use omc_analytics::AnalyticsEventsClient;
 use omc_extension_api::ExtensionData;
 use omc_extension_api::ExtensionEventSink;
 use omc_extension_api::ExtensionRegistryBuilder;
@@ -1660,8 +1659,6 @@ async fn installed_tools_with_start(
     install_with_backend(
         &mut builder,
         runtime,
-        AnalyticsEventsClient::disabled(),
-        /*metrics_client*/ None,
         Weak::new(),
         goal_service,
         |_| GoalExtensionConfig {
@@ -1720,8 +1717,6 @@ impl GoalExtensionHarness {
         install_with_backend(
             &mut builder,
             runtime,
-            AnalyticsEventsClient::disabled(),
-            /*metrics_client*/ None,
             Weak::new(),
             Arc::clone(&goal_service),
             |_| GoalExtensionConfig {

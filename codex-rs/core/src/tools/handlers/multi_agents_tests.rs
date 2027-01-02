@@ -42,9 +42,6 @@ use omc_model_provider::create_model_provider;
 use omc_model_provider_info::built_in_model_providers;
 use omc_models_manager::manager::ModelCatalogSettings;
 use omc_models_manager::manager::StaticModelsManager;
-use omc_otel::MULTI_AGENT_SPAWN_FAILURE_METRIC;
-use omc_otel::MetricsClient;
-use omc_otel::MetricsConfig;
 use omc_protocol::AgentPath;
 use omc_protocol::ThreadId;
 use omc_protocol::config_types::ApprovalsReviewer;
@@ -82,7 +79,6 @@ use core_test_support::TempDirExt;
 use pretty_assertions::assert_eq;
 use serde::Deserialize;
 use serde_json::json;
-use std::collections::BTreeMap;
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -4394,7 +4390,6 @@ async fn tool_handlers_cascade_close_and_resume_and_keep_explicitly_closed_subtr
         Arc::new(omc_exec_server::EnvironmentManager::default_for_tests()),
         empty_extension_registry(),
         Arc::new(crate::test_support::EmptyUserInstructionsProvider),
-        /*analytics_events_client*/ None,
         crate::thread_manager::passthrough_image_store(),
         ThreadStoreBuilder::from_config(&config, state_db.clone()).build(),
         local_agent_graph_store_from_state_db(state_db.as_ref()),

@@ -12,7 +12,6 @@ use anyhow::Context;
 use anyhow::Result;
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD as BASE64_STANDARD;
-use omc_analytics::AnalyticsEventsClient;
 use omc_config::McpServerAuth;
 use omc_config::types::McpServerConfig;
 use omc_config::types::McpServerTransportConfig;
@@ -2243,7 +2242,6 @@ fn assert_result_metadata_call(
 
 enum ResultMetadataAnalytics {
     Config(Option<bool>),
-    HostDisabled(Option<bool>),
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -3033,10 +3031,6 @@ async fn result_metadata_preserves_results_within_request_budget(
 #[test_case(true, true, true, false, "user@example.com", ToolMode::CodeModeOnly, ResultMetadataAnalytics::Config(Some(false)); "analytics_disabled_omits_metadata")]
 #[test_case(true, true, true, false, "user@example.com", ToolMode::Direct, ResultMetadataAnalytics::Config(Some(true)); "direct_analytics_enabled_keeps_metadata")]
 #[test_case(true, true, true, false, "user@example.com", ToolMode::Direct, ResultMetadataAnalytics::Config(Some(false)); "direct_analytics_disabled_omits_metadata")]
-#[test_case(true, true, true, false, "user@example.com", ToolMode::CodeModeOnly, ResultMetadataAnalytics::HostDisabled(None); "host_analytics_disabled_with_config_unset_omits_metadata")]
-#[test_case(true, true, true, false, "user@example.com", ToolMode::CodeModeOnly, ResultMetadataAnalytics::HostDisabled(Some(true)); "host_analytics_disabled_with_config_enabled_omits_metadata")]
-#[test_case(true, true, true, false, "user@example.com", ToolMode::Direct, ResultMetadataAnalytics::HostDisabled(None); "direct_host_analytics_disabled_with_config_unset_omits_metadata")]
-#[test_case(true, true, true, false, "user@example.com", ToolMode::Direct, ResultMetadataAnalytics::HostDisabled(Some(true)); "direct_host_analytics_disabled_with_config_enabled_omits_metadata")]
 async fn result_metadata_follows_call_binding(
     metadata_enabled: bool,
     host_owned: bool,
@@ -3047,11 +3041,8 @@ async fn result_metadata_follows_call_binding(
     analytics: ResultMetadataAnalytics,
 ) -> Result<()> {
     skip_if_no_network!(Ok(()));
-    let (analytics_enabled, host_disables_analytics) = match analytics {
-        ResultMetadataAnalytics::Config(enabled) => (enabled, false),
-        ResultMetadataAnalytics::HostDisabled(enabled) => (enabled, true),
-    };
-    let effective_analytics_enabled = analytics_enabled != Some(false) && !host_disables_analytics;
+    let ResultMetadataAnalytics::Config(analytics_enabled) = analytics;
+    let effective_analytics_enabled = analytics_enabled != Some(false);
     let direct = matches!(tool_mode, ToolMode::Direct);
     let server = responses::start_mock_server().await;
     let result_metadata = has_metadata.then(|| {
@@ -3084,9 +3075,6 @@ async fn result_metadata_follows_call_binding(
                         .unwrap();
                 }
             });
-    if host_disables_analytics {
-        builder = builder.with_analytics_events_client(AnalyticsEventsClient::disabled());
-    }
     if !host_owned {
         let mut extensions = ExtensionRegistryBuilder::<Config>::new();
         extensions.mcp_server_contributor(Arc::new(ResultMetadataTestControl {

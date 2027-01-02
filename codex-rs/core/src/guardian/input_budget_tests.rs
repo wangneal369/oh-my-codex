@@ -4,7 +4,6 @@ use super::*;
 use crate::guardian::GuardianInput;
 use crate::guardian::ShadowTranscript;
 use crate::guardian::prompt::CollectedGuardianPrompt;
-use omc_analytics::GuardianReviewSessionKind;
 use omc_features::Feature;
 use omc_guardian_context::ContextBudgeting;
 use omc_guardian_context::ContextPresentation;
@@ -13,12 +12,10 @@ use omc_guardian_context::GuardianToolDescriptions;
 use omc_guardian_context::PlannedAction;
 use omc_guardian_context::PlannedActionKind;
 use omc_guardian_context::SectionHistory;
-use omc_guardian_context::TruncationObservation;
+use omc_guardian_reviewer::GuardianReviewSessionKind;
 use omc_guardian_reviewer::GuardianReviewState;
 use omc_guardian_reviewer::ReviewerSelection;
 use omc_login::CodexAuth;
-use omc_otel::MetricsClient;
-use omc_otel::MetricsConfig;
 use omc_protocol::error::CodexErrorDetails;
 use omc_protocol::models::FunctionCallOutputPayload;
 use omc_protocol::protocol::CodexErrorInfo;
@@ -111,7 +108,6 @@ async fn cancelled_startup_does_not_record_unselected_review_evidence() {
                 /*warmup_claim*/ Arc::default(),
                 std::time::Instant::now(),
                 crate::client::WEBSOCKET_CONNECT_TIMEOUT,
-                /*producer_span_link*/ None,
             ),
         )
         .await;

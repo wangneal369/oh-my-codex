@@ -68,32 +68,6 @@ impl ChatWidget {
         self.refresh_status_surfaces();
     }
 
-    pub(super) fn collect_runtime_metrics_delta(&mut self) {
-        if let Some(delta) = self.session_telemetry.runtime_metrics_summary() {
-            self.apply_runtime_metrics_delta(delta);
-        }
-    }
-
-    pub(super) fn apply_runtime_metrics_delta(&mut self, delta: RuntimeMetricsSummary) {
-        let should_log_timing = has_websocket_timing_metrics(delta);
-        self.turn_runtime_metrics.merge(delta);
-        if should_log_timing {
-            self.log_websocket_timing_totals(delta);
-        }
-    }
-
-    pub(super) fn log_websocket_timing_totals(&mut self, delta: RuntimeMetricsSummary) {
-        if let Some(label) = history_cell::runtime_metrics_label(delta.responses_api_summary()) {
-            self.add_plain_history_lines(vec![
-                vec!["• ".dim(), format!("WebSocket timing: {label}").dark_gray()].into(),
-            ]);
-        }
-    }
-
-    pub(super) fn refresh_runtime_metrics(&mut self) {
-        self.collect_runtime_metrics_delta();
-    }
-
     // Raw reasoning uses the same flow as summarized reasoning
 
     pub(super) fn on_task_started(&mut self) {
@@ -114,8 +88,6 @@ impl ChatWidget {
         if self.plan_stream_controller.take().is_some() {
             self.request_pending_usage_output_insertion_after_stream_shutdown();
         }
-        self.turn_runtime_metrics = RuntimeMetricsSummary::default();
-        self.session_telemetry.reset_runtime_metrics();
         self.bottom_pane.clear_quit_shortcut_hint();
         self.quit_shortcut_expires_at = None;
         self.quit_shortcut_key = None;
@@ -177,20 +149,9 @@ impl ChatWidget {
         self.finish_pending_tools();
         self.flush_unified_exec_wait_streak();
         self.flush_completed_tool_activity();
-        if !from_replay {
-            self.collect_runtime_metrics_delta();
-        }
-        let runtime_metrics = (!from_replay && !self.turn_runtime_metrics.is_empty())
-            .then_some(self.turn_runtime_metrics);
         if let Some(completion) = completion {
-            self.add_to_history(completion.with_runtime_metrics(runtime_metrics));
-        } else if let Some(runtime_metrics) = runtime_metrics {
-            self.add_to_history(history_cell::FinalMessageSeparator::new(
-                /*elapsed_seconds*/ None,
-                Some(runtime_metrics),
-            ));
+            self.add_to_history(completion);
         }
-        self.turn_runtime_metrics = RuntimeMetricsSummary::default();
         if !from_replay {
             self.request_status_line_branch_refresh();
             self.request_status_line_git_summary_refresh();

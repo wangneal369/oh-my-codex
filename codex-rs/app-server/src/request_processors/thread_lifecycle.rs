@@ -594,12 +594,7 @@ async fn start_listener(
                     };
 
                     if let Some(worker) = &turn_cost_worker {
-                        worker.observe_event(
-                            conversation_id,
-                            config.as_ref(),
-                            &event,
-                            || conversation.session_telemetry(),
-                        );
+                        worker.observe_event(conversation_id, config.as_ref(), &event);
                     }
 
                     // Track the event before emitting any typed translations

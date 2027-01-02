@@ -277,16 +277,6 @@ impl PreparedGuardianContext {
             thread_instructions: inherited.thread,
             ..context
         };
-        crate::session::emit_subagent_session_started(
-            &self.parent.services.analytics_events_client,
-            self.parent.app_server_client_metadata().await,
-            session.session_id(),
-            session.thread_id(),
-            Some(self.parent.thread_id()),
-            session.thread_config_snapshot().await,
-            SubAgentSource::Other(GUARDIAN_REVIEWER_NAME.to_owned()),
-            /*resumed_created_at*/ None,
-        );
         GuardianReviewSession {
             session,
             io,
@@ -352,7 +342,6 @@ impl ReviewerRequest for PreparedReview {
         let mut result = Box::pin(run_review_on_session(
             session,
             &self.params,
-            kind,
             self.params.deadline,
         ))
         .await;
@@ -391,10 +380,8 @@ impl ReviewerRequest for PreparedReview {
                 && result.outcome.is_recovered_denial()
             {
                 // Keep the first denial and the interrupted turn's rollback or discard.
-                result.analytics.verdict_validated_at = Some(std::time::Instant::now());
                 return result;
             }
-            result.analytics.context_changed |= invalidation.context_changed;
             result.disposition =
                 if matches!(outcome, GuardianReviewSessionOutcome::StaleAuthorization)
                     && result.disposition == SessionDisposition::Reusable
@@ -406,7 +393,6 @@ impl ReviewerRequest for PreparedReview {
             result.outcome = outcome;
             return result;
         }
-        result.analytics.verdict_validated_at = has_assessment.then(std::time::Instant::now);
         if let Some((items, history_version, mut state)) = checkpoint {
             state.commit_snapshot(
                 items,
@@ -443,38 +429,23 @@ impl ReviewerRequest for PreparedReview {
 pub(crate) async fn run_guardian_review_session(
     pool: Arc<ReviewerPool<GuardianReviewSession>>,
     params: GuardianReviewSessionParams,
-) -> (GuardianReviewSessionOutcome, GuardianReviewAnalyticsResult) {
-    let context_mode = GuardianContextMode::from_history(
-        params
-            .parent_history
-            .conversation_history_snapshot()
-            .as_ref(),
-    );
-    let (outcome, mut analytics) = match prepare_review(params).await {
+) -> GuardianReviewSessionOutcome {
+    match prepare_review(params).await {
         Ok(mut prepared) => {
-            let result = pool.review(prepared.clone()).await;
+            let outcome = pool.review(prepared.clone()).await;
             if prepared.recovery_requested.load(Ordering::Acquire) {
                 // One restart only, under the original deadline. An oversized parent
                 // checkpoint must fail rather than repeatedly compact and recreate.
                 Arc::make_mut(&mut prepared.context).reviewer_selection =
                     ReviewerSelection::FreshParentCheckpoint;
                 prepared.recovery_requested = Arc::default();
-                let (outcome, mut analytics) = pool.review(prepared).await;
-                analytics.context_changed |= result.1.context_changed;
-                analytics.reviewed_action_truncated |= result.1.reviewed_action_truncated;
-                (outcome, analytics)
+                pool.review(prepared).await
             } else {
-                result
+                outcome
             }
         }
-        Err(error) => (
-            GuardianReviewSessionOutcome::PromptBuildFailed(error),
-            GuardianReviewAnalyticsResult::without_session(),
-        ),
-    };
-    // Keep the captured mode even when preparation or reviewer startup fails.
-    analytics.guardian_context_mode = Some(context_mode.as_str());
-    (outcome, analytics)
+        Err(error) => GuardianReviewSessionOutcome::PromptBuildFailed(error),
+    }
 }
 
 pub(in crate::guardian) async fn prepare_review(

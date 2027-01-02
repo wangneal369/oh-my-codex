@@ -1,6 +1,7 @@
 //! Deep compaction coordinator owning strategy dispatch, single lifecycle envelopes,
 //! Remote V2 -> Local auto-downgrade, and shared retention helpers.
 
+mod metadata;
 mod model_fallback;
 mod pending_input;
 mod retained_tool_outputs;
@@ -9,11 +10,6 @@ use std::future::Future;
 use std::pin::Pin;
 use std::sync::Arc;
 
-use omc_analytics::CompactionImplementation;
-use omc_analytics::CompactionPhase;
-use omc_analytics::CompactionReason;
-use omc_analytics::CompactionStatus;
-use omc_analytics::CompactionTrigger;
 use omc_features::Feature;
 use omc_model_provider::RemoteCompactionSupport;
 use omc_protocol::error::CodexErr;
@@ -25,9 +21,6 @@ use tokio_util::sync::CancellationToken;
 use tracing::trace_span;
 
 use crate::client::ModelClientSession;
-use crate::compact::CompactionAnalyticsAttempt;
-use crate::compact::CompactionAnalyticsDetails;
-use crate::compact::compaction_status_from_result;
 use crate::compact_remote_v2::BackgroundCompactionCandidate;
 use crate::compact_remote_v2::CompactionFallback;
 use crate::context::world_state::WorldState;
@@ -40,8 +33,12 @@ use crate::responses_retry::terminal_error_event;
 use crate::session::session::Session;
 use crate::session::step_context::StepContext;
 use crate::session::turn_context::TurnContext;
-use crate::tasks::emit_compact_metric;
 
+pub use metadata::CompactionImplementation;
+pub use metadata::CompactionPhase;
+pub use metadata::CompactionReason;
+pub use metadata::CompactionStrategy;
+pub use metadata::CompactionTrigger;
 pub(crate) use model_fallback::record_model_fallback;
 pub(crate) use model_fallback::should_retry_with_current_model;
 pub(crate) use pending_input::MAX_RETAINED_AGENT_MESSAGE_TOKENS;
@@ -51,7 +48,7 @@ pub(crate) use pending_input::pending_mail_sequence;
 pub(crate) use retained_tool_outputs::is_retained_tool_output;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum CompactionStrategy {
+pub(crate) enum CompactionExecutionMode {
     TokenBudget,
     RemoteV2,
     Local,
@@ -62,14 +59,9 @@ pub(crate) enum RemoteAttemptOutcome {
     /// Compaction completed (`true` if replacement history was installed, `false` if skipped).
     Completed { installed: bool, interrupted: bool },
     /// Upstream rejected Remote V2 (400/404/422 or zero items); downgrade to Local within same envelope.
-    UnsupportedFallback(CodexErr),
+    UnsupportedFallback,
     /// Non-downgrade failure (or interrupted failure).
     Failed { error: CodexErr, interrupted: bool },
-}
-
-pub(crate) struct RemoteAttemptReport {
-    pub(crate) outcome: RemoteAttemptOutcome,
-    pub(crate) analytics_details: CompactionAnalyticsDetails,
 }
 
 type DriverFuture<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;
@@ -77,11 +69,10 @@ type DriverFuture<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;
 /// Internal seam separating compaction lifecycle & downgrade state transitions from session I/O.
 /// Two adapters satisfy this seam: production [`SessionCompactionDriver`] and in-memory test fakes.
 trait CompactionDriver: Send {
-    fn select_strategy(&self) -> CompactionStrategy;
+    fn select_mode(&self) -> CompactionExecutionMode;
     fn has_candidate(&self) -> bool;
     fn defer_item_start(&self) -> bool;
     fn phase(&self) -> CompactionPhase;
-    fn emit_metric(&self, implementation: &'static str);
     fn mark_remote_v2_unsupported(&self);
 
     fn run_pre_hooks(&mut self) -> DriverFuture<'_, PreCompactHookOutcome>;
@@ -93,16 +84,9 @@ trait CompactionDriver: Send {
     fn attempt_remote_v2<'a>(
         &'a mut self,
         started_item: Option<&'a TurnItem>,
-    ) -> DriverFuture<'a, RemoteAttemptReport>;
+    ) -> DriverFuture<'a, RemoteAttemptOutcome>;
     fn attempt_local(&mut self, started_item: Option<TurnItem>) -> DriverFuture<'_, CodexResult<()>>;
 
-    fn record_analytics<'a>(
-        &'a mut self,
-        implementation: CompactionImplementation,
-        status: CompactionStatus,
-        error: Option<&'a CodexErr>,
-        details: CompactionAnalyticsDetails,
-    ) -> DriverFuture<'a, ()>;
     fn finish_compaction(&mut self, result: CodexResult<bool>) -> CodexResult<bool>;
     fn report_terminal_error<'a>(
         &'a mut self,
@@ -113,11 +97,11 @@ trait CompactionDriver: Send {
 
 /// Executes a foreground compaction request through one unified lifecycle envelope:
 /// pre-hooks run once, `ContextCompaction` item starts/completes once (even across
-/// Remote V2 -> Local downgrade), and post-hooks / analytics / error reporting run once.
+/// Remote V2 -> Local downgrade), and post-hooks / error reporting run once.
 async fn execute_foreground_lifecycle<D: CompactionDriver>(driver: &mut D) -> CodexResult<bool> {
-    let strategy = driver.select_strategy();
-    match strategy {
-        CompactionStrategy::TokenBudget => {
+    let mode = driver.select_mode();
+    match mode {
+        CompactionExecutionMode::TokenBudget => {
             if let PreCompactHookOutcome::Stopped = driver.run_pre_hooks().await {
                 return Err(CodexErr::TurnAborted);
             }
@@ -129,29 +113,16 @@ async fn execute_foreground_lifecycle<D: CompactionDriver>(driver: &mut D) -> Co
             }
             Ok(true)
         }
-        CompactionStrategy::RemoteV2 => {
+        CompactionExecutionMode::RemoteV2 => {
             if let PreCompactHookOutcome::Stopped = driver.run_pre_hooks().await {
-                let error = CodexErr::TurnAborted;
-                driver
-                    .record_analytics(
-                        CompactionImplementation::ResponsesCompactionV2,
-                        CompactionStatus::Interrupted,
-                        Some(&error),
-                        CompactionAnalyticsDetails::default(),
-                    )
-                    .await;
-                return Err(error);
-            }
-            if !driver.has_candidate() {
-                driver.emit_metric("remote_v2");
+                return Err(CodexErr::TurnAborted);
             }
             let started_item = if !driver.has_candidate() && !driver.defer_item_start() {
                 Some(driver.start_compaction_item().await)
             } else {
                 None
             };
-            let report = driver.attempt_remote_v2(started_item.as_ref()).await;
-            match report.outcome {
+            match driver.attempt_remote_v2(started_item.as_ref()).await {
                 RemoteAttemptOutcome::Completed {
                     installed: false,
                     interrupted: false,
@@ -165,30 +136,11 @@ async fn execute_foreground_lifecycle<D: CompactionDriver>(driver: &mut D) -> Co
                     installed,
                     interrupted,
                 } => {
-                    if !interrupted {
-                        if driver.has_candidate() && installed {
-                            driver.emit_metric("remote_v2");
-                        }
-                        if let PostCompactHookOutcome::Stopped = driver.run_post_hooks().await {
-                            driver
-                                .record_analytics(
-                                    CompactionImplementation::ResponsesCompactionV2,
-                                    CompactionStatus::Completed,
-                                    /*error*/ None,
-                                    report.analytics_details,
-                                )
-                                .await;
-                            return Err(CodexErr::TurnAborted);
-                        }
+                    if !interrupted
+                        && let PostCompactHookOutcome::Stopped = driver.run_post_hooks().await
+                    {
+                        return Err(CodexErr::TurnAborted);
                     }
-                    driver
-                        .record_analytics(
-                            CompactionImplementation::ResponsesCompactionV2,
-                            CompactionStatus::Completed,
-                            /*error*/ None,
-                            report.analytics_details,
-                        )
-                        .await;
                     let result = if interrupted {
                         Err(CodexErr::TurnAborted)
                     } else {
@@ -201,36 +153,11 @@ async fn execute_foreground_lifecycle<D: CompactionDriver>(driver: &mut D) -> Co
                     )
                     .await
                 }
-                RemoteAttemptOutcome::UnsupportedFallback(err) => {
+                RemoteAttemptOutcome::UnsupportedFallback => {
                     driver.mark_remote_v2_unsupported();
-                    driver
-                        .record_analytics(
-                            CompactionImplementation::ResponsesCompactionV2,
-                            CompactionStatus::Failed,
-                            Some(&err),
-                            report.analytics_details,
-                        )
-                        .await;
-                    driver.emit_metric("local");
                     execute_local_after_pre_hooks(driver, started_item).await
                 }
                 RemoteAttemptOutcome::Failed { error, interrupted } => {
-                    let status = if matches!(
-                        error.details(),
-                        CodexErrorDetails::TurnAborted | CodexErrorDetails::Interrupted
-                    ) {
-                        CompactionStatus::Interrupted
-                    } else {
-                        CompactionStatus::Failed
-                    };
-                    driver
-                        .record_analytics(
-                            CompactionImplementation::ResponsesCompactionV2,
-                            status,
-                            Some(&error),
-                            report.analytics_details,
-                        )
-                        .await;
                     let result = if interrupted {
                         Err(CodexErr::TurnAborted)
                     } else {
@@ -245,20 +172,10 @@ async fn execute_foreground_lifecycle<D: CompactionDriver>(driver: &mut D) -> Co
                 }
             }
         }
-        CompactionStrategy::Local => {
+        CompactionExecutionMode::Local => {
             if let PreCompactHookOutcome::Stopped = driver.run_pre_hooks().await {
-                let error = CodexErr::TurnAborted;
-                driver
-                    .record_analytics(
-                        CompactionImplementation::Responses,
-                        CompactionStatus::Interrupted,
-                        Some(&error),
-                        CompactionAnalyticsDetails::default(),
-                    )
-                    .await;
-                return Err(error);
+                return Err(CodexErr::TurnAborted);
             }
-            driver.emit_metric("local");
             execute_local_after_pre_hooks(driver, /*started_item*/ None).await
         }
     }
@@ -269,28 +186,11 @@ async fn execute_local_after_pre_hooks<D: CompactionDriver>(
     started_item: Option<TurnItem>,
 ) -> CodexResult<bool> {
     let result = driver.attempt_local(started_item).await;
-    let status = compaction_status_from_result(&result);
     if result.is_ok()
         && let PostCompactHookOutcome::Stopped = driver.run_post_hooks().await
     {
-        driver
-            .record_analytics(
-                CompactionImplementation::Responses,
-                status,
-                /*error*/ None,
-                CompactionAnalyticsDetails::default(),
-            )
-            .await;
         return Err(CodexErr::TurnAborted);
     }
-    driver
-        .record_analytics(
-            CompactionImplementation::Responses,
-            status,
-            result.as_ref().err(),
-            CompactionAnalyticsDetails::default(),
-        )
-        .await;
     settle_compaction_result(driver, result.map(|()| true), /*message_prefix*/ None).await
 }
 
@@ -322,14 +222,12 @@ struct SessionCompactionDriver<'a> {
     phase: CompactionPhase,
     candidate: Option<Box<BackgroundCompactionCandidate>>,
     fallback: CompactionFallback,
-    strategy_override: Option<CompactionStrategy>,
-    remote_attempt: Option<CompactionAnalyticsAttempt>,
-    local_attempt: Option<CompactionAnalyticsAttempt>,
+    mode_override: Option<CompactionExecutionMode>,
 }
 
 impl<'a> SessionCompactionDriver<'a> {
     #[allow(clippy::too_many_arguments)]
-    async fn new(
+    fn new(
         sess: Arc<Session>,
         step_context: Arc<StepContext>,
         replacement_step_context: Arc<StepContext>,
@@ -340,31 +238,8 @@ impl<'a> SessionCompactionDriver<'a> {
         phase: CompactionPhase,
         candidate: Option<Box<BackgroundCompactionCandidate>>,
         fallback: CompactionFallback,
-        strategy_override: Option<CompactionStrategy>,
+        mode_override: Option<CompactionExecutionMode>,
     ) -> Self {
-        let turn_context = &step_context.turn;
-        let remote_attempt = Some(
-            CompactionAnalyticsAttempt::begin(
-                sess.as_ref(),
-                turn_context.as_ref(),
-                trigger,
-                reason,
-                CompactionImplementation::ResponsesCompactionV2,
-                phase,
-            )
-            .await,
-        );
-        let local_attempt = Some(
-            CompactionAnalyticsAttempt::begin(
-                sess.as_ref(),
-                turn_context.as_ref(),
-                trigger,
-                reason,
-                CompactionImplementation::Responses,
-                phase,
-            )
-            .await,
-        );
         Self {
             sess,
             step_context,
@@ -376,21 +251,15 @@ impl<'a> SessionCompactionDriver<'a> {
             phase,
             candidate,
             fallback,
-            strategy_override,
-            remote_attempt,
-            local_attempt,
+            mode_override,
         }
-    }
-
-    fn manual_flag(&self) -> bool {
-        matches!(self.trigger, CompactionTrigger::Manual)
     }
 }
 
 impl CompactionDriver for SessionCompactionDriver<'_> {
-    fn select_strategy(&self) -> CompactionStrategy {
-        if let Some(strategy) = self.strategy_override {
-            return strategy;
+    fn select_mode(&self) -> CompactionExecutionMode {
+        if let Some(mode) = self.mode_override {
+            return mode;
         }
         if self
             .replacement_step_context
@@ -399,14 +268,14 @@ impl CompactionDriver for SessionCompactionDriver<'_> {
             .features
             .enabled(Feature::TokenBudget)
         {
-            return CompactionStrategy::TokenBudget;
+            return CompactionExecutionMode::TokenBudget;
         }
         match self
             .sess
             .effective_remote_compaction_support(&self.step_context.turn)
         {
-            RemoteCompactionSupport::V2 => CompactionStrategy::RemoteV2,
-            RemoteCompactionSupport::Unsupported => CompactionStrategy::Local,
+            RemoteCompactionSupport::V2 => CompactionExecutionMode::RemoteV2,
+            RemoteCompactionSupport::Unsupported => CompactionExecutionMode::Local,
         }
     }
 
@@ -421,14 +290,6 @@ impl CompactionDriver for SessionCompactionDriver<'_> {
 
     fn phase(&self) -> CompactionPhase {
         self.phase
-    }
-
-    fn emit_metric(&self, implementation: &'static str) {
-        emit_compact_metric(
-            &self.sess.services.session_telemetry,
-            implementation,
-            self.manual_flag(),
-        );
     }
 
     fn mark_remote_v2_unsupported(&self) {
@@ -495,7 +356,7 @@ impl CompactionDriver for SessionCompactionDriver<'_> {
     fn attempt_remote_v2<'a>(
         &'a mut self,
         started_item: Option<&'a TurnItem>,
-    ) -> DriverFuture<'a, RemoteAttemptReport> {
+    ) -> DriverFuture<'a, RemoteAttemptOutcome> {
         let candidate = self.candidate.take();
         let metadata = CompactionTurnMetadata::new(
             self.trigger,
@@ -540,26 +401,6 @@ impl CompactionDriver for SessionCompactionDriver<'_> {
         })
     }
 
-    fn record_analytics<'a>(
-        &'a mut self,
-        implementation: CompactionImplementation,
-        status: CompactionStatus,
-        error: Option<&'a CodexErr>,
-        details: CompactionAnalyticsDetails,
-    ) -> DriverFuture<'a, ()> {
-        let attempt = match implementation {
-            CompactionImplementation::ResponsesCompactionV2 => self.remote_attempt.take(),
-            CompactionImplementation::Responses => self.local_attempt.take(),
-        };
-        Box::pin(async move {
-            if let Some(attempt) = attempt {
-                attempt
-                    .track(self.sess.as_ref(), status, error, details)
-                    .await;
-            }
-        })
-    }
-
     fn finish_compaction(&mut self, result: CodexResult<bool>) -> CodexResult<bool> {
         self.sess
             .finish_compaction(&self.step_context.turn, self.phase, result)
@@ -571,8 +412,6 @@ impl CompactionDriver for SessionCompactionDriver<'_> {
         message_prefix: Option<&'static str>,
     ) -> DriverFuture<'a, ()> {
         Box::pin(async move {
-            self.sess
-                .track_turn_codex_error(self.step_context.turn.as_ref(), error);
             // Pre-turn failures are reported by run_turn after preserving the incoming prompt.
             if !matches!(self.phase, CompactionPhase::PreTurn) {
                 let event = EventMsg::Error(terminal_error_event(
@@ -640,9 +479,8 @@ impl CompactionCoordinator {
             CompactionPhase::StandaloneTurn,
             /*candidate*/ None,
             CompactionFallback::Foreground,
-            /*strategy_override*/ None,
-        )
-        .await;
+            /*mode_override*/ None,
+        );
         let result = execute_foreground_lifecycle(&mut driver).await;
         if let Err(err) = result {
             if crate::tasks::ends_turn_as_interrupted(&err) {
@@ -713,9 +551,8 @@ impl CompactionCoordinator {
             phase,
             candidate,
             fallback,
-            /*strategy_override*/ None,
-        )
-        .await;
+            /*mode_override*/ None,
+        );
         execute_foreground_lifecycle(&mut driver).await
     }
 
@@ -737,9 +574,8 @@ impl CompactionCoordinator {
             CompactionPhase::StandaloneTurn,
             /*candidate*/ None,
             CompactionFallback::Foreground,
-            Some(CompactionStrategy::Local),
-        )
-        .await;
+            Some(CompactionExecutionMode::Local),
+        );
         execute_foreground_lifecycle(&mut driver).await?;
         Ok(())
     }
@@ -763,9 +599,8 @@ impl CompactionCoordinator {
             CompactionPhase::MidTurn,
             /*candidate*/ None,
             CompactionFallback::Foreground,
-            Some(CompactionStrategy::TokenBudget),
-        )
-        .await;
+            Some(CompactionExecutionMode::TokenBudget),
+        );
         execute_foreground_lifecycle(&mut driver).await?;
         Ok(())
     }
@@ -796,9 +631,8 @@ impl CompactionCoordinator {
             phase,
             candidate,
             fallback,
-            Some(CompactionStrategy::RemoteV2),
-        )
-        .await;
+            Some(CompactionExecutionMode::RemoteV2),
+        );
         execute_foreground_lifecycle(&mut driver).await
     }
 }

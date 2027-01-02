@@ -7,7 +7,6 @@ use crate::error_code::internal_error;
 use crate::error_code::invalid_request;
 use crate::model_catalog::ModelCatalog;
 use crate::otel_config::map_otel_requirements_to_api;
-use omc_analytics::AnalyticsEventsClient;
 use omc_app_server_protocol::AllowDenyRequirement;
 use omc_app_server_protocol::AutoReviewRequirements;
 use omc_app_server_protocol::BrowserUseAccessApprovalLifetime;
@@ -58,7 +57,6 @@ use omc_features::Feature;
 use omc_features::canonical_feature_for_key;
 use omc_features::feature_for_key;
 use omc_model_provider::create_model_provider;
-use omc_plugin::PluginId;
 use omc_protocol::config_types::ForcedLoginMethod;
 use omc_protocol::config_types::WebSearchMode;
 use serde_json::json;
@@ -94,7 +92,6 @@ pub(crate) struct ConfigRequestProcessor {
     config_manager: ConfigManager,
     thread_manager: Arc<ThreadManager>,
     model_catalog: Arc<ModelCatalog>,
-    analytics_events_client: AnalyticsEventsClient,
 }
 
 impl ConfigRequestProcessor {
@@ -102,13 +99,11 @@ impl ConfigRequestProcessor {
         config_manager: ConfigManager,
         thread_manager: Arc<ThreadManager>,
         model_catalog: Arc<ModelCatalog>,
-        analytics_events_client: AnalyticsEventsClient,
     ) -> Self {
         Self {
             config_manager,
             thread_manager,
             model_catalog,
-            analytics_events_client,
         }
     }
 
@@ -293,15 +288,11 @@ impl ConfigRequestProcessor {
         &self,
         params: ConfigValueWriteParams,
     ) -> Result<ConfigWriteResponse, JSONRPCErrorError> {
-        let pending_changes = omc_core_plugins::toggles::collect_plugin_enabled_candidates(
-            [(&params.key_path, &params.value)].into_iter(),
-        );
         let response = self
             .config_manager
             .write_value(params)
             .await
             .map_err(map_error)?;
-        self.emit_plugin_toggle_events(pending_changes).await;
         Ok(response)
     }
 
@@ -309,18 +300,11 @@ impl ConfigRequestProcessor {
         &self,
         params: ConfigBatchWriteParams,
     ) -> Result<ConfigWriteResponse, JSONRPCErrorError> {
-        let pending_changes = omc_core_plugins::toggles::collect_plugin_enabled_candidates(
-            params
-                .edits
-                .iter()
-                .map(|edit| (&edit.key_path, &edit.value)),
-        );
         let response = self
             .config_manager
             .batch_write(params)
             .await
             .map_err(map_error)?;
-        self.emit_plugin_toggle_events(pending_changes).await;
         Ok(response)
     }
 
@@ -401,26 +385,6 @@ impl ConfigRequestProcessor {
         reload_config(&self.config_manager, &self.thread_manager, scope).await;
 
         Ok(ExperimentalFeatureEnablementSetResponse { enablement })
-    }
-
-    async fn emit_plugin_toggle_events(
-        &self,
-        pending_changes: std::collections::BTreeMap<String, bool>,
-    ) {
-        let plugins_manager = self.thread_manager.plugins_manager();
-        for (plugin_id, enabled) in pending_changes {
-            let Ok(plugin_id) = PluginId::parse(&plugin_id) else {
-                continue;
-            };
-            let metadata = plugins_manager
-                .telemetry_metadata_for_installed_plugin(&plugin_id)
-                .await;
-            if enabled {
-                self.analytics_events_client.track_plugin_enabled(metadata);
-            } else {
-                self.analytics_events_client.track_plugin_disabled(metadata);
-            }
-        }
     }
 }
 

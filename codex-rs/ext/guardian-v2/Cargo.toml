@@ -17,7 +17,6 @@ omc-thread-context-ids = { workspace = true }
 omc-agent-identity = { workspace = true }
 omc-runtime-agent-instance = { workspace = true }
 anyhow = { workspace = true }
-omc-analytics = { workspace = true }
 omc-api = { workspace = true }
 omc-config = { workspace = true }
 omc-context-fragments = { workspace = true }

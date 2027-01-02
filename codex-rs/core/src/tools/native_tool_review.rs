@@ -10,7 +10,6 @@ use crate::tools::context::ToolCallSource;
 use crate::tools::context::ToolInvocation;
 use crate::tools::context::ToolPayload;
 use crate::tools::sandboxing::ApprovalRequestReasons;
-use omc_analytics::GuardianApprovalRequestSource;
 use omc_protocol::models::ResponseItem;
 use omc_protocol::protocol::ReviewDecision;
 
@@ -76,7 +75,6 @@ pub(crate) async fn review(invocation: &ToolInvocation) -> Result<(), FunctionCa
             require_guardian,
             require_synchronous_review: true,
             plugin_attribution_override: None,
-            approval_request_source: GuardianApprovalRequestSource::MainTurn,
             external_cancel: Some(invocation.cancellation_token.clone()),
         },
     )

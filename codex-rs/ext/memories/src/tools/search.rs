@@ -3,7 +3,6 @@ use omc_extension_api::ToolCall;
 use omc_extension_api::ToolExecutor;
 use omc_extension_api::ToolName;
 use omc_extension_api::ToolSpec;
-use omc_otel::MetricsClient;
 use schemars::JsonSchema;
 use serde::Deserialize;
 use serde_json::json;
@@ -15,9 +14,6 @@ use crate::backend::MemoriesBackend;
 use crate::backend::SearchMatchMode;
 use crate::backend::SearchMemoriesRequest;
 use crate::backend::SearchMemoriesResponse;
-use crate::metrics::record_tool_call;
-use crate::metrics::scope_from_optional_path;
-use crate::metrics::truncated_tag;
 
 use super::backend_error_to_function_call;
 use super::clamp_max_results;
@@ -44,7 +40,6 @@ struct SearchArgs {
 #[derive(Clone)]
 pub(super) struct SearchTool<B> {
     pub(super) backend: B,
-    pub(super) metrics_client: Option<MetricsClient>,
 }
 
 impl<B> ToolExecutor for SearchTool<B>
@@ -82,16 +77,10 @@ where
     {
         let backend = self.backend.clone();
         let args: SearchArgs = parse_args(&call)?;
-        let scope = scope_from_optional_path(args.path.as_deref(), "all");
-        let response = backend.search(args.into_request()).await;
-        record_tool_call(
-            self.metrics_client.as_ref(),
-            SEARCH_TOOL_NAME,
-            scope,
-            response.is_ok(),
-            truncated_tag(response.as_ref().ok().map(|response| response.truncated)),
-        );
-        let response = response.map_err(backend_error_to_function_call)?;
+        let response = backend
+            .search(args.into_request())
+            .await
+            .map_err(backend_error_to_function_call)?;
         Ok(Box::new(JsonToolOutput::new(json!(response))))
     }
 }

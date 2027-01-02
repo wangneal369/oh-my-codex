@@ -42,7 +42,7 @@ impl Session {
         let mut on_admitted = || {
             if turn_kind == TurnKind::Regular
                 && self.services.executed_tool_calls.captures_result_bodies()
-                && self.services.analytics_events_client.is_enabled()
+                && ctx.config.analytics_enabled != Some(false)
             {
                 _tool_result_capture = self.services.executed_tool_calls.begin_turn(&ctx);
             }

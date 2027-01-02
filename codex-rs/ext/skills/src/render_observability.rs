@@ -1,15 +1,31 @@
+use std::sync::LazyLock;
+
 use omc_extension_api::ExtensionMetrics;
-use omc_otel::THREAD_SKILLS_COUNT_METRIC_BUCKETS;
-use omc_otel::THREAD_SKILLS_DESCRIPTION_TRUNCATED_CHARS_BUCKETS;
-use omc_otel::THREAD_SKILLS_DESCRIPTION_TRUNCATED_CHARS_METRIC;
-use omc_otel::THREAD_SKILLS_ENABLED_TOTAL_METRIC;
-use omc_otel::THREAD_SKILLS_KEPT_TOTAL_METRIC;
-use omc_otel::THREAD_SKILLS_TRUNCATED_BUCKETS;
-use omc_otel::THREAD_SKILLS_TRUNCATED_METRIC;
 
 use crate::render::SkillMetadataBudget;
 use crate::render::SkillRenderReport;
 use omc_config::SkillCatalogLayout;
+
+pub(crate) const THREAD_SKILLS_ENABLED_TOTAL_METRIC: &str = "codex.thread.skills.enabled_total";
+pub(crate) const THREAD_SKILLS_KEPT_TOTAL_METRIC: &str = "codex.thread.skills.kept_total";
+pub(crate) const THREAD_SKILLS_DESCRIPTION_TRUNCATED_CHARS_METRIC: &str =
+    "codex.thread.skills.description_truncated_chars";
+pub(crate) const THREAD_SKILLS_TRUNCATED_METRIC: &str = "codex.thread.skills.truncated";
+pub(crate) static THREAD_SKILLS_COUNT_METRIC_BUCKETS: LazyLock<[f64; 513]> =
+    LazyLock::new(|| std::array::from_fn(|index| index as f64));
+pub(crate) static THREAD_SKILLS_DESCRIPTION_TRUNCATED_CHARS_BUCKETS: LazyLock<[f64; 511]> =
+    LazyLock::new(|| context_log_buckets(17.0));
+pub(crate) const THREAD_SKILLS_TRUNCATED_BUCKETS: &[f64] = &[0.0, 1.0];
+
+fn context_log_buckets(max_exponent: f64) -> [f64; 511] {
+    std::array::from_fn(|index| {
+        if index == 0 {
+            0.0
+        } else {
+            2.0_f64.powf(max_exponent * (index - 1) as f64 / 509.0)
+        }
+    })
+}
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum CatalogSurface {

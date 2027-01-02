@@ -1,7 +1,6 @@
 use std::sync::Arc;
 use std::sync::Weak;
 
-use omc_analytics::AnalyticsEventsClient;
 use omc_core::ThreadManager;
 use omc_core::TurnStartOptions;
 use omc_extension_api::ConfigContributor;
@@ -27,7 +26,6 @@ use omc_extension_api::TurnErrorInput;
 use omc_extension_api::TurnLifecycleContributor;
 use omc_extension_api::TurnStartInput;
 use omc_extension_api::TurnStopInput;
-use omc_otel::MetricsClient;
 use omc_protocol::ThreadId;
 use omc_protocol::dynamic_tools::DynamicToolSpec;
 use omc_protocol::items::TurnItem;
@@ -45,10 +43,8 @@ use omc_tools::UPDATE_GOAL_TOOL_NAME;
 
 use crate::accounting::BudgetLimitedGoalDisposition;
 use crate::accounting::GoalAccountingState;
-use crate::analytics::GoalAnalytics;
 use crate::api::GoalService;
 use crate::events::GoalEventEmitter;
-use crate::metrics::GoalMetrics;
 use crate::runtime::ActiveGoalStopReason;
 use crate::runtime::GoalRuntimeConfig;
 use crate::runtime::GoalRuntimeHandle;
@@ -65,9 +61,7 @@ pub struct GoalExtensionConfig {
 #[derive(Clone)]
 pub struct GoalExtension<C> {
     state_dbs: Arc<omc_state::StateRuntime>,
-    analytics: GoalAnalytics,
     event_emitter: GoalEventEmitter,
-    metrics: GoalMetrics,
     thread_manager: Weak<ThreadManager>,
     goal_service: Arc<GoalService>,
     goal_config: Arc<dyn Fn(&C) -> GoalExtensionConfig + Send + Sync>,
@@ -82,18 +76,14 @@ impl<C> std::fmt::Debug for GoalExtension<C> {
 impl<C> GoalExtension<C> {
     pub(crate) fn new_with_host_capabilities(
         state_dbs: Arc<omc_state::StateRuntime>,
-        analytics_events_client: AnalyticsEventsClient,
         event_sink: Arc<dyn ExtensionEventSink>,
-        metrics_client: Option<MetricsClient>,
         thread_manager: Weak<ThreadManager>,
         goal_service: Arc<GoalService>,
         goal_config: impl Fn(&C) -> GoalExtensionConfig + Send + Sync + 'static,
     ) -> Self {
         Self {
             state_dbs,
-            analytics: GoalAnalytics::new(analytics_events_client),
             event_emitter: GoalEventEmitter::new(event_sink),
-            metrics: GoalMetrics::new(metrics_client),
             thread_manager,
             goal_service,
             goal_config: Arc::new(goal_config),
@@ -151,11 +141,9 @@ where
                     thread_id,
                     Arc::clone(&self.state_dbs),
                     self.event_emitter.clone(),
-                    self.metrics.clone(),
                     self.thread_manager.clone(),
                     accounting_state,
                     GoalRuntimeConfig {
-                        analytics: self.analytics.clone(),
                         enabled,
                         tools_available_for_thread,
                         tools_visible_for_thread,
@@ -602,25 +590,19 @@ where
                 runtime.thread_id(),
                 Arc::clone(&self.state_dbs),
                 runtime.accounting_state(),
-                self.analytics.clone(),
                 self.event_emitter.clone(),
-                self.metrics.clone(),
             ),
             GoalToolExecutor::create(
                 &runtime,
                 Arc::clone(&self.state_dbs),
-                self.analytics.clone(),
                 self.event_emitter.clone(),
-                self.metrics.clone(),
                 max_goal_token_budget,
             ),
             GoalToolExecutor::update(
                 runtime.thread_id(),
                 Arc::clone(&self.state_dbs),
                 runtime.accounting_state(),
-                self.analytics.clone(),
                 self.event_emitter.clone(),
-                self.metrics.clone(),
             ),
         ];
         tools
@@ -637,8 +619,6 @@ where
 pub fn install_with_backend<C>(
     registry: &mut ExtensionRegistryBuilder<C>,
     state_dbs: Arc<omc_state::StateRuntime>,
-    analytics_events_client: AnalyticsEventsClient,
-    metrics_client: Option<MetricsClient>,
     thread_manager: Weak<ThreadManager>,
     goal_service: Arc<GoalService>,
     goal_config: impl Fn(&C) -> GoalExtensionConfig + Send + Sync + 'static,
@@ -647,9 +627,7 @@ pub fn install_with_backend<C>(
 {
     let extension = Arc::new(GoalExtension::new_with_host_capabilities(
         state_dbs,
-        analytics_events_client,
         registry.event_sink(),
-        metrics_client,
         thread_manager,
         Arc::clone(&goal_service),
         goal_config,

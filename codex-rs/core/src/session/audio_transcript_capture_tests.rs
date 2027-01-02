@@ -58,7 +58,6 @@ async fn disabled_transcriber_preserves_the_complete_raw_tool_result() {
                 vec![envelope.clone()],
             )
             .await
-            .0
     };
     let original = prepare().await;
     assert_eq!(original.as_slice(), std::slice::from_ref(&envelope));
@@ -579,7 +578,7 @@ async fn provider_gets_only_the_valid_admitted_bytes_in_order(fallback: bool) {
             });
             Box::pin(std::future::ready(Some(resolve)))
         }));
-    let (items, _) = session
+    let items = session
         .prepare_conversation_items_for_history(&turn, turn.model_info(), vec![item])
         .await;
     let saved = &items[0];

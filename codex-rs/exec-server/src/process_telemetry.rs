@@ -3,7 +3,6 @@
 
 use std::sync::Arc;
 
-use omc_otel::TraceContext;
 use omc_sandboxing::SandboxType;
 
 use crate::telemetry::ExecutorRegistration;
@@ -11,7 +10,6 @@ use crate::telemetry::ExecutorRegistration;
 /// Log fields captured at launch, never refreshed from a resumed session.
 #[derive(Clone, Default)]
 pub(crate) struct ProcessTelemetry {
-    pub(crate) launch_context: Option<TraceContext>,
     pub(crate) thread_id: Option<String>,
     pub(crate) tool_call_id: Option<String>,
     pub(crate) executor_registration: Option<Arc<ExecutorRegistration>>,

@@ -270,9 +270,6 @@ impl Session {
             Default::default()
         };
         world_state.add_section(sessions);
-        let extension_metrics = super::extension_metrics::from_session_telemetry(
-            step_context.session_telemetry.clone(),
-        );
         // Prediction forks keep the parent's tool declarations and announce disabled MCP separately.
         let preserve_parent_tool_declarations =
             !new_window && self.preserve_parent_tool_declarations();
@@ -282,7 +279,6 @@ impl Session {
                 Arc::clone(&step_context.tool_router),
                 turn_context.code_mode_available,
                 &turn_context.extension_data,
-                Arc::clone(&extension_metrics),
             )?;
             if turn_context
                 .config
@@ -567,7 +563,6 @@ impl Session {
             world_state.add_section(ToolsState::new(
                 step_context.tool_router.deferred_tool_namespaces(),
                 format,
-                Arc::clone(&extension_metrics),
             ));
         }
         let environments = step_context.environments.all_selections();
@@ -580,7 +575,7 @@ impl Session {
                     turn_id: turn_context.sub_id.as_str(),
                     model_info: &step_context.settings.model_info,
                     environments: &environments,
-                    extension_metrics: Some(Arc::clone(&extension_metrics)),
+                    extension_metrics: None,
                     session_store: &self.services.session_extension_data,
                     thread_store: &self.services.thread_extension_data,
                     turn_store: turn_context.extension_data.as_ref(),

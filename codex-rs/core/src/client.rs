@@ -45,9 +45,7 @@ use crate::PromptCacheKey;
 use crate::UsageAttributionPolicy;
 use crate::tools::ExecutedToolCalls;
 use async_channel::Sender;
-use omc_api::AgentIdentityTelemetry;
 use omc_api::ApiError;
-use omc_api::AuthProvider;
 use omc_api::Compression;
 use omc_api::MemoriesClient as ApiMemoriesClient;
 use omc_api::MemorySummarizeInput as ApiMemorySummarizeInput;
@@ -59,7 +57,6 @@ use omc_api::RealtimeCallClient as ApiRealtimeCallClient;
 use omc_api::RealtimeSessionConfig as ApiRealtimeSessionConfig;
 use omc_api::Reasoning;
 use omc_api::ReasoningContext;
-use omc_api::RequestTelemetry;
 use omc_api::ResponseCreateWsRequest;
 use omc_api::ResponsesApiRequest;
 use omc_api::ResponsesClient as ApiResponsesClient;
@@ -68,10 +65,8 @@ use omc_api::ResponsesWebsocketClient as ApiWebSocketResponsesClient;
 use omc_api::ResponsesWebsocketConnection as ApiWebSocketConnection;
 use omc_api::ResponsesWsRequest;
 use omc_api::SharedAuthProvider;
-use omc_api::SseTelemetry;
 use omc_api::StreamOptions;
 use omc_api::TransportError;
-use omc_api::WebsocketTelemetry;
 pub use omc_api::X_CODEX_TURN_METADATA_HEADER;
 use omc_api::auth_header_telemetry;
 use omc_api::build_session_headers;
@@ -83,12 +78,7 @@ use omc_login::CodexAuth;
 use omc_login::RefreshTokenError;
 use omc_login::UnauthorizedRecovery;
 use omc_login::default_client::add_originator_header;
-use omc_otel::SessionTelemetry;
-use omc_otel::WEBSOCKET_CONTINUATION_COUNT_METRIC;
-use omc_otel::current_span_w3c_trace_context;
-use omc_otel::inject_span_w3c_trace_headers;
 use omc_protocol::ResponseItemId;
-use omc_protocol::auth::AuthMode;
 
 use omc_protocol::ThreadId;
 use omc_protocol::config_types::ReasoningSummary as ReasoningSummaryConfig;
@@ -103,21 +93,17 @@ use omc_protocol::protocol::EventMsg;
 use omc_protocol::protocol::InternalSessionSource;
 use omc_protocol::protocol::SessionSource;
 use omc_protocol::protocol::SubAgentSource;
-use omc_protocol::protocol::W3cTraceContext;
 use omc_rollout_trace::InferenceTraceAttempt;
 use omc_rollout_trace::InferenceTraceContext;
 use omc_tools::ToolSpec;
 use omc_tools::create_tools_json_for_responses_lite;
 use omc_tools::create_tools_raw_json_for_responses_api;
-use eventsource_stream::Event;
-use eventsource_stream::EventStreamError;
 use futures::StreamExt;
 use http::HeaderMap as ApiHeaderMap;
 use http::HeaderValue;
 use http::StatusCode;
 use serde::Deserialize;
 use std::time::Duration;
-use std::time::Instant;
 use tokio::sync::mpsc;
 use tokio::sync::oneshot;
 use tokio::sync::oneshot::error::TryRecvError;
@@ -147,8 +133,6 @@ use crate::session::cyber_fallback;
 use crate::session::turn_context::TurnContext;
 use crate::util::emit_feedback_auth_recovery_tags;
 use omc_login::auth::AgentIdentityAuthPolicy;
-use omc_login::auth_env_telemetry::AuthEnvTelemetry;
-use omc_login::auth_env_telemetry::collect_auth_env_telemetry;
 use omc_model_provider::AgentIdentitySessionFallback;
 use omc_model_provider::ProviderAuthScope;
 use omc_model_provider::ProviderUnauthorizedRecovery;
@@ -167,8 +151,6 @@ use omc_protocol::error::CodexErrorDetails;
 use omc_protocol::error::Result;
 use omc_response_debug_context::extract_response_debug_context;
 use omc_response_debug_context::extract_response_debug_context_from_api_error;
-use omc_response_debug_context::telemetry_api_error_message;
-use omc_response_debug_context::telemetry_transport_error_message;
 use omc_thread_context_ids::ThreadContextIds;
 
 pub const OPENAI_BETA_HEADER: &str = "OpenAI-Beta";
@@ -195,19 +177,6 @@ const WEBSOCKET_FALLBACK_COOLDOWN: Duration = Duration::from_mins(5);
 pub(crate) const WEBSOCKET_CONNECT_TIMEOUT: Duration =
     Duration::from_millis(DEFAULT_WEBSOCKET_CONNECT_TIMEOUT_MS);
 
-fn session_telemetry_for_request(
-    session_telemetry: &SessionTelemetry,
-    request: &ResponsesApiRequest,
-) -> SessionTelemetry {
-    session_telemetry.clone().with_inference_request(
-        request.service_tier.as_deref(),
-        request
-            .reasoning
-            .as_ref()
-            .and_then(|reasoning| reasoning.effort.as_ref()),
-    )
-}
-
 /// Session-scoped state shared by all [`ModelClient`] clones.
 ///
 /// This is intentionally kept minimal so `ModelClient` does not need to hold a full `Config`. Most
@@ -217,7 +186,6 @@ struct ModelClientState {
     context_ids: ThreadContextIds,
     provider: SharedModelProvider,
     workspace_routing: WorkspaceRoutingContext,
-    auth_env_telemetry: AuthEnvTelemetry,
     session_source: SessionSource,
     originator: String,
     model_verbosity: Option<VerbosityConfig>,
@@ -242,7 +210,6 @@ impl std::fmt::Debug for ModelClientState {
             .field("thread_id", &self.thread_id)
             .field("provider", &self.provider)
             .field("workspace_routing", &self.workspace_routing)
-            .field("auth_env_telemetry", &self.auth_env_telemetry)
             .field("session_source", &self.session_source)
             .field("originator", &self.originator)
             .field("model_verbosity", &self.model_verbosity)
@@ -342,17 +309,6 @@ fn allows_tls_websocket_session_attribution(base_url: &str) -> bool {
         return false;
     }
     omc_http_client::is_openai_api_url(url.as_str())
-}
-
-#[derive(Clone, Copy)]
-struct RequestRouteTelemetry {
-    endpoint: &'static str,
-}
-
-impl RequestRouteTelemetry {
-    fn for_endpoint(endpoint: &'static str) -> Self {
-        Self { endpoint }
-    }
 }
 
 /// Installed on the reviewer using the reviewed thread’s MAv2 review settings.
@@ -705,12 +661,6 @@ impl ModelClient {
         workspace_routing: WorkspaceRoutingContext,
         request_contributors: Vec<Arc<dyn omc_extension_api::ModelRequestContributor>>,
     ) -> Self {
-        let codex_api_key_env_enabled = model_provider
-            .auth_manager()
-            .as_ref()
-            .is_some_and(|manager| manager.codex_api_key_env_enabled());
-        let auth_env_telemetry =
-            collect_auth_env_telemetry(model_provider.info(), codex_api_key_env_enabled);
         let include_attestation = model_provider.supports_attestation();
         // Fixed-effort workers use request-level effort even when managed requirements
         // pin the feature on. Share this decision with update injection and pinning.
@@ -729,7 +679,6 @@ impl ModelClient {
                 context_ids,
                 provider: model_provider,
                 workspace_routing,
-                auth_env_telemetry,
                 session_source,
                 originator,
                 model_verbosity,
@@ -1217,7 +1166,6 @@ impl ModelClient {
         raw_memories: Vec<ApiRawMemory>,
         model_info: &ModelInfo,
         effort: Option<ReasoningEffortConfig>,
-        session_telemetry: &SessionTelemetry,
     ) -> Result<Vec<ApiMemorySummarizeOutput>> {
         if raw_memories.is_empty() {
             return Ok(Vec::new());
@@ -1228,21 +1176,8 @@ impl ModelClient {
             .current_client_setup(ClientRouting::ConfiguredProvider)
             .await?;
         let transport = client_setup.http_transport(MEMORIES_SUMMARIZE_ENDPOINT)?;
-        let request_telemetry = Self::build_request_telemetry(
-            session_telemetry,
-            AuthRequestTelemetryContext::new(
-                client_setup.auth.as_ref().map(CodexAuth::auth_mode),
-                client_setup.api_auth.as_ref(),
-                client_setup.agent_identity_telemetry.clone(),
-                PendingUnauthorizedRetry::default(),
-            )
-            .map_err(|error| self.state.provider.map_api_error(error))?,
-            RequestRouteTelemetry::for_endpoint(MEMORIES_SUMMARIZE_ENDPOINT),
-            self.state.auth_env_telemetry.clone(),
-        );
         let client =
-            ApiMemoriesClient::new(transport, client_setup.api_provider, client_setup.api_auth)
-                .with_telemetry(Some(request_telemetry));
+            ApiMemoriesClient::new(transport, client_setup.api_provider, client_setup.api_auth);
 
         let payload = ApiMemorySummarizeInput {
             model: model_info.slug.clone(),
@@ -1337,23 +1272,6 @@ impl ModelClient {
                 thread_id: self.state.thread_id,
             })
             .await
-    }
-
-    /// Builds request telemetry for unary API calls (e.g., Compact endpoint).
-    fn build_request_telemetry(
-        session_telemetry: &SessionTelemetry,
-        auth_context: AuthRequestTelemetryContext,
-        request_route_telemetry: RequestRouteTelemetry,
-        auth_env_telemetry: AuthEnvTelemetry,
-    ) -> Arc<dyn RequestTelemetry> {
-        let telemetry = Arc::new(ApiTelemetry::new(
-            session_telemetry.clone(),
-            auth_context,
-            request_route_telemetry,
-            auth_env_telemetry,
-        ));
-        let request_telemetry: Arc<dyn RequestTelemetry> = telemetry;
-        request_telemetry
     }
 
     fn build_reasoning(
@@ -1774,21 +1692,16 @@ impl ModelClient {
     #[allow(clippy::too_many_arguments)]
     async fn connect_websocket(
         &self,
-        session_telemetry: &SessionTelemetry,
         api_provider: omc_api::Provider,
         api_auth: SharedAuthProvider,
         http_client_factory: &HttpClientFactory,
         responses_metadata: &CodexResponsesMetadata,
-        auth_context: AuthRequestTelemetryContext,
-        request_route_telemetry: RequestRouteTelemetry,
         mut headers: ApiHeaderMap,
         parent_routing_affinity: Option<&omc_http_client::ChatGptRoutingAffinity>,
-        reauth: bool,
     ) -> std::result::Result<ApiWebSocketConnection, ApiError> {
-        if auth_context.auth_header_attached {
+        if auth_header_telemetry(api_auth.as_ref())?.attached {
             add_responses_installation_id(&mut headers, &api_provider, responses_metadata);
         }
-        inject_span_w3c_trace_headers(&tracing::Span::current(), &mut headers);
         if let Some(affinity) = parent_routing_affinity {
             let uri = api_provider
                 .websocket_url_for_path(RESPONSES_PATH)
@@ -1805,15 +1718,8 @@ impl ModelClient {
                 headers.insert(http::header::COOKIE, cookies);
             }
         }
-        let websocket_telemetry = ModelClientSession::build_websocket_telemetry(
-            session_telemetry,
-            auth_context.clone(),
-            request_route_telemetry,
-            self.state.auth_env_telemetry.clone(),
-        );
         let websocket_connect_timeout = self.state.provider.info().websocket_connect_timeout();
-        let start = Instant::now();
-        let result = match tokio::time::timeout(
+        match tokio::time::timeout(
             websocket_connect_timeout,
             ApiWebSocketResponsesClient::new(
                 with_default_stream_exclusions(api_provider),
@@ -1824,39 +1730,14 @@ impl ModelClient {
                 headers,
                 omc_login::default_client::default_headers(),
                 /*turn_state*/ None,
-                Some(websocket_telemetry),
+                /*telemetry*/ None,
             ),
         )
         .await
         {
             Ok(result) => result,
             Err(_) => Err(ApiError::Transport(TransportError::Timeout)),
-        };
-        let error_message = result.as_ref().err().map(telemetry_api_error_message);
-        let response_debug = result
-            .as_ref()
-            .err()
-            .map(extract_response_debug_context_from_api_error)
-            .unwrap_or_default();
-        let status = result.as_ref().err().and_then(api_error_http_status);
-        session_telemetry.record_websocket_connect(
-            start.elapsed(),
-            status,
-            error_message.as_deref(),
-            auth_context.auth_header_attached,
-            auth_context.auth_header_name,
-            auth_context.retry_after_unauthorized,
-            auth_context.recovery_mode,
-            auth_context.recovery_phase,
-            request_route_telemetry.endpoint,
-            reauth,
-            response_debug.request_id.as_deref(),
-            response_debug.cf_ray.as_deref(),
-            response_debug.auth_error.as_deref(),
-            response_debug.auth_error_code.as_deref(),
-            auth_context.agent_identity_telemetry(),
-        );
-        result
+        }
     }
 
     /// Builds websocket handshake headers for both prewarm and turn-time reconnect.
@@ -2073,7 +1954,6 @@ impl ModelClientSession {
         &mut self,
         model_info: &ModelInfo,
         service_tier: Option<String>,
-        session_telemetry: &SessionTelemetry,
         responses_metadata: &CodexResponsesMetadata,
     ) -> Result<bool> {
         // Runtime admission belongs to the request that will use the connection.
@@ -2086,19 +1966,11 @@ impl ModelClientSession {
             .as_ref()
             .map(AuthManager::unauthorized_recovery);
         let mut provider_auth_recovery_attempted = false;
-        let mut pending_retry = PendingUnauthorizedRetry::default();
         while self.is_websocket_generation_active() {
             let client_setup = self
                 .client
                 .current_client_setup(ClientRouting::Workspace)
                 .await?;
-            let auth_context = AuthRequestTelemetryContext::new(
-                client_setup.auth.as_ref().map(CodexAuth::auth_mode),
-                client_setup.api_auth.as_ref(),
-                client_setup.agent_identity_telemetry.clone(),
-                pending_retry,
-            )
-            .map_err(|error| provider.map_api_error(error))?;
             let responses_headers = self
                 .client
                 .responses_headers(client_setup.auth.as_ref(), &model_info.slug);
@@ -2113,15 +1985,12 @@ impl ModelClientSession {
             );
             match self
                 .websocket_connection(WebsocketConnectParams {
-                    session_telemetry,
                     api_provider: client_setup.api_provider,
                     auth_revision: client_setup.auth_revision,
                     api_auth: client_setup.api_auth,
                     http_client_factory: client_setup.http_client_factory,
                     auth_owner: client_setup.auth_owner,
                     responses_metadata: &websocket_metadata,
-                    auth_context,
-                    request_route_telemetry: RequestRouteTelemetry::for_endpoint("/responses"),
                     responses_headers: &responses_headers,
                     runtime_id: client_setup.runtime_id,
                 })
@@ -2136,18 +2005,15 @@ impl ModelClientSession {
                     if !self.is_websocket_generation_active() {
                         return Ok(false);
                     }
-                    pending_retry = PendingUnauthorizedRetry::from_recovery(
-                        handle_unauthorized(
-                            unauthorized_transport,
-                            &mut auth_recovery,
-                            &mut provider_auth_recovery_attempted,
-                            session_telemetry,
-                            &provider,
-                            self.client.event_sender.as_ref(),
-                            responses_metadata.turn_id.as_deref(),
-                        )
-                        .await?,
-                    );
+                    handle_unauthorized(
+                        unauthorized_transport,
+                        &mut auth_recovery,
+                        &mut provider_auth_recovery_attempted,
+                        &provider,
+                        self.client.event_sender.as_ref(),
+                        responses_metadata.turn_id.as_deref(),
+                    )
+                    .await?;
                 }
                 Err(err) => return Err(provider.map_api_error(err)),
             }
@@ -2173,15 +2039,12 @@ impl ModelClientSession {
         params: WebsocketConnectParams<'_>,
     ) -> std::result::Result<Option<&ApiWebSocketConnection>, ApiError> {
         let WebsocketConnectParams {
-            session_telemetry,
             api_provider,
             auth_revision,
             api_auth,
             http_client_factory,
             auth_owner,
             responses_metadata,
-            auth_context,
-            request_route_telemetry,
             responses_headers,
             runtime_id,
         } = params;
@@ -2219,10 +2082,6 @@ impl ModelClientSession {
             } else {
                 reset_reason
             });
-            let reauth = self
-                .websocket_session
-                .last_connected_auth_revision
-                .is_some_and(|previous| previous != auth_revision);
             let mut headers = self
                 .client
                 .build_websocket_headers(responses_metadata)
@@ -2237,16 +2096,12 @@ impl ModelClientSession {
             let result = self
                 .client
                 .connect_websocket(
-                    session_telemetry,
                     api_provider,
                     api_auth,
                     &http_client_factory,
                     responses_metadata,
-                    auth_context,
-                    request_route_telemetry,
                     headers,
                     parent_routing_affinity.as_ref(),
-                    reauth,
                 )
                 .await;
             let new_conn = match result {
@@ -2257,7 +2112,6 @@ impl ModelClientSession {
                     }
                     self.force_http_fallback(
                         HttpFallback::Session,
-                        session_telemetry,
                         &self.client.state.provider.map_api_error(err),
                     );
                     return Ok(None);
@@ -2319,7 +2173,6 @@ impl ResponsesHttpExecutor<'_> {
         event_sender: Option<&Sender<ProtocolEvent>>,
         prompt: &Arc<Prompt>,
         model_info: &ModelInfo,
-        session_telemetry: &SessionTelemetry,
         sampling: SamplingOptions,
         responses_metadata: &CodexResponsesMetadata,
         inference_trace: &InferenceTraceContext,
@@ -2329,7 +2182,6 @@ impl ResponsesHttpExecutor<'_> {
             .as_ref()
             .map(AuthManager::unauthorized_recovery);
         let mut provider_auth_recovery_attempted = false;
-        let mut pending_retry = PendingUnauthorizedRetry::default();
         loop {
             let client_setup = self
                 .client
@@ -2358,20 +2210,9 @@ impl ResponsesHttpExecutor<'_> {
                 &responses_headers,
             );
             tracing::Span::current().record("api.path", "/responses");
-            let request_auth_context = AuthRequestTelemetryContext::new(
-                client_setup.auth.as_ref().map(CodexAuth::auth_mode),
-                client_setup.api_auth.as_ref(),
-                client_setup.agent_identity_telemetry.clone(),
-                pending_retry,
-            )
-            .map_err(|error| self.client.state.provider.map_api_error(error))?;
-            let include_installation_id = request_auth_context.auth_header_attached;
-            let (request_telemetry, sse_telemetry) = ModelClientSession::build_streaming_telemetry(
-                session_telemetry,
-                request_auth_context,
-                RequestRouteTelemetry::for_endpoint("/responses"),
-                self.client.state.auth_env_telemetry.clone(),
-            );
+            let include_installation_id = auth_header_telemetry(client_setup.api_auth.as_ref())
+                .map_err(|error| self.client.state.provider.map_api_error(error.into()))?
+                .attached;
             let compression = self.responses_request_compression(client_setup.auth.as_ref());
             let mut options = self
                 .build_responses_options(
@@ -2422,8 +2263,6 @@ impl ResponsesHttpExecutor<'_> {
             if let Some(recorder) = &self.client.executed_tool_calls {
                 recorder.scope_request_metadata(|| &mut request.input);
             }
-            let request_session_telemetry =
-                session_telemetry_for_request(session_telemetry, &request);
             options.extra_headers.extend(responses_headers);
             if include_installation_id {
                 add_responses_installation_id(
@@ -2476,8 +2315,7 @@ impl ResponsesHttpExecutor<'_> {
                 transport,
                 with_default_stream_exclusions(client_setup.api_provider),
                 client_setup.api_auth,
-            )
-            .with_telemetry(Some(request_telemetry), Some(sse_telemetry));
+            );
             options.tool_results = self.client.sampling_result_bodies(
                 responses_metadata,
                 result_body_destination.as_ref(),
@@ -2501,7 +2339,6 @@ impl ResponsesHttpExecutor<'_> {
                     return Ok(OpenedModelResponse {
                         stream,
                         wait_for_output: false,
-                        telemetry: request_session_telemetry,
                         trace: inference_trace_attempt,
                         client: Arc::clone(&self.client.state),
                         interceptors,
@@ -2523,18 +2360,15 @@ impl ResponsesHttpExecutor<'_> {
                         response_debug_context.request_id.as_deref(),
                         /*output_items*/ &[],
                     );
-                    pending_retry = PendingUnauthorizedRetry::from_recovery(
-                        handle_unauthorized(
-                            unauthorized_transport,
-                            &mut auth_recovery,
-                            &mut provider_auth_recovery_attempted,
-                            session_telemetry,
-                            &self.client.state.provider,
-                            event_sender,
-                            responses_metadata.turn_id.as_deref(),
-                        )
-                        .await?,
-                    );
+                    handle_unauthorized(
+                        unauthorized_transport,
+                        &mut auth_recovery,
+                        &mut provider_auth_recovery_attempted,
+                        &self.client.state.provider,
+                        event_sender,
+                        responses_metadata.turn_id.as_deref(),
+                    )
+                    .await?;
                     continue;
                 }
                 Err(err) => {
@@ -2573,14 +2407,11 @@ impl ModelClientSession {
         &mut self,
         prompt: &Arc<Prompt>,
         model_info: &ModelInfo,
-        session_telemetry: &SessionTelemetry,
         sampling: SamplingOptions,
         responses_metadata: &CodexResponsesMetadata,
         warmup: bool,
-        request_trace: Option<W3cTraceContext>,
         inference_trace: &InferenceTraceContext,
     ) -> Result<WebsocketStreamOutcome> {
-        let after_prewarm = !warmup && self.websocket_session.last_response_from_untraced_warmup;
         let provider = Arc::clone(&self.client.state.provider);
         let auth_manager = provider.auth_manager();
         let thread_id = self.client.state.thread_id.to_string();
@@ -2594,7 +2425,6 @@ impl ModelClientSession {
             .as_ref()
             .map(AuthManager::unauthorized_recovery);
         let mut provider_auth_recovery_attempted = false;
-        let mut pending_retry = PendingUnauthorizedRetry::default();
         loop {
             crate::model_request::check_budget(&self.client.request_contributors, &thread_id, kind)
                 .await?;
@@ -2616,13 +2446,6 @@ impl ModelClientSession {
                 &responses_headers,
             );
             tracing::Span::current().record("api.path", "/responses");
-            let request_auth_context = AuthRequestTelemetryContext::new(
-                client_setup.auth.as_ref().map(CodexAuth::auth_mode),
-                client_setup.api_auth.as_ref(),
-                client_setup.agent_identity_telemetry.clone(),
-                pending_retry,
-            )
-            .map_err(|error| self.client.state.provider.map_api_error(error))?;
             let mut request = self.client.build_responses_request_base(
                 prompt,
                 model_info,
@@ -2650,17 +2473,13 @@ impl ModelClientSession {
                 &request.model,
                 request.service_tier.as_deref(),
             );
-            let request_session_telemetry = if warmup {
+            if warmup {
                 // `generate=false` prewarm is connection setup, not an inference request.
                 // Keep its initial snapshot even if the caller supplied turn metadata.
                 websocket_metadata.workspace_updates = None;
-                session_telemetry.clone()
-            } else {
-                session_telemetry_for_request(session_telemetry, &request)
-            };
+            }
             match self
                 .websocket_connection(WebsocketConnectParams {
-                    session_telemetry,
                     api_provider: client_setup.api_provider,
                     auth_revision: client_setup.auth_revision,
                     api_auth: client_setup.api_auth,
@@ -2668,8 +2487,6 @@ impl ModelClientSession {
                     auth_owner: client_setup.auth_owner,
                     runtime_id: client_setup.runtime_id,
                     responses_metadata: &websocket_metadata,
-                    auth_context: request_auth_context,
-                    request_route_telemetry: RequestRouteTelemetry::for_endpoint("/responses"),
                     responses_headers: &responses_headers,
                 })
                 .await
@@ -2682,18 +2499,15 @@ impl ModelClientSession {
                     if warmup && !self.is_websocket_generation_active() {
                         return Ok(WebsocketStreamOutcome::FallbackToHttp);
                     }
-                    pending_retry = PendingUnauthorizedRetry::from_recovery(
-                        handle_unauthorized(
-                            unauthorized_transport,
-                            &mut auth_recovery,
-                            &mut provider_auth_recovery_attempted,
-                            session_telemetry,
-                            &provider,
-                            self.client.event_sender.as_ref(),
-                            responses_metadata.turn_id.as_deref(),
-                        )
-                        .await?,
-                    );
+                    handle_unauthorized(
+                        unauthorized_transport,
+                        &mut auth_recovery,
+                        &mut provider_auth_recovery_attempted,
+                        &provider,
+                        self.client.event_sender.as_ref(),
+                        responses_metadata.turn_id.as_deref(),
+                    )
+                    .await?;
                     continue;
                 }
                 Err(err) => return Err(provider.map_api_error(err)),
@@ -2736,40 +2550,31 @@ impl ModelClientSession {
             if let Some(turn_state) = self.turn_state.token.get() {
                 client_metadata.insert(X_CODEX_TURN_STATE_HEADER.to_string(), turn_state.clone());
             }
-            let (continuation, mode, reason, previous_item_type, current_item_type) =
-                match self.prepare_websocket_request(&request) {
-                    // Responses validates deferred tools against the current frame.
-                    // A delta can omit the additional_tools item that permits replay.
-                    Ok(_) if responses_metadata.guardian_replay_tool.is_some() => {
-                        (None, "full", "guardian_replay", "none", "none")
-                    }
-                    Ok(continuation) => (
-                        Some(continuation),
-                        "incremental",
-                        "incremental",
-                        "none",
-                        "none",
-                    ),
-                    Err(failure) => {
-                        let reason = self
-                            .websocket_session
-                            .continuation_reset_reason
-                            .take()
-                            .unwrap_or(if self.websocket_session.last_request.is_some() {
-                                failure.as_str()
-                            } else if self.client.restored_history {
-                                "restored_history"
-                            } else {
-                                "no_previous_request"
-                            });
-                        let (previous_item_type, current_item_type) = failure.item_types();
-                        trace!(
-                            reason,
-                            previous_item_type, current_item_type, "non-incremental request"
-                        );
-                        (None, "full", reason, previous_item_type, current_item_type)
-                    }
-                };
+            let continuation = match self.prepare_websocket_request(&request) {
+                // Responses validates deferred tools against the current frame.
+                // A delta can omit the additional_tools item that permits replay.
+                Ok(_) if responses_metadata.guardian_replay_tool.is_some() => None,
+                Ok(continuation) => Some(continuation),
+                Err(failure) => {
+                    let reason = self
+                        .websocket_session
+                        .continuation_reset_reason
+                        .take()
+                        .unwrap_or(if self.websocket_session.last_request.is_some() {
+                            failure.as_str()
+                        } else if self.client.restored_history {
+                            "restored_history"
+                        } else {
+                            "no_previous_request"
+                        });
+                    let (previous_item_type, current_item_type) = failure.item_types();
+                    trace!(
+                        reason,
+                        previous_item_type, current_item_type, "non-incremental request"
+                    );
+                    None
+                }
+            };
             let previous_response_id_from_untraced_warmup = continuation
                 .as_ref()
                 .is_some_and(|c| c.from_untraced_warmup);
@@ -2823,7 +2628,7 @@ impl ModelClientSession {
                 generate: if warmup { Some(false) } else { None },
                 client_metadata: response_create_client_metadata(
                     Some(client_metadata),
-                    request_trace.as_ref(),
+                    /*trace*/ None,
                 ),
                 ..ResponseCreateWsRequest::from(request.as_ref())
             };
@@ -2874,21 +2679,6 @@ impl ModelClientSession {
                         "websocket connection is unavailable".to_string(),
                     ))
                 })?;
-            request_session_telemetry.counter(
-                WEBSOCKET_CONTINUATION_COUNT_METRIC,
-                /*inc*/ 1,
-                &[
-                    ("mode", mode),
-                    ("reason", reason),
-                    ("previous_item_type", previous_item_type),
-                    ("current_item_type", current_item_type),
-                    ("phase", if warmup { "warmup" } else { "generation" }),
-                    (
-                        "after_prewarm",
-                        if after_prewarm { "true" } else { "false" },
-                    ),
-                ],
-            );
             // Prewarm selects the inference route but never carries private result bodies.
             let result_body_destination = if warmup {
                 None
@@ -2956,7 +2746,6 @@ impl ModelClientSession {
             let stream = OpenedModelResponse {
                 stream: stream_result,
                 wait_for_output: false,
-                telemetry: request_session_telemetry,
                 trace: inference_trace_attempt,
                 client: Arc::clone(&self.client.state),
                 interceptors,
@@ -2966,41 +2755,6 @@ impl ModelClientSession {
             self.websocket_session.last_response_rx = Some(last_response_rx);
             return Ok(WebsocketStreamOutcome::Stream(Box::new(stream)));
         }
-    }
-
-    /// Builds request and SSE telemetry for streaming API calls.
-    fn build_streaming_telemetry(
-        session_telemetry: &SessionTelemetry,
-        auth_context: AuthRequestTelemetryContext,
-        request_route_telemetry: RequestRouteTelemetry,
-        auth_env_telemetry: AuthEnvTelemetry,
-    ) -> (Arc<dyn RequestTelemetry>, Arc<dyn SseTelemetry>) {
-        let telemetry = Arc::new(ApiTelemetry::new(
-            session_telemetry.clone(),
-            auth_context,
-            request_route_telemetry,
-            auth_env_telemetry,
-        ));
-        let request_telemetry: Arc<dyn RequestTelemetry> = telemetry.clone();
-        let sse_telemetry: Arc<dyn SseTelemetry> = telemetry;
-        (request_telemetry, sse_telemetry)
-    }
-
-    /// Builds telemetry for the Responses API WebSocket transport.
-    fn build_websocket_telemetry(
-        session_telemetry: &SessionTelemetry,
-        auth_context: AuthRequestTelemetryContext,
-        request_route_telemetry: RequestRouteTelemetry,
-        auth_env_telemetry: AuthEnvTelemetry,
-    ) -> Arc<dyn WebsocketTelemetry> {
-        let telemetry = Arc::new(ApiTelemetry::new(
-            session_telemetry.clone(),
-            auth_context,
-            request_route_telemetry,
-            auth_env_telemetry,
-        ));
-        let websocket_telemetry: Arc<dyn WebsocketTelemetry> = telemetry;
-        websocket_telemetry
     }
 
     /// Whether a previous request prepared a connection that is not known to be closed.
@@ -3021,7 +2775,6 @@ impl ModelClientSession {
         &mut self,
         prompt: &Arc<Prompt>,
         model_info: &ModelInfo,
-        session_telemetry: &SessionTelemetry,
         effort: Option<ReasoningEffortConfig>,
         summary: ReasoningSummaryConfig,
         service_tier: Option<String>,
@@ -3037,7 +2790,6 @@ impl ModelClientSession {
             .stream_responses_websocket(
                 prompt,
                 model_info,
-                session_telemetry,
                 SamplingOptions {
                     reasoning_effort: effort,
                     reasoning_summary: summary,
@@ -3045,7 +2797,6 @@ impl ModelClientSession {
                 },
                 responses_metadata,
                 /*warmup*/ true,
-                current_span_w3c_trace_context(),
                 &disabled_trace,
             )
             .await
@@ -3057,7 +2808,7 @@ impl ModelClientSession {
                     match event {
                         Ok(ResponseEvent::Completed { .. }) => break,
                         Err(err) if err.requires_http_fallback() => {
-                            self.try_switch_fallback_transport(session_telemetry, &err);
+                            self.try_switch_fallback_transport(&err);
                             break;
                         }
                         Err(err) => return Err(err),
@@ -3075,16 +2826,14 @@ impl ModelClientSession {
     /// Streams a single model request within the current turn.
     ///
     /// The caller is responsible for passing per-turn settings explicitly (model selection,
-    /// reasoning settings, telemetry context, and turn metadata). This method will prefer the
-    /// Responses WebSocket transport when the provider supports it and it remains healthy, and will
-    /// fall back to the HTTP Responses API transport otherwise. The trace context may be enabled or
-    /// disabled, but is always explicit so transport paths do not need separate trace/no-trace
-    /// branches.
+    /// reasoning settings, and turn metadata). This method will prefer the Responses WebSocket
+    /// transport when the provider supports it and it remains healthy, and will fall back to the
+    /// HTTP Responses API transport otherwise. The trace context may be enabled or disabled, but
+    /// is always explicit so transport paths do not need separate trace/no-trace branches.
     pub async fn stream(
         &mut self,
         prompt: &Arc<Prompt>,
         model_info: &ModelInfo,
-        session_telemetry: &SessionTelemetry,
         effort: Option<ReasoningEffortConfig>,
         summary: ReasoningSummaryConfig,
         service_tier: Option<String>,
@@ -3094,7 +2843,6 @@ impl ModelClientSession {
         self.open_model_response(
             prompt,
             model_info,
-            session_telemetry,
             SamplingOptions {
                 reasoning_effort: effort,
                 reasoning_summary: summary,
@@ -3111,7 +2859,6 @@ impl ModelClientSession {
         &mut self,
         prompt: &Arc<Prompt>,
         model_info: &ModelInfo,
-        session_telemetry: &SessionTelemetry,
         sampling: SamplingOptions,
         responses_metadata: &CodexResponsesMetadata,
         inference_trace: &InferenceTraceContext,
@@ -3124,16 +2871,13 @@ impl ModelClientSession {
                         self.websocket_session.reset(Some("other"));
                         self.websocket_generation = generation;
                     }
-                    let request_trace = current_span_w3c_trace_context();
                     match self
                         .stream_responses_websocket(
                             prompt,
                             model_info,
-                            session_telemetry,
                             sampling.clone(),
                             responses_metadata,
                             /*warmup*/ false,
-                            request_trace,
                             inference_trace,
                         )
                         .await?
@@ -3150,7 +2894,6 @@ impl ModelClientSession {
                         self.client.event_sender.as_ref(),
                         prompt,
                         model_info,
-                        session_telemetry,
                         sampling,
                         responses_metadata,
                         inference_trace,
@@ -3160,12 +2903,7 @@ impl ModelClientSession {
         }
     }
 
-    fn force_http_fallback(
-        &self,
-        fallback: HttpFallback,
-        session_telemetry: &SessionTelemetry,
-        err: &CodexErr,
-    ) -> bool {
+    fn force_http_fallback(&self, fallback: HttpFallback, err: &CodexErr) -> bool {
         if !self.client.state.provider.info().supports_websockets {
             return false;
         }
@@ -3185,16 +2923,6 @@ impl ModelClientSession {
             let reason: &'static str = CodexErrKind::from(err).into();
             let http_status_code = err.http_status_code_value();
             warn!(reason, http_status_code, "falling back to HTTP");
-            let status = http_status_code.map(|code| code.to_string());
-            session_telemetry.counter(
-                "codex.transport.fallback_to_http",
-                /*inc*/ 1,
-                &[
-                    ("from_wire_api", "responses_websocket"),
-                    ("reason", reason),
-                    ("http_status_code", status.as_deref().unwrap_or("none")),
-                ],
-            );
         }
         activated
     }
@@ -3202,17 +2930,13 @@ impl ModelClientSession {
     /// Temporarily switches to HTTP after a stream failure or an oversized request.
     ///
     /// Returns `true` only when this attempt activated fallback.
-    pub(crate) fn try_switch_fallback_transport(
-        &mut self,
-        session_telemetry: &SessionTelemetry,
-        err: &CodexErr,
-    ) -> bool {
+    pub(crate) fn try_switch_fallback_transport(&mut self, err: &CodexErr) -> bool {
         let cooldown = TokioInstant::now() + WEBSOCKET_FALLBACK_COOLDOWN;
         let deadline = err
             .retry_after()
             .map_or(cooldown, |advice| cooldown.max(advice.deadline()));
         self.websocket_session.reset(Some("other"));
-        self.force_http_fallback(HttpFallback::Until(deadline), session_telemetry, err)
+        self.force_http_fallback(HttpFallback::Until(deadline), err)
     }
 }
 
@@ -3343,7 +3067,6 @@ pub(crate) struct OpenedModelResponse {
     stream: omc_api::ResponseStream,
     /// Defer provisional events until this attempt has output to publish.
     pub(crate) wait_for_output: bool,
-    telemetry: SessionTelemetry,
     trace: InferenceTraceAttempt,
     client: Arc<ModelClientState>,
     interceptors: Vec<Box<dyn omc_extension_api::ModelResponseInterceptor>>,
@@ -3362,27 +3085,14 @@ impl OpenedModelResponse {
     pub(crate) fn deliver(
         mut self,
         attempt: &mut Option<crate::hook_runtime::sampling::SamplingAttempt>,
-        sampling_turn: Option<Arc<TurnContext>>,
+        _sampling_turn: Option<Arc<TurnContext>>,
         settlement: Option<(Arc<crate::session::session::Session>, Arc<TurnContext>)>,
     ) -> Result<SamplingStream> {
         let delivery = ResponseDelivery::new(attempt, settlement, self.wait_for_output);
         let routing_affinity = self.stream.routing_affinity.take();
         let request_id = self.stream.upstream_request_id.take();
         let interrupt = self.stream.interrupt.take();
-        // A response interceptor can hold even the first token until completion. Measure
-        // ordinary turn TTFT on the decoded provider stream, before any such wait.
-        let provider_stream = if let Some(turn) = sampling_turn {
-            futures::stream::unfold((self.stream, turn), |(mut stream, turn)| async move {
-                let event = stream.next().await?;
-                if let Ok(event) = &event {
-                    crate::turn_timing::record_turn_ttft_metric(&turn, event).await;
-                }
-                Some((event, (stream, turn)))
-            })
-            .boxed()
-        } else {
-            self.stream.boxed()
-        };
+        let provider_stream = self.stream.boxed();
         // Interceptors can replace events. Only the provider can confirm completion.
         let provider_stream = if let Some(tx) = self.http_completed {
             let mut completed = Some(tx);
@@ -3402,7 +3112,6 @@ impl OpenedModelResponse {
         let mut stream = map_response_events(
             request_id,
             events,
-            self.telemetry,
             self.trace,
             &self.client,
             self.continuation,
@@ -3417,7 +3126,6 @@ impl OpenedModelResponse {
 fn map_response_events<S>(
     upstream_request_id: Option<String>,
     api_stream: S,
-    session_telemetry: SessionTelemetry,
     inference_trace_attempt: InferenceTraceAttempt,
     client: &ModelClientState,
     mut last_response_tx: Option<oneshot::Sender<LastResponse>>,
@@ -3438,12 +3146,10 @@ where
     let request_id = upstream_request_id.clone();
 
     tokio::spawn(async move {
-        let mut logged_error = false;
         let collect_output_items =
             last_response_tx.is_some() || inference_trace_attempt.needs_output_items();
         let mut items_added: Vec<ResponseItem> = Vec::new();
         let mut active_item_id: Option<ResponseItemId> = None;
-        let (request_start, mut ttft_ms) = (Instant::now(), None);
         let mut api_stream = api_stream;
         let upstream_request_id = upstream_request_id.as_deref();
         if let Some(_upstream_request_id) = upstream_request_id {
@@ -3501,9 +3207,6 @@ where
                     engine_timing,
                 }) => {
                     feedback_tags!(last_model_response_id = &response_id);
-                    if let Some(usage) = &token_usage {
-                        session_telemetry.sse_event_completed(usage, ttft_ms);
-                    }
                     inference_trace_attempt.record_completed(
                         &response_id,
                         upstream_request_id,
@@ -3534,11 +3237,6 @@ where
                             item.set_id(item.id_prefix().map(|kind| context_ids.next_item(kind)));
                         }
                         active_item_id = item.id().cloned();
-                    }
-                    if matches!(&event, ResponseEvent::OutputItemAdded(_)) && ttft_ms.is_none() {
-                        ttft_ms = Some(
-                            i64::try_from(request_start.elapsed().as_millis()).unwrap_or(i64::MAX),
-                        );
                     }
                     Ok(event)
                 }
@@ -3575,10 +3273,6 @@ where
                         &items_added,
                     );
                     items_added.truncate(completed_item_count);
-                    if !logged_error {
-                        session_telemetry.see_event_completed_failed(&mapped);
-                        logged_error = true;
-                    }
                     Err(mapped)
                 }
             };
@@ -3615,77 +3309,14 @@ where
     }
 }
 
-/// Handles a 401 response by optionally refreshing ChatGPT tokens once.
-///
-/// When refresh succeeds, the caller should retry the API call; otherwise
-/// the mapped `CodexErr` is returned to the caller.
-#[derive(Clone, Copy, Debug)]
-struct UnauthorizedRecoveryExecution {
-    mode: &'static str,
-    phase: &'static str,
-}
-
-#[derive(Clone, Copy, Debug, Default)]
-struct PendingUnauthorizedRetry {
-    retry_after_unauthorized: bool,
-    recovery_mode: Option<&'static str>,
-    recovery_phase: Option<&'static str>,
-}
-
-impl PendingUnauthorizedRetry {
-    fn from_recovery(recovery: UnauthorizedRecoveryExecution) -> Self {
-        Self {
-            retry_after_unauthorized: true,
-            recovery_mode: Some(recovery.mode),
-            recovery_phase: Some(recovery.phase),
-        }
-    }
-}
-
-#[derive(Clone, Debug, Default)]
-struct AuthRequestTelemetryContext {
-    auth_header_attached: bool,
-    auth_header_name: Option<&'static str>,
-    agent_identity_telemetry: Option<AgentIdentityTelemetry>,
-    retry_after_unauthorized: bool,
-    recovery_mode: Option<&'static str>,
-    recovery_phase: Option<&'static str>,
-}
-
-impl AuthRequestTelemetryContext {
-    fn new(
-        _auth_mode: Option<AuthMode>,
-        api_auth: &dyn AuthProvider,
-        agent_identity_telemetry: Option<AgentIdentityTelemetry>,
-        retry: PendingUnauthorizedRetry,
-    ) -> std::result::Result<Self, ApiError> {
-        let auth_telemetry = auth_header_telemetry(api_auth)?;
-        Ok(Self {
-            auth_header_attached: auth_telemetry.attached,
-            auth_header_name: auth_telemetry.name,
-            agent_identity_telemetry,
-            retry_after_unauthorized: retry.retry_after_unauthorized,
-            recovery_mode: retry.recovery_mode,
-            recovery_phase: retry.recovery_phase,
-        })
-    }
-
-    fn agent_identity_telemetry(&self) -> Option<&AgentIdentityTelemetry> {
-        self.agent_identity_telemetry.as_ref()
-    }
-}
-
 struct WebsocketConnectParams<'a> {
     runtime_id: Option<String>,
-    session_telemetry: &'a SessionTelemetry,
     api_provider: omc_api::Provider,
     auth_revision: Option<u64>,
     api_auth: SharedAuthProvider,
     http_client_factory: HttpClientFactory,
     auth_owner: Option<AuthOwner>,
     responses_metadata: &'a CodexResponsesMetadata,
-    auth_context: AuthRequestTelemetryContext,
-    request_route_telemetry: RequestRouteTelemetry,
     responses_headers: &'a ApiHeaderMap,
 }
 
@@ -3707,15 +3338,18 @@ fn emit_auth_recovery_event(
     }
 }
 
+/// Handles a 401 response by optionally refreshing ChatGPT tokens once.
+///
+/// When refresh succeeds, the caller should retry the API call; otherwise
+/// the mapped `CodexErr` is returned to the caller.
 async fn handle_unauthorized(
     transport: TransportError,
     auth_recovery: &mut Option<UnauthorizedRecovery>,
     provider_auth_recovery_attempted: &mut bool,
-    session_telemetry: &SessionTelemetry,
     provider: &SharedModelProvider,
     event_sender: Option<&Sender<ProtocolEvent>>,
     turn_id: Option<&str>,
-) -> Result<UnauthorizedRecoveryExecution> {
+) -> Result<()> {
     let debug = extract_response_debug_context(&transport);
     if !*provider_auth_recovery_attempted {
         *provider_auth_recovery_attempted = true;
@@ -3740,10 +3374,7 @@ async fn handle_unauthorized(
                         EventMsg::AuthRecoveryCompleted,
                     );
                 }
-                return Ok(UnauthorizedRecoveryExecution {
-                    mode: "provider",
-                    phase: "provider_refresh",
-                });
+                return Ok(());
             }
             Ok(ProviderUnauthorizedRecovery::NotConfigured) => {}
             Err(error) => {
@@ -3768,18 +3399,7 @@ async fn handle_unauthorized(
         let mode = recovery.mode_name();
         let phase = recovery.step_name();
         return match recovery.next().await {
-            Ok(step_result) => {
-                session_telemetry.record_auth_recovery(
-                    mode,
-                    phase,
-                    "recovery_succeeded",
-                    debug.request_id.as_deref(),
-                    debug.cf_ray.as_deref(),
-                    debug.auth_error.as_deref(),
-                    debug.auth_error_code.as_deref(),
-                    /*recovery_reason*/ None,
-                    step_result.auth_state_changed(),
-                );
+            Ok(_) => {
                 emit_feedback_auth_recovery_tags(
                     mode,
                     phase,
@@ -3789,21 +3409,10 @@ async fn handle_unauthorized(
                     debug.auth_error.as_deref(),
                     debug.auth_error_code.as_deref(),
                 );
-                Ok(UnauthorizedRecoveryExecution { mode, phase })
+                Ok(())
             }
             Err(RefreshTokenError::Policy(error)) => Err(CodexErr::Fatal(error.to_string())),
             Err(RefreshTokenError::Permanent(failed)) => {
-                session_telemetry.record_auth_recovery(
-                    mode,
-                    phase,
-                    "recovery_failed_permanent",
-                    debug.request_id.as_deref(),
-                    debug.cf_ray.as_deref(),
-                    debug.auth_error.as_deref(),
-                    debug.auth_error_code.as_deref(),
-                    /*recovery_reason*/ None,
-                    /*auth_state_changed*/ None,
-                );
                 emit_feedback_auth_recovery_tags(
                     mode,
                     phase,
@@ -3816,17 +3425,6 @@ async fn handle_unauthorized(
                 Err(CodexErr::RefreshTokenFailed(failed))
             }
             Err(RefreshTokenError::Transient(other)) => {
-                session_telemetry.record_auth_recovery(
-                    mode,
-                    phase,
-                    "recovery_failed_transient",
-                    debug.request_id.as_deref(),
-                    debug.cf_ray.as_deref(),
-                    debug.auth_error.as_deref(),
-                    debug.auth_error_code.as_deref(),
-                    /*recovery_reason*/ None,
-                    /*auth_state_changed*/ None,
-                );
                 emit_feedback_auth_recovery_tags(
                     mode,
                     phase,
@@ -3841,25 +3439,10 @@ async fn handle_unauthorized(
         };
     }
 
-    let (mode, phase, recovery_reason) = match auth_recovery.as_ref() {
-        Some(recovery) => (
-            recovery.mode_name(),
-            recovery.step_name(),
-            Some(recovery.unavailable_reason()),
-        ),
-        None => ("none", "none", Some("auth_manager_missing")),
+    let (mode, phase) = match auth_recovery.as_ref() {
+        Some(recovery) => (recovery.mode_name(), recovery.step_name()),
+        None => ("none", "none"),
     };
-    session_telemetry.record_auth_recovery(
-        mode,
-        phase,
-        "recovery_not_run",
-        debug.request_id.as_deref(),
-        debug.cf_ray.as_deref(),
-        debug.auth_error.as_deref(),
-        debug.auth_error_code.as_deref(),
-        recovery_reason,
-        /*auth_state_changed*/ None,
-    );
     emit_feedback_auth_recovery_tags(
         mode,
         phase,
@@ -3877,102 +3460,6 @@ fn api_error_http_status(error: &ApiError) -> Option<u16> {
     match error {
         ApiError::Transport(TransportError::Http { status, .. }) => Some(status.as_u16()),
         _ => None,
-    }
-}
-
-struct ApiTelemetry {
-    session_telemetry: SessionTelemetry,
-    auth_context: AuthRequestTelemetryContext,
-    request_route_telemetry: RequestRouteTelemetry,
-    #[allow(dead_code)]
-    auth_env_telemetry: AuthEnvTelemetry,
-}
-
-impl ApiTelemetry {
-    fn new(
-        session_telemetry: SessionTelemetry,
-        auth_context: AuthRequestTelemetryContext,
-        request_route_telemetry: RequestRouteTelemetry,
-        auth_env_telemetry: AuthEnvTelemetry,
-    ) -> Self {
-        Self {
-            session_telemetry,
-            auth_context,
-            request_route_telemetry,
-            auth_env_telemetry,
-        }
-    }
-}
-
-impl RequestTelemetry for ApiTelemetry {
-    fn on_request(
-        &self,
-        attempt: u64,
-        status: Option<StatusCode>,
-        error: Option<&TransportError>,
-        duration: Duration,
-    ) {
-        let error_message = error.map(telemetry_transport_error_message);
-        let status = status.map(|s| s.as_u16());
-        let debug = error
-            .map(extract_response_debug_context)
-            .unwrap_or_default();
-        self.session_telemetry.record_api_request(
-            attempt,
-            status,
-            error_message.as_deref(),
-            duration,
-            self.auth_context.auth_header_attached,
-            self.auth_context.auth_header_name,
-            self.auth_context.retry_after_unauthorized,
-            self.auth_context.recovery_mode,
-            self.auth_context.recovery_phase,
-            self.request_route_telemetry.endpoint,
-            debug.request_id.as_deref(),
-            debug.cf_ray.as_deref(),
-            debug.auth_error.as_deref(),
-            debug.auth_error_code.as_deref(),
-            self.auth_context.agent_identity_telemetry(),
-        );
-    }
-}
-
-impl SseTelemetry for ApiTelemetry {
-    fn on_sse_poll(
-        &self,
-        result: &std::result::Result<
-            Option<std::result::Result<Event, EventStreamError<TransportError>>>,
-            tokio::time::error::Elapsed,
-        >,
-        duration: Duration,
-    ) {
-        self.session_telemetry.log_sse_event(result, duration);
-    }
-}
-
-impl WebsocketTelemetry for ApiTelemetry {
-    fn on_ws_request(&self, duration: Duration, error: Option<&ApiError>, connection_reused: bool) {
-        let error_message = error.map(telemetry_api_error_message);
-        let _status = error.and_then(api_error_http_status);
-        let _debug = error
-            .map(extract_response_debug_context_from_api_error)
-            .unwrap_or_default();
-        self.session_telemetry.record_websocket_request(
-            duration,
-            error_message.as_deref(),
-            connection_reused,
-            self.auth_context.agent_identity_telemetry(),
-        );
-    }
-
-    fn on_ws_receive_failure(&self, duration: Duration) {
-        self.session_telemetry
-            .record_websocket_receive_failure(duration);
-    }
-
-    fn on_ws_text_event(&self, text: &str, kind: Option<&str>, duration: Duration) {
-        self.session_telemetry
-            .record_websocket_text_event(text, kind, duration);
     }
 }
 

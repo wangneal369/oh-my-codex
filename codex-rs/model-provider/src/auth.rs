@@ -520,30 +520,13 @@ pub async fn auth_provider_for_request(
     .await
 }
 
-/// Record bounded auth-mode and outcome labels without changing the selection result.
+/// Passthrough wrapper retained for auth-selection call sites.
 pub(crate) async fn observe_auth_selection<T, E>(
-    mode: Option<RuntimeAuthMode>,
-    operation: &'static str,
+    _mode: Option<RuntimeAuthMode>,
+    _operation: &'static str,
     selection: impl Future<Output = Result<T, E>>,
 ) -> Result<T, E> {
-    let started = std::time::Instant::now();
-    let result = selection.await;
-    let mode = match mode {
-        None => "ordinary",
-        Some(RuntimeAuthMode::DualHeader) => "dual_header",
-        Some(RuntimeAuthMode::AssertionOnly) => "assertion_only",
-    };
-    let _ = omc_otel::record_global_operation(
-        "codex.auth.selection",
-        "codex.auth.selection.duration",
-        started.elapsed(),
-        &[
-            ("mode", mode),
-            ("operation", operation),
-            ("outcome", if result.is_ok() { "success" } else { "error" }),
-        ],
-    );
-    result
+    selection.await
 }
 
 /// Builds request-header auth for a first-party Codex credential.

@@ -283,8 +283,7 @@ fn completion_snapshot_normalization_preserves_clock_only_message_lines() {
     );
 
     for clock_format in [ClockFormat::TwelveHour, ClockFormat::TwentyFourHour] {
-        let footer =
-            history_cell::FinalMessageSeparator::new(Some(3_723), /*runtime_metrics*/ None)
+        let footer = history_cell::FinalMessageSeparator::new(Some(3_723))
                 .with_completed_at(
                     Local.timestamp_opt(COMPLETED_AT, /*nsecs*/ 0).unwrap(),
                     clock_format,

@@ -1,8 +1,5 @@
 use chrono::DateTime;
 use chrono::Utc;
-use omc_otel::auth_storage::Operation;
-use omc_otel::auth_storage::StorageTelemetry;
-use omc_otel::auth_storage::Store;
 use serde::Deserialize;
 use serde::Serialize;
 use sha2::Digest;
@@ -17,6 +14,9 @@ use std::path::Path;
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::Mutex;
+use storage_telemetry::Operation;
+use storage_telemetry::StorageTelemetry;
+use storage_telemetry::Store;
 use tracing::warn;
 
 mod saved_sessions;

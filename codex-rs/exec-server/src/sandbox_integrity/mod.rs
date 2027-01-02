@@ -4,7 +4,6 @@
 mod backend;
 mod dependencies;
 mod runner;
-mod telemetry;
 
 pub use runner::run_integrity_checks;
 

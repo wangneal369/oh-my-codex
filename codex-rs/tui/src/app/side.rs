@@ -962,11 +962,6 @@ impl App {
             return Ok(AppRunControl::Continue);
         }
 
-        self.session_telemetry.counter(
-            "codex.thread.side",
-            /*inc*/ 1,
-            &[("source", "slash_command")],
-        );
         let request = uuid::Uuid::new_v4();
         let (confirmed, saved) = tokio::sync::oneshot::channel();
         if workspace {

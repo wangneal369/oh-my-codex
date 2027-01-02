@@ -5,16 +5,10 @@
 //! the actual wall-clock completion timestamp for event ordering.
 
 use std::sync::Arc;
-use std::time::Duration;
-use std::time::Instant;
+use std::time::SystemTime;
+use std::time::UNIX_EPOCH;
 
-use omc_analytics::AnalyticsEventsClient;
-use omc_analytics::GuardianApprovalRequestSource;
-use omc_analytics::GuardianReviewAnalyticsResult;
-use omc_analytics::GuardianReviewTrackContext;
-use omc_analytics::GuardianReviewedAction;
 use omc_extension_api::ExtensionData;
-use omc_otel::SessionTelemetry;
 use omc_protocol::approvals::GuardianAssessmentAction;
 use omc_protocol::approvals::GuardianReviewReason;
 use omc_protocol::items::ModelInvocationContext;
@@ -30,65 +24,34 @@ use crate::GuardianRejectionCircuitBreakerPolicy;
 use crate::GuardianReviewOutcome;
 use crate::ReviewCompletion;
 
+pub(crate) fn now_unix_millis() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .ok()
+        .and_then(|duration| u64::try_from(duration.as_millis()).ok())
+        .unwrap_or_default()
+}
+
 /// Captured action attribution used for both the started and terminal report.
 pub struct ReviewMetadata {
-    pub thread_id: String,
     pub turn_id: String,
-    pub root_turn_id: Option<String>,
-    /// Origin of the issuing turn, inherited by delegated turns at admission.
-    pub turn_trigger: Option<String>,
     pub review_id: String,
     pub target_item_id: Option<String>,
     pub plugin_id: Option<String>,
     pub script_path: Option<String>,
-    pub approval_request_source: GuardianApprovalRequestSource,
-    pub reviewed_action: GuardianReviewedAction,
     /// Absent when the action has no client-facing representation.
     pub action: Option<GuardianAssessmentAction>,
     pub review_reason: GuardianReviewReason,
     pub model_context: ModelInvocationContext,
-    /// Configured review budget; None is reported as zero (unlimited).
-    pub timeout: Option<Duration>,
 }
 
 pub struct ReviewReport {
     started: Option<GuardianAssessmentEvent>,
-    started_instant: Instant,
-    tracking: GuardianReviewTrackContext,
-    approval_request_source: GuardianApprovalRequestSource,
-    reviewed_action: GuardianReviewedAction,
-    turn_origin: &'static str,
 }
 
 impl ReviewReport {
     pub fn new(metadata: ReviewMetadata) -> Self {
-        let started_instant = Instant::now();
-        // Keep client-supplied trigger strings out of metric labels. This describes
-        // the turn's origin, not later input steered into an already-running turn.
-        let turn_origin = match metadata.turn_trigger.as_deref() {
-            Some(
-                "automation"
-                | "mcp_event"
-                | "automation_cron_scheduled"
-                | "automation_cron_run_now"
-                | "automation_heartbeat_scheduled"
-                | "automation_heartbeat_run_now",
-            ) => "automation",
-            None | Some("") => "unknown",
-            Some(_) => "other",
-        };
-        let tracking = GuardianReviewTrackContext::new(
-            metadata.thread_id,
-            metadata.turn_id.clone(),
-            metadata.root_turn_id,
-            metadata.review_id.clone(),
-            metadata.target_item_id.clone(),
-            metadata.approval_request_source,
-            metadata.reviewed_action.clone(),
-            metadata
-                .timeout
-                .map_or(0, |timeout| timeout.as_millis() as u64),
-        );
+        let started_at_ms = now_unix_millis().try_into().unwrap_or_default();
         let started = metadata.action.map(|action| GuardianAssessmentEvent {
             review_reason: Some(metadata.review_reason),
             model_context: Some(metadata.model_context),
@@ -97,7 +60,7 @@ impl ReviewReport {
             plugin_id: metadata.plugin_id,
             script_path: metadata.script_path,
             turn_id: metadata.turn_id,
-            started_at_ms: tracking.started_at_ms.try_into().unwrap_or_default(),
+            started_at_ms,
             completed_at_ms: None,
             status: GuardianAssessmentStatus::InProgress,
             risk_level: None,
@@ -106,58 +69,27 @@ impl ReviewReport {
             decision_source: None,
             action,
         });
-        Self {
-            started,
-            started_instant,
-            tracking,
-            approval_request_source: metadata.approval_request_source,
-            reviewed_action: metadata.reviewed_action,
-            turn_origin,
-        }
+        Self { started }
     }
 
     pub fn started_event(&self) -> Option<GuardianAssessmentEvent> {
         self.started.clone()
     }
 
-    /// Completes the report and captures the elapsed duration to use when tracking it.
+    /// Completes the report with the terminal wall-clock timestamp.
     pub fn complete(
         &self,
         outcome: GuardianReviewOutcome,
         model: &ModelInfo,
         require_guardian: bool,
-        analytics: GuardianReviewAnalyticsResult,
         completed_at_ms: i64,
-    ) -> (ReviewCompletion, Duration) {
-        let elapsed = self.started_instant.elapsed();
+    ) -> ReviewCompletion {
         let mut event = self.started.clone();
         if let Some(event) = &mut event {
             event.completed_at_ms = Some(completed_at_ms);
             event.decision_source = Some(GuardianAssessmentDecisionSource::Agent);
         }
-        (
-            crate::complete_review(outcome, model, require_guardian, event, analytics),
-            elapsed,
-        )
-    }
-
-    pub fn track(
-        &self,
-        telemetry: &SessionTelemetry,
-        analytics: &AnalyticsEventsClient,
-        result: GuardianReviewAnalyticsResult,
-        completed_at_ms: u64,
-        elapsed: Duration,
-    ) {
-        crate::metrics::emit_guardian_review_metrics(
-            telemetry,
-            &result,
-            self.approval_request_source,
-            &self.reviewed_action,
-            self.turn_origin,
-            elapsed,
-        );
-        analytics.track_guardian_review(&self.tracking, result, completed_at_ms, elapsed);
+        crate::complete_review(outcome, model, require_guardian, event)
     }
 }
 

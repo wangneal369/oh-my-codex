@@ -128,7 +128,7 @@ async fn node_review_uses_captured_action_settings(
 
     // Review B first as well, so a delayed A review cannot inherit B's policy.
     for step in [&step_b, &step_a] {
-        let (outcome, _) = run_guardian_review_session_for_test(
+        let outcome = run_guardian_review_session_for_test(
             Arc::clone(&session),
             GuardianReviewContext::from(step),
             guardian_mcp_request(server_name, "js"),

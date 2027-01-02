@@ -56,7 +56,6 @@ async fn handshake_models_etag_is_delivered_once_per_connection(warmup: bool) {
             .prewarm_websocket(
                 &prompt,
                 &harness.model_info,
-                &harness.session_telemetry,
                 harness.effort.clone(),
                 harness.summary,
                 /*service_tier*/ None,
@@ -73,7 +72,6 @@ async fn handshake_models_etag_is_delivered_once_per_connection(warmup: bool) {
             .stream(
                 &prompt,
                 &harness.model_info,
-                &harness.session_telemetry,
                 harness.effort.clone(),
                 harness.summary,
                 /*service_tier*/ None,

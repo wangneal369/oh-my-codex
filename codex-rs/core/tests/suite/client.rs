@@ -28,8 +28,6 @@ use omc_model_provider_info::WireApi;
 use omc_model_provider_info::built_in_model_providers;
 use omc_models_manager::bundled_models_response;
 use omc_models_manager::manager::ModelCatalogSettings;
-use omc_otel::SessionTelemetry;
-use omc_otel::TelemetryAuthMode;
 use omc_protocol::ResponseItemId;
 use omc_protocol::ThreadId;
 use omc_protocol::config_types::CollaborationMode;
@@ -1968,18 +1966,6 @@ async fn send_request_with_provider(provider: ModelProviderInfo) {
     let model_info =
         omc_core::test_support::construct_model_info_offline(model.as_str(), &config);
     let thread_id = ThreadId::new();
-    let session_telemetry = SessionTelemetry::new(
-        thread_id,
-        model.as_str(),
-        model_info.slug.as_str(),
-        /*account_id*/ None,
-        Some("test@test.com".to_string()),
-        /*auth_mode*/ None,
-        "test_originator".to_string(),
-        /*log_user_prompts*/ false,
-        "test".to_string(),
-        SessionSource::Exec,
-    );
     let client = ModelClient::new(
         omc_model_provider::create_model_provider(
             provider,
@@ -2015,7 +2001,6 @@ async fn send_request_with_provider(provider: ModelProviderInfo) {
             .preconnect_websocket(
                 &model_info,
                 /*service_tier*/ None,
-                &session_telemetry,
                 &responses_metadata,
             )
             .await
@@ -2038,7 +2023,6 @@ async fn send_request_with_provider(provider: ModelProviderInfo) {
         .stream(
             &Arc::new(prompt),
             &model_info,
-            &session_telemetry,
             effort,
             summary.unwrap_or(ReasoningSummary::Auto),
             /*service_tier*/ None,
@@ -2250,7 +2234,6 @@ async fn prefers_apikey_when_config_prefers_apikey_even_with_chatgpt_tokens() {
         Arc::new(omc_exec_server::EnvironmentManager::default_for_tests()),
         empty_extension_registry(),
         Arc::new(omc_core::test_support::EmptyUserInstructionsProvider),
-        /*analytics_events_client*/ None,
         omc_core::passthrough_image_store(),
         ThreadStoreBuilder::from_config(&config, /*state_db*/ None).build(),
         /*agent_graph_store*/ None,
@@ -3691,20 +3674,6 @@ async fn azure_responses_request_does_not_store_and_preserves_prefixed_item_ids(
     let model_info =
         omc_core::test_support::construct_model_info_offline(model.as_str(), &config);
     let thread_id = ThreadId::new();
-    let auth_manager =
-        omc_core::test_support::auth_manager_from_auth(CodexAuth::from_api_key("Test API Key"));
-    let session_telemetry = SessionTelemetry::new(
-        thread_id,
-        model.as_str(),
-        model_info.slug.as_str(),
-        /*account_id*/ None,
-        Some("test@test.com".to_string()),
-        auth_manager.auth_mode().map(TelemetryAuthMode::from),
-        "test_originator".to_string(),
-        /*log_user_prompts*/ false,
-        "test".to_string(),
-        SessionSource::Exec,
-    );
 
     let client = ModelClient::new(
         omc_model_provider::create_model_provider(provider.clone(), /*auth_manager*/ None),
@@ -3837,7 +3806,6 @@ async fn azure_responses_request_does_not_store_and_preserves_prefixed_item_ids(
         .stream(
             &Arc::new(prompt),
             &model_info,
-            &session_telemetry,
             effort,
             summary.unwrap_or(ReasoningSummary::Auto),
             /*service_tier*/ None,

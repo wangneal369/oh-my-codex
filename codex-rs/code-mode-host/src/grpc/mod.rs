@@ -23,7 +23,6 @@ use omc_code_mode_protocol::grpc::code_mode_host_server::CodeModeHost;
 use omc_code_mode_protocol::host::LEGACY_MAX_PENDING_DELEGATE_CALLS;
 use omc_code_mode_protocol::host::MAX_PENDING_DELEGATE_CALLS;
 use omc_code_mode_runtime::ToolPreload;
-use omc_protocol::protocol::W3cTraceContext;
 use futures::Stream;
 use futures::StreamExt;
 use tokio::sync::mpsc;
@@ -54,17 +53,6 @@ fn with_heartbeats<T: Send + 'static>(
     interval.set_missed_tick_behavior(MissedTickBehavior::Delay);
     let stream = tokio_stream::StreamExt::timeout_repeating(stream, interval);
     Box::pin(stream.map(move |item| item.unwrap_or_else(|_| Ok(heartbeat()))))
-}
-
-fn trace_context_from_request<T>(request: &Request<T>) -> Option<W3cTraceContext> {
-    request
-        .metadata()
-        .get("traceparent")
-        .and_then(|value| value.to_str().ok())
-        .map(|traceparent| W3cTraceContext {
-            traceparent: Some(traceparent.to_string()),
-            tracestate: None,
-        })
 }
 
 /// Serves transport-independent, leased code-mode sessions over gRPC.
@@ -435,12 +423,8 @@ impl CodeModeHost for GrpcCodeModeHost {
         'a: 'async_trait,
         Self: 'async_trait,
     {
-        let trace = trace_context_from_request(&request);
         let request = request.into_inner();
         let open_session_span = tracing::info_span!("code_mode_host.grpc.open_session");
-        if let Some(trace) = trace.as_ref() {
-            omc_otel::set_parent_from_w3c_trace_context(&open_session_span, trace);
-        }
         Box::pin(
             self.open_session_request(request)
                 .instrument(open_session_span),
@@ -499,7 +483,6 @@ impl CodeModeHost for GrpcCodeModeHost {
         'a: 'async_trait,
         Self: 'async_trait,
     {
-        let trace = trace_context_from_request(&request);
         let request = request.into_inner();
         let execute_span = tracing::info_span!(
             "code_mode_host.grpc.execute",
@@ -508,13 +491,8 @@ impl CodeModeHost for GrpcCodeModeHost {
             execution.id = %request.execution_id,
             call_id = %request.tool_call_id,
         );
-        if let Some(trace) = trace.as_ref() {
-            omc_otel::set_parent_from_w3c_trace_context(&execute_span, trace);
-        }
-        let callback_traceparent =
-            omc_otel::span_w3c_trace_context(&execute_span).and_then(|trace| trace.traceparent);
         Box::pin(
-            self.execute_request(request, callback_traceparent)
+            self.execute_request(request, /*callback_traceparent*/ None)
                 .instrument(execute_span),
         )
     }

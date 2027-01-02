@@ -233,11 +233,7 @@ impl ReviewHost for ReviewRuntime {
             .await
     }
 
-    fn start_shadow(
-        &self,
-        approval_id: &str,
-        reason: GuardianReviewReason,
-    ) -> Option<(DropGuard, omc_guardian_reviewer::CohortSample)> {
+    fn start_shadow(&self, approval_id: &str, reason: GuardianReviewReason) -> Option<DropGuard> {
         attached::shadow::start(self, approval_id, reason)
     }
 
@@ -249,17 +245,10 @@ impl ReviewHost for ReviewRuntime {
         cancellation: &CancellationToken,
     ) -> Result<(PreparedApproval, omc_guardian_reviewer::ReviewReport), ReviewDecision> {
         let (request, context) = self.approval_inputs().await?;
-        let session = &self.session;
         let model_context = context.model_context();
         let turn = Arc::clone(context.turn());
         let target_item_id = guardian_request_target_item_id(&request).map(str::to_string);
         let assessment_turn_id = guardian_request_turn_id(&request, &turn.sub_id).to_string();
-        // An explicit action turn outside this context has unknown lineage.
-        let root_turn_id = if assessment_turn_id == turn.sub_id {
-            context.reviewed_action_root_turn_id.clone()
-        } else {
-            None
-        };
         let plugin_attribution = match self.options.plugin_attribution_override.clone() {
             Some(attribution) => Some(attribution),
             None if matches!(&request, GuardianApprovalRequest::ExecCommand { .. }) => {
@@ -291,20 +280,14 @@ impl ReviewHost for ReviewRuntime {
             .map(PluginCommandAttribution::serialized_fields)
             .unzip();
         let metadata = omc_guardian_reviewer::ReviewMetadata {
-            thread_id: session.thread_id.to_string(),
             turn_id: assessment_turn_id,
-            root_turn_id,
-            turn_trigger: turn.turn_metadata_state.current_turn_trigger(),
             review_id: review_id.to_owned(),
             target_item_id,
             plugin_id,
             script_path,
-            approval_request_source: self.options.approval_request_source,
-            reviewed_action: guardian_reviewed_action(&request),
             action: guardian_assessment_action(&request),
             review_reason,
             model_context,
-            timeout: turn.config.guardian_review_timeout,
         };
         let mut prepared = self
             .prepare_approval(review_id, request, context, deadline, cancellation)
@@ -321,15 +304,10 @@ impl ReviewHost for ReviewRuntime {
         prepared: &PreparedApproval,
         deadline: ReviewDeadline,
         cancellation: &CancellationToken,
-    ) -> (
-        GuardianReviewOutcome,
-        GuardianReviewAnalyticsResult,
-        Option<ApprovalEvidence>,
-    ) {
+    ) -> (GuardianReviewOutcome, Option<ApprovalEvidence>) {
         if self.history_reset.is_cancelled() || cancellation.is_cancelled() {
             return (
                 GuardianReviewOutcome::Error(GuardianReviewError::Cancelled),
-                GuardianReviewAnalyticsResult::without_session(),
                 None,
             );
         }
@@ -341,7 +319,7 @@ impl ReviewHost for ReviewRuntime {
         if let Some(attached) = &prepared.attached
             && (store.is_none() || extensions.get::<Arc<dyn AttachedReviewer>>().is_none())
         {
-            let (outcome, analytics) = attached
+            let outcome = attached
                 .attempt(
                     session,
                     prepared,
@@ -351,7 +329,7 @@ impl ReviewHost for ReviewRuntime {
                     cancellation,
                 )
                 .await;
-            return (outcome, analytics, None);
+            return (outcome, None);
         }
         // Attribute the verdict to the history versions at the start of this attempt.
         let root_snapshot = match session.guardian_root_snapshot().await {
@@ -361,7 +339,6 @@ impl ReviewHost for ReviewRuntime {
                     GuardianReviewOutcome::Error(GuardianReviewError::PromptBuild {
                         message: error.to_string(),
                     }),
-                    GuardianReviewAnalyticsResult::without_session(),
                     None,
                 );
             }
@@ -369,7 +346,6 @@ impl ReviewHost for ReviewRuntime {
         if prepared.root_history != root_snapshot.as_ref().map(root_history_key) {
             return (
                 GuardianReviewOutcome::Error(GuardianReviewError::Cancelled),
-                GuardianReviewAnalyticsResult::without_session(),
                 None,
             );
         }
@@ -386,7 +362,7 @@ impl ReviewHost for ReviewRuntime {
             root_versions,
         });
         drop(history);
-        let (outcome, analytics) = if let Some(attached) = &prepared.attached {
+        let outcome = if let Some(attached) = &prepared.attached {
             attached
                 .attempt(
                     session,
@@ -425,7 +401,7 @@ impl ReviewHost for ReviewRuntime {
             GuardianReviewOutcome::Completed(_) => review_evidence,
             GuardianReviewOutcome::CachedApproval | GuardianReviewOutcome::Error(_) => None,
         };
-        (outcome, analytics, review_evidence)
+        (outcome, review_evidence)
     }
 
     async fn cached_approval_context(

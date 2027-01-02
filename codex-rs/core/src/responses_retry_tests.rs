@@ -3,10 +3,10 @@ use super::ResponsesStreamRetryState;
 use super::handle_response_stream_error;
 use super::log_retry;
 use super::should_report_first_websocket_retry;
+use crate::compaction::CompactionPhase;
 use crate::realtime_history::RealtimeHistoryState;
 use crate::session::step_context::StepContext;
 use crate::session::tests::make_session_and_context;
-use omc_analytics::CompactionPhase;
 use omc_http_client::RetryAfter;
 use omc_protocol::error::CodexErr;
 use omc_protocol::error::RetryLimitReachedError;
@@ -106,13 +106,13 @@ async fn retry_logs_context_without_provider_details(request: ResponsesStreamReq
 
 #[tokio::test]
 async fn websocket_recovery_waits_for_server_deadline_and_next_request() {
-    let (session, turn) = make_session_and_context().await;
+    let (session, _turn) = make_session_and_context().await;
     let client = &session.services.model_client;
     let mut stream = client.new_session();
     tokio::time::pause();
     let advice = RetryAfter::from_delay(Duration::from_mins(10)).expect("retry deadline");
     let error = CodexErr::ServerOverloaded.with_retry_after(advice);
-    assert!(stream.try_switch_fallback_transport(&turn.session_telemetry, &error));
+    assert!(stream.try_switch_fallback_transport(&error));
 
     tokio::time::advance(Duration::from_mins(5)).await;
     client.retry_websocket_at_request_start();
@@ -130,7 +130,7 @@ async fn websocket_recovery_waits_for_server_deadline_and_next_request() {
         identity_authorization_error: None,
         identity_error_code: None,
     });
-    assert!(!stream.try_switch_fallback_transport(&turn.session_telemetry, &http_error));
+    assert!(!stream.try_switch_fallback_transport(&http_error));
     assert!(!client.responses_websocket_enabled());
     client.retry_websocket_at_request_start();
     assert!(client.responses_websocket_enabled());

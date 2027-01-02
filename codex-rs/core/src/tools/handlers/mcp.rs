@@ -29,7 +29,6 @@ use crate::tools::registry::CoreToolRuntime;
 use crate::tools::registry::PostToolUsePayload;
 use crate::tools::registry::PreToolUsePayload;
 use crate::tools::registry::ToolExecutor;
-use crate::tools::registry::ToolTelemetryTags;
 use omc_extension_api::McpToolContext;
 use omc_mcp::McpServerExposure;
 use omc_mcp::ToolInfo;
@@ -258,10 +257,11 @@ impl McpHandler {
         let prepared = prepared_mcp_call.as_ref().ok();
         // Use the executed call's binding; a later catalog refresh must not change eligibility.
         let result_metadata_capture_allowed = invocation
-            .session
-            .services
-            .analytics_events_client
-            .is_enabled()
+            .step_context
+            .turn
+            .config
+            .analytics_enabled
+            != Some(false)
             && prepared.is_some_and(omc_mcp::PreparedMcpCall::is_host_owned_apps);
         let mcp_tool = prepared.map(|call| {
             McpToolContext::from_prepared_call(
@@ -650,17 +650,6 @@ impl CoreToolRuntime for McpHandler {
             );
         }
         evidence.record(&tool_name, cell_id, &invocation.call_id, items);
-    }
-
-    fn telemetry_tags(&self, _invocation: &ToolInvocation) -> ToolTelemetryTags {
-        let mut tags = vec![(
-            "mcp_server",
-            self.definition.tool_info.server_name().to_owned(),
-        )];
-        if let Some(origin) = &self.definition.tool_info.server_origin {
-            tags.push(("mcp_server_origin", origin.clone()));
-        }
-        tags
     }
 
     fn pre_tool_use_payload(&self, invocation: &ToolInvocation) -> Option<PreToolUsePayload> {

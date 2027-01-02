@@ -9,15 +9,9 @@ use crate::context::world_state::WorldState;
 use crate::context::world_state::WorldStateSnapshot;
 use crate::context::world_state::test_support::FragmentSectionTestExt as _;
 use crate::context::world_state::test_support::render_section_cases;
-use omc_extension_api::ExtensionMetrics;
-use omc_otel::THREAD_TOOLS_FRAGMENT_BYTES_METRIC;
-use omc_otel::THREAD_TOOLS_METRIC_BUCKETS;
-use omc_otel::THREAD_TOOLS_NAMESPACES_TOTAL_METRIC;
 use omc_protocol_test_support::ContentItemTestExt;
 use pretty_assertions::assert_eq;
 use std::collections::BTreeMap;
-use std::sync::Arc;
-use std::sync::Mutex;
 
 #[test]
 fn snapshots_description_truncation() {
@@ -30,7 +24,6 @@ fn snapshots_description_truncation() {
             )
         }),
         NamespaceFormat::WithDescriptions,
-        Arc::new(RecordingMetrics::default()),
     );
 
     insta::assert_snapshot!(render_section_cases(&[(
@@ -49,7 +42,6 @@ fn snapshots_namespace_omission() {
             )
         }),
         NamespaceFormat::WithDescriptions,
-        Arc::new(RecordingMetrics::default()),
     );
 
     insta::assert_snapshot!(render_section_cases(&[(
@@ -73,7 +65,6 @@ fn renders_first_line_of_namespace_descriptions() {
             ("hotline".to_string(), String::new()),
         ],
         NamespaceFormat::WithDescriptions,
-        Arc::new(RecordingMetrics::default()),
     );
 
     let rendered = tools
@@ -91,7 +82,6 @@ fn renders_first_line_of_namespace_descriptions() {
 
 #[test]
 fn renders_added_removed_and_updated_namespace_descriptions() {
-    let metrics = Arc::new(RecordingMetrics::default());
     let tools = ToolsState::new(
         [
             ("app".to_string(), "control the Codex App".to_string()),
@@ -102,7 +92,6 @@ fn renders_added_removed_and_updated_namespace_descriptions() {
             ),
         ],
         NamespaceFormat::WithDescriptions,
-        metrics.clone(),
     );
     let previous = BTreeMap::from([
         ("kept".to_string(), "unchanged".to_string()),
@@ -124,32 +113,24 @@ fn renders_added_removed_and_updated_namespace_descriptions() {
         "<tools>\nAdded deferred tool namespaces:\n- app: control the Codex App\n- gmail: access your Google Gmail Account\nRemoved deferred tool namespaces:\n- hotline: access hotline information\n</tools>"
     );
 
-    // Delta samples count the emitted additions/removals, excluding unchanged entries.
-    assert_eq!(
-        metrics.take(),
-        expected_metrics("delta", (3, &rendered), (3, &rendered))
-    );
     assert!(
         tools
             .render_fragment_diff(PreviousSectionState::Known(&snapshot.unwrap()))
             .1
             .is_none()
     );
-    assert!(metrics.take().is_empty());
 }
 
 #[test]
 fn names_only_budget_includes_framing_and_is_shared_across_delta_groups() {
     // Both rows fit exactly in a 1 KiB snapshot, including the tags and heading.
     let namespace = "界".repeat(/*n*/ 325);
-    let metrics = Arc::new(RecordingMetrics::default());
     let tools = ToolsState::new(
         [
             ("a".to_string(), "First service".to_string()),
             (namespace.clone(), "Second service".to_string()),
         ],
         NamespaceFormat::NamesOnly,
-        metrics.clone(),
     );
     let rendered = tools
         .render_fragment_diff(PreviousSectionState::Absent)
@@ -157,10 +138,6 @@ fn names_only_budget_includes_framing_and_is_shared_across_delta_groups() {
         .expect("initial hint")
         .render()
         .expect_text();
-    assert_eq!(
-        metrics.take(),
-        expected_metrics("snapshot", (2, &rendered), (2, &rendered))
-    );
     assert_eq!(
         (rendered.len(), rendered),
         (
@@ -191,43 +168,29 @@ fn names_only_shortens_both_headings_before_omitting_any_names() {
         .map(|i| (format!("{i:043}"), String::new()))
         .collect::<BTreeMap<_, _>>();
     let added = "a".repeat(/*n*/ 60);
-    let metrics = Arc::new(RecordingMetrics::default());
-    let tools = ToolsState::new(
-        [(added.clone(), String::new())],
-        NamespaceFormat::NamesOnly,
-        metrics.clone(),
-    );
+    let tools = ToolsState::new([(added.clone(), String::new())], NamespaceFormat::NamesOnly);
     let (_, delta) = tools.render_fragment_diff(PreviousSectionState::Known(&previous));
     let rows = previous
         .keys()
         .map(|name| format!("- {name}\n"))
         .collect::<String>();
-    let before = format!(
-        "<tools>\nRemoved deferred tool namespaces:\n{rows}Added deferred tool namespaces:\n- {added}\n</tools>"
-    );
     let after = format!("<tools>\nRemoved:\n{rows}Added:\n- {added}\n</tools>");
     assert_eq!(delta.unwrap().render().expect_text(), after);
-    assert_eq!(
-        metrics.take(),
-        expected_metrics("delta", (21, &before), (21, &after))
-    );
 }
 
 #[test]
 fn names_only_never_displaces_a_removal_for_an_addition_count() {
-    let metrics = Arc::new(RecordingMetrics::default());
     let previous = (0..20)
         .map(|i| (format!("{i:043}"), String::new()))
         .chain([("z".repeat(/*n*/ 59), String::new())])
         .collect::<BTreeMap<_, _>>();
-    let initial = ToolsState::new(previous, NamespaceFormat::NamesOnly, metrics.clone());
+    let initial = ToolsState::new(previous, NamespaceFormat::NamesOnly);
     let (checkpoint, _) = initial.render_fragment_diff(PreviousSectionState::Absent);
     let previous = checkpoint.unwrap();
     assert!(previous.values().all(|value| value == LISTED_NAMES_ONLY));
     let tools = ToolsState::new(
         [("a".repeat(/*n*/ 60), String::new())],
         NamespaceFormat::NamesOnly,
-        metrics,
     );
     let rows = previous
         .keys()
@@ -265,7 +228,6 @@ fn names_only_keeps_listed_removals_before_unlisted_names_and_counts() {
     let tools = ToolsState::new(
         [("keep".to_string(), String::new())],
         NamespaceFormat::NamesOnly,
-        Arc::new(RecordingMetrics::default()),
     );
     let (_, delta) = tools.render_fragment_diff(PreviousSectionState::Known(&previous));
     assert_eq!(
@@ -276,11 +238,10 @@ fn names_only_keeps_listed_removals_before_unlisted_names_and_counts() {
 
 #[test]
 fn restoring_descriptions_reports_disconnects_before_retrying_omitted_names() {
-    let metrics = Arc::new(RecordingMetrics::default());
     let mut names = (0..100)
         .map(|i| (format!("{i:060}"), "Service".to_string()))
         .collect::<BTreeMap<_, _>>();
-    let initial = ToolsState::new(names.clone(), NamespaceFormat::NamesOnly, metrics.clone());
+    let initial = ToolsState::new(names.clone(), NamespaceFormat::NamesOnly);
     let (previous, _) = initial.render_fragment_diff(PreviousSectionState::Absent);
     let previous = previous.unwrap();
     let (removed, _) = names.pop_first().unwrap();
@@ -289,7 +250,7 @@ fn restoring_descriptions_reports_disconnects_before_retrying_omitted_names() {
         .take(/*n*/ 63)
         .map(|name| format!("- {name}\n"))
         .collect::<String>();
-    let restored = ToolsState::new(names, NamespaceFormat::WithDescriptions, metrics);
+    let restored = ToolsState::new(names, NamespaceFormat::WithDescriptions);
     let (next, delta) = restored.render_fragment_diff(PreviousSectionState::Known(&previous));
     assert_eq!(
         delta.unwrap().render().expect_text(),
@@ -301,7 +262,6 @@ fn restoring_descriptions_reports_disconnects_before_retrying_omitted_names() {
 
 #[test]
 fn rollback_preserves_a_listed_name_across_an_omitted_description_update() {
-    let metrics = Arc::new(RecordingMetrics::default());
     let first = "y".repeat(/*n*/ 60);
     let last = "z".repeat(/*n*/ 60);
     let initial = ToolsState::new(
@@ -310,7 +270,6 @@ fn rollback_preserves_a_listed_name_across_an_omitted_description_update() {
             (last.clone(), String::new()),
         ],
         NamespaceFormat::NamesOnly,
-        metrics.clone(),
     );
     let (listed, _) = initial.render_fragment_diff(PreviousSectionState::Absent);
 
@@ -320,7 +279,7 @@ fn rollback_preserves_a_listed_name_across_an_omitted_description_update() {
         .map(|i| (format!("{i:060}"), String::new()))
         .collect::<BTreeMap<_, _>>();
     names.insert(last.clone(), "Service".to_string());
-    let restored = ToolsState::new(names, NamespaceFormat::WithDescriptions, metrics.clone());
+    let restored = ToolsState::new(names, NamespaceFormat::WithDescriptions);
     let (next, delta) =
         restored.render_fragment_diff(PreviousSectionState::Known(&listed.unwrap()));
     let text = delta.unwrap().render().expect_text();
@@ -334,7 +293,6 @@ fn rollback_preserves_a_listed_name_across_an_omitted_description_update() {
     let remaining = ToolsState::new(
         [("0".repeat(/*n*/ 60), String::new())],
         NamespaceFormat::WithDescriptions,
-        metrics,
     );
     let (_, delta) = remaining.render_fragment_diff(PreviousSectionState::Known(&next));
     let text = delta.unwrap().render().expect_text();
@@ -347,11 +305,10 @@ fn rollback_preserves_a_listed_name_across_an_omitted_description_update() {
 
 #[test]
 fn rollback_spends_space_freed_by_shorter_headings_on_descriptions() {
-    let metrics = Arc::new(RecordingMetrics::default());
     let mut names = (0..64)
         .map(|i| (format!("{i:060}"), "Description".to_string()))
         .collect::<BTreeMap<_, _>>();
-    let initial = ToolsState::new(names.clone(), NamespaceFormat::NamesOnly, metrics.clone());
+    let initial = ToolsState::new(names.clone(), NamespaceFormat::NamesOnly);
     let (listed, _) = initial.render_fragment_diff(PreviousSectionState::Absent);
     let (removed, _) = names.pop_first().unwrap();
     // The shorter headings leave 32 bytes for two descriptions and a prefix.
@@ -367,7 +324,7 @@ fn rollback_spends_space_freed_by_shorter_headings_on_descriptions() {
             format!("- {name}{suffix}\n")
         })
         .collect::<String>();
-    let restored = ToolsState::new(names, NamespaceFormat::WithDescriptions, metrics);
+    let restored = ToolsState::new(names, NamespaceFormat::WithDescriptions);
     let (_, delta) = restored.render_fragment_diff(PreviousSectionState::Known(&listed.unwrap()));
     assert_eq!(
         delta.unwrap().render().expect_text(),
@@ -389,12 +346,10 @@ fn names_only_prioritizes_removals_and_reconsiders_omitted_names_on_rollback() {
         (large.clone(), String::new()),
         (small.clone(), String::new()),
     ];
-    let metrics = Arc::new(RecordingMetrics::default());
     let mut names_only = WorldState::default();
     names_only.add_section(ToolsState::new(
         namespaces.clone(),
         NamespaceFormat::NamesOnly,
-        metrics.clone(),
     ));
     let (snapshot, delta) = names_only.render_history_fragment_diff(Some(&resumed), &[]);
     let [change] = delta.as_slice() else {
@@ -411,18 +366,14 @@ fn names_only_prioritizes_removals_and_reconsiders_omitted_names_on_rollback() {
     let legacy: BTreeMap<String, String> =
         serde_json::from_value(snapshot.into_object().remove("tools").unwrap()).unwrap();
     // Search could have shown the omitted service while it was connected.
-    let remaining = ToolsState::new(
-        [(small.clone(), String::new())],
-        NamespaceFormat::NamesOnly,
-        metrics.clone(),
-    );
+    let remaining = ToolsState::new([(small.clone(), String::new())], NamespaceFormat::NamesOnly);
     let (_, removal) = remaining.render_fragment_diff(PreviousSectionState::Known(&legacy));
     assert_eq!(
         removal.unwrap().render().expect_text(),
         format!("<tools>\nRemoved deferred tool namespaces:\n- {large}\n</tools>")
     );
     // When both disconnect, only the previously listed service fits.
-    let disconnected = ToolsState::new([], NamespaceFormat::NamesOnly, metrics.clone());
+    let disconnected = ToolsState::new([], NamespaceFormat::NamesOnly);
     let (_, removal) = disconnected.render_fragment_diff(PreviousSectionState::Known(&legacy));
     assert_eq!(
         removal.unwrap().render().expect_text(),
@@ -436,7 +387,6 @@ fn names_only_prioritizes_removals_and_reconsiders_omitted_names_on_rollback() {
     restored.add_section(ToolsState::new(
         namespaces,
         NamespaceFormat::WithDescriptions,
-        metrics,
     ));
     let (_, delta) = restored.render_history_fragment_diff(Some(&resumed), &[]);
     let [change] = delta.as_slice() else {
@@ -456,18 +406,9 @@ fn rollback_retries_names_that_still_overflow_only_when_the_catalog_changes() {
         (first.clone(), String::new()),
         (second.clone(), String::new()),
     ]);
-    let metrics = Arc::new(RecordingMetrics::default());
-    let compact = ToolsState::new(
-        namespaces.clone(),
-        NamespaceFormat::NamesOnly,
-        metrics.clone(),
-    );
+    let compact = ToolsState::new(namespaces.clone(), NamespaceFormat::NamesOnly);
     let (snapshot, _) = compact.render_fragment_diff(PreviousSectionState::Absent);
-    let full = ToolsState::new(
-        namespaces.clone(),
-        NamespaceFormat::WithDescriptions,
-        metrics.clone(),
-    );
+    let full = ToolsState::new(namespaces.clone(), NamespaceFormat::WithDescriptions);
     let (snapshot, delta) =
         full.render_fragment_diff(PreviousSectionState::Known(&snapshot.unwrap()));
     assert_eq!(
@@ -481,7 +422,7 @@ fn rollback_retries_names_that_still_overflow_only_when_the_catalog_changes() {
     assert!(delta.is_none());
 
     namespaces.insert("new".to_string(), String::new());
-    let updated = ToolsState::new(namespaces, NamespaceFormat::WithDescriptions, metrics);
+    let updated = ToolsState::new(namespaces, NamespaceFormat::WithDescriptions);
     let (_, delta) = updated.render_fragment_diff(PreviousSectionState::Known(&snapshot.unwrap()));
     assert_eq!(
         delta.unwrap().render().expect_text(),
@@ -499,22 +440,13 @@ fn names_only_deltas_ignore_descriptions_from_earlier_checkpoints() {
         ("added".to_string(), "New service".to_string()),
         ("kept".to_string(), "Updated description".to_string()),
     ]);
-    let metrics = Arc::new(RecordingMetrics::default());
-    let tools = ToolsState::new(
-        namespaces.clone(),
-        NamespaceFormat::NamesOnly,
-        metrics.clone(),
-    );
+    let tools = ToolsState::new(namespaces.clone(), NamespaceFormat::NamesOnly);
 
     let (snapshot, delta) = tools.render_fragment_diff(PreviousSectionState::Known(&previous));
     let rendered = delta.expect("namespace changes").render().expect_text();
     assert_eq!(
         rendered,
         "<tools>\nRemoved deferred tool namespaces:\n- removed\nAdded deferred tool namespaces:\n- added\n</tools>"
-    );
-    assert_eq!(
-        metrics.take(),
-        expected_metrics("delta", (2, &rendered), (2, &rendered))
     );
     let snapshot = snapshot.unwrap();
     assert_eq!(
@@ -528,7 +460,7 @@ fn names_only_deltas_ignore_descriptions_from_earlier_checkpoints() {
     assert!(delta.is_none());
     assert_eq!(unchanged.as_ref(), Some(&snapshot));
 
-    let restored = ToolsState::new(namespaces, NamespaceFormat::WithDescriptions, metrics)
+    let restored = ToolsState::new(namespaces, NamespaceFormat::WithDescriptions)
         .render_fragment_diff(PreviousSectionState::Known(&snapshot))
         .1;
     assert_eq!(
@@ -543,13 +475,8 @@ fn names_only_deltas_ignore_descriptions_from_earlier_checkpoints() {
 #[test]
 fn toggling_names_only_preserves_descriptions_already_in_context() {
     let namespaces = BTreeMap::from([("app".to_string(), "Existing description".to_string())]);
-    let metrics = Arc::new(RecordingMetrics::default());
-    let tools = ToolsState::new(
-        namespaces.clone(),
-        NamespaceFormat::WithDescriptions,
-        metrics.clone(),
-    );
-    let names_only = ToolsState::new(namespaces.clone(), NamespaceFormat::NamesOnly, metrics);
+    let tools = ToolsState::new(namespaces.clone(), NamespaceFormat::WithDescriptions);
+    let names_only = ToolsState::new(namespaces.clone(), NamespaceFormat::NamesOnly);
 
     let (checkpoint, delta) =
         names_only.render_fragment_diff(PreviousSectionState::Known(&namespaces));
@@ -573,7 +500,6 @@ fn caps_namespace_descriptions_by_character_count() {
             ),
         ],
         NamespaceFormat::WithDescriptions,
-        Arc::new(RecordingMetrics::default()),
     );
 
     let (snapshot, fragment) = tools.render_fragment_diff(PreviousSectionState::Absent);
@@ -596,47 +522,6 @@ fn caps_namespace_descriptions_by_character_count() {
 }
 
 #[test]
-fn records_fragment_metrics_after_description_normalization_and_truncation() {
-    let metrics = Arc::new(RecordingMetrics::default());
-    let namespaces = (0..100)
-        .map(|index| {
-            (
-                format!("namespace_{index}"),
-                format!("{}\nsecond line", "界&<>'\"".repeat(100)),
-            )
-        })
-        .collect::<BTreeMap<_, _>>();
-    let normalized_entries = namespaces
-        .keys()
-        .map(|name| format!("- {name}: {}界...\n", "界&<>'\"".repeat(41)))
-        .collect::<String>();
-    // Before the byte cap, after first-line/250-character description normalization.
-    let before = format!("<tools>\nDeferred tool namespaces:\n{normalized_entries}</tools>");
-    let tools = ToolsState::new(
-        namespaces,
-        NamespaceFormat::WithDescriptions,
-        metrics.clone(),
-    );
-    let rendered = tools
-        .render_fragment_diff(PreviousSectionState::Absent)
-        .1
-        .expect("tools state should render")
-        .render()
-        .expect_text();
-
-    assert!(rendered.len() <= MAX_RENDERED_FRAGMENT_BYTES);
-    let included = rendered
-        .lines()
-        .filter(|line| line.starts_with("- "))
-        .count();
-    assert_eq!(included, 100);
-    assert_eq!(
-        metrics.take(),
-        expected_metrics("snapshot", (100, &before), (included, &rendered))
-    );
-}
-
-#[test]
 fn retains_all_names_before_sharing_description_bytes() {
     let tools = ToolsState::new(
         (0..100).map(|index| {
@@ -646,7 +531,6 @@ fn retains_all_names_before_sharing_description_bytes() {
             )
         }),
         NamespaceFormat::WithDescriptions,
-        Arc::new(RecordingMetrics::default()),
     );
 
     let (snapshot, fragment) = tools.render_fragment_diff(PreviousSectionState::Absent);
@@ -686,7 +570,6 @@ fn retains_names_that_fit_without_reserving_an_omission_notice() {
             .iter()
             .map(|namespace| (namespace.clone(), String::new())),
         NamespaceFormat::WithDescriptions,
-        Arc::new(RecordingMetrics::default()),
     );
     let rendered = tools
         .render_fragment_diff(PreviousSectionState::Absent)
@@ -720,7 +603,6 @@ fn preserves_raw_names_and_complete_unicode_at_the_budget_boundary() {
             ("z".to_string(), "🦀&y".to_string()),
         ],
         NamespaceFormat::WithDescriptions,
-        Arc::new(RecordingMetrics::default()),
     );
 
     let rendered = tools
@@ -750,7 +632,6 @@ fn redistributes_description_space_after_short_and_empty_descriptions() {
             ("c".to_string(), String::new()),
         ],
         NamespaceFormat::WithDescriptions,
-        Arc::new(RecordingMetrics::default()),
     );
 
     let rendered = tools
@@ -775,7 +656,6 @@ fn reserves_names_and_shares_descriptions_across_added_and_removed_groups() {
     let tools = ToolsState::new(
         [(namespace.clone(), "AAAAAAAA".to_string())],
         NamespaceFormat::WithDescriptions,
-        Arc::new(RecordingMetrics::default()),
     );
     let previous = BTreeMap::from([("z".to_string(), "ZZZZZZZZ".to_string())]);
 
@@ -808,7 +688,6 @@ fn omits_whole_names_per_group_only_after_dropping_every_description() {
             ("d".to_string(), "short namespace".to_string()),
         ],
         NamespaceFormat::WithDescriptions,
-        Arc::new(RecordingMetrics::default()),
     );
     let previous = BTreeMap::from([
         (
@@ -845,7 +724,6 @@ fn reserves_the_empty_state_notice_when_all_namespaces_are_removed() {
     let rendered = ToolsState::new(
         [],
         NamespaceFormat::WithDescriptions,
-        Arc::new(RecordingMetrics::default()),
     )
     .render_fragment_diff(PreviousSectionState::Known(&previous))
     .1
@@ -862,75 +740,4 @@ fn reserves_the_empty_state_notice_when_all_namespaces_are_removed() {
             )
         )
     );
-}
-
-#[derive(Default)]
-struct RecordingMetrics {
-    samples: Mutex<BTreeMap<(String, String, String), RecordedHistogram>>,
-}
-
-#[derive(Debug, PartialEq)]
-struct RecordedHistogram {
-    value: i64,
-    boundaries: Vec<f64>,
-}
-
-impl ExtensionMetrics for RecordingMetrics {
-    fn counter(&self, name: &str, _inc: i64, _tags: &[(&str, &str)]) {
-        panic!("unexpected counter: {name}");
-    }
-
-    fn histogram_with_boundaries(
-        &self,
-        name: &str,
-        value: i64,
-        boundaries: &[f64],
-        tags: &[(&str, &str)],
-    ) {
-        let [("stage", stage), ("kind", kind)] = tags else {
-            panic!("unexpected tags: {tags:?}")
-        };
-        self.samples.lock().expect("metric samples lock").insert(
-            (name.to_string(), (*stage).to_string(), (*kind).to_string()),
-            RecordedHistogram {
-                value,
-                boundaries: boundaries.to_vec(),
-            },
-        );
-    }
-
-    fn histogram(&self, name: &str, _value: i64, _tags: &[(&str, &str)]) {
-        panic!("expected explicit boundaries for {name}");
-    }
-}
-
-impl RecordingMetrics {
-    fn take(&self) -> BTreeMap<(String, String, String), RecordedHistogram> {
-        std::mem::take(&mut *self.samples.lock().expect("metric samples lock"))
-    }
-}
-
-fn expected_metrics(
-    kind: &str,
-    before: (usize, &str),
-    after: (usize, &str),
-) -> BTreeMap<(String, String, String), RecordedHistogram> {
-    [("before", before), ("after", after)]
-        .into_iter()
-        .flat_map(|(stage, (count, text))| {
-            [
-                (THREAD_TOOLS_NAMESPACES_TOTAL_METRIC, count),
-                (THREAD_TOOLS_FRAGMENT_BYTES_METRIC, text.len()),
-            ]
-            .map(|(name, value)| {
-                (
-                    (name.to_string(), stage.to_string(), kind.to_string()),
-                    RecordedHistogram {
-                        value: value as i64,
-                        boundaries: THREAD_TOOLS_METRIC_BUCKETS.to_vec(),
-                    },
-                )
-            })
-        })
-        .collect()
 }

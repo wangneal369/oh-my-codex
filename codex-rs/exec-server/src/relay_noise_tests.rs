@@ -12,10 +12,6 @@ use omc_exec_server_protocol::JSONRPCResponse;
 use omc_exec_server_protocol::RequestId;
 use futures::SinkExt;
 use futures::StreamExt;
-use opentelemetry::trace::SpanId;
-use opentelemetry::trace::TracerProvider as _;
-use opentelemetry_sdk::trace::InMemorySpanExporter;
-use opentelemetry_sdk::trace::SdkTracerProvider;
 use pretty_assertions::assert_eq;
 use tokio::io::AsyncRead;
 use tokio::io::AsyncWrite;
@@ -29,7 +25,6 @@ use tokio_tungstenite::tungstenite::Message;
 use tokio_util::task::AbortOnDropHandle;
 use tracing::instrument::WithSubscriber;
 use tracing_subscriber::Layer;
-use tracing_subscriber::filter::filter_fn;
 use tracing_subscriber::layer::SubscriberExt;
 use uuid::Uuid;
 
@@ -698,24 +693,14 @@ async fn malformed_handshakes_preserve_active_streams_and_admission_recovers() -
     let timeout_started = Arc::new(Notify::new());
     let mut logs = tempfile::tempfile()?;
     let writer = logs.try_clone()?;
-    let span_exporter = InMemorySpanExporter::default();
-    let tracer_provider = SdkTracerProvider::builder()
-        .with_simple_exporter(span_exporter.clone())
-        .build();
-    let subscriber = tracing_subscriber::registry()
-        .with(
-            tracing_subscriber::fmt::layer()
-                .with_ansi(false)
-                .with_writer(move || writer.try_clone().expect("clone log file"))
-                .with_filter(
-                    tracing_subscriber::filter::Targets::new().with_default(tracing::Level::WARN),
-                ),
-        )
-        .with(
-            tracing_opentelemetry::layer()
-                .with_tracer(tracer_provider.tracer("exec-server-noise-test"))
-                .with_filter(filter_fn(omc_otel::OtelProvider::trace_export_filter)),
-        );
+    let subscriber = tracing_subscriber::registry().with(
+        tracing_subscriber::fmt::layer()
+            .with_ansi(false)
+            .with_writer(move || writer.try_clone().expect("clone log file"))
+            .with_filter(
+                tracing_subscriber::filter::Targets::new().with_default(tracing::Level::WARN),
+            ),
+    );
     let environment_task = AbortOnDropHandle::new(tokio::spawn(
         run_multiplexed_environment(
             environment_websocket,
@@ -910,23 +895,7 @@ async fn malformed_handshakes_preserve_active_streams_and_admission_recovers() -
         assert_eq!(reset.validate()?, RelayFrameBodyKind::Reset);
     }
 
-    // Diagnostic spans must export without waiting for the relay to close.
     assert!(!environment_task.is_finished());
-    let spans = span_exporter.get_finished_spans()?;
-    assert!(spans.iter().any(|span| {
-        span.name == "codex.exec_server.noise_handshake_diagnostic"
-            && span.parent_span_id == SpanId::INVALID
-            && [
-                ("noise_outcome", "reset_received"),
-                ("stream_id", reset_stream_id.as_str()),
-            ]
-            .iter()
-            .all(|(key, value)| {
-                span.attributes.iter().any(|attribute| {
-                    attribute.key.as_str() == *key && attribute.value.to_string() == *value
-                })
-            })
-    }));
 
     harness_websocket.close(None).await?;
     assert_eq!(

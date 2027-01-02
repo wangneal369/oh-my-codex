@@ -10,7 +10,6 @@ use super::turn_context::TurnContext;
 use super::turn_context::publish_next_step_settings;
 use crate::agent::helper_daybreak::saved_choice;
 use crate::state::ActiveTurn;
-use omc_analytics::ModelFallbackSkipReason as Skip;
 use omc_login::AuthOwner;
 use omc_model_provider::provider_uses_first_party_auth_path;
 use omc_model_provider_info::ModelProviderInfo;
@@ -37,6 +36,25 @@ use std::sync::Arc;
 use std::sync::OnceLock;
 
 mod selection;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum ModelFallbackSkipReason {
+    GateDisabled,
+    UnsupportedHost,
+    UnsupportedTurn,
+    AccessUnknown,
+    DaybreakOff,
+    SourceIneligible,
+    NoEligibleTarget,
+    ModelLocked,
+    IncompatibleSettings,
+    ContextLimit,
+    BudgetExhausted,
+    AttemptUnsafe,
+    ListenerUnavailable,
+}
+
+use ModelFallbackSkipReason as Skip;
 
 pub(crate) const RETRY_MARKER: &str = omc_api::CYBER_FALLBACK_CLIENT_METADATA_KEY;
 pub(super) const POLICY: CyberFallbackPolicy = CyberFallbackPolicy::DaybreakBlueV1;

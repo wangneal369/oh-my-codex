@@ -12,7 +12,6 @@ use crate::realtime_conversation::handle_start as handle_realtime_conversation_s
 use crate::realtime_conversation::handle_text as handle_realtime_conversation_text;
 use async_channel::Receiver;
 use omc_features::Feature;
-use omc_otel::set_parent_from_w3c_trace_context;
 use tracing::Instrument;
 use tracing::debug_span;
 use tracing::info_span;
@@ -50,7 +49,6 @@ use omc_protocol::protocol::TurnAbortReason;
 use omc_protocol::protocol::WarningEvent;
 use omc_thread_store::PersistContext;
 
-use crate::context_manager::is_instruction_turn_boundary;
 use omc_protocol::dynamic_tools::DynamicToolCallResult;
 use omc_protocol::mcp::RequestId as ProtocolRequestId;
 use omc_protocol::protocol::AgentStatus;
@@ -627,17 +625,6 @@ async fn emit_thread_stop_lifecycle(sess: &Session) {
 pub async fn shutdown(sess: &Arc<Session>, sub_id: String) -> bool {
     shutdown_session_runtime(sess).await;
     info!("Shutting down Codex instance");
-    let history = sess.clone_history().await;
-    let turn_count = history
-        .annotated_items()
-        .iter()
-        .filter(|item| is_instruction_turn_boundary(item))
-        .count();
-    sess.services.session_telemetry.counter(
-        "codex.conversation.turn.count",
-        i64::try_from(turn_count).unwrap_or(0),
-        &[],
-    );
 
     // Gracefully flush and shutdown thread persistence on session end so tests
     // that inspect durable state do not race with the background writer.
@@ -1205,7 +1192,7 @@ async fn approve_guardian_denied_action(sess: &Arc<Session>, event: GuardianAsse
 pub(super) fn submission_dispatch_span(sub: &Submission) -> tracing::Span {
     let op_name = sub.op.kind();
     let span_name = format!("op.dispatch.{op_name}");
-    let dispatch_span = match sub.op.as_protocol() {
+    match sub.op.as_protocol() {
         Some(Op::RealtimeConversationAudio(_)) => {
             debug_span!(
                 "submission_dispatch",
@@ -1220,14 +1207,5 @@ pub(super) fn submission_dispatch_span(sub: &Submission) -> tracing::Span {
             submission.id = sub.id.as_str(),
             codex.op = op_name
         ),
-    };
-    if let Some(trace) = sub.trace.as_ref()
-        && !set_parent_from_w3c_trace_context(&dispatch_span, trace)
-    {
-        warn!(
-            submission.id = sub.id.as_str(),
-            "ignoring invalid submission trace carrier"
-        );
     }
-    dispatch_span
 }

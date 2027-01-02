@@ -21,9 +21,9 @@ use std::io::Write;
 use std::path::Path;
 use std::sync::Arc;
 
-use crate::analytics_utils::analytics_events_client_from_config;
 use crate::config_manager::ConfigManager;
 use crate::connection_cleanup::ConnectionCleanupTasks;
+use crate::message_processor::AppServerRpcTransport;
 use crate::message_processor::ConnectionSessionState;
 use crate::message_processor::MessageProcessor;
 use crate::message_processor::MessageProcessorArgs;
@@ -45,7 +45,6 @@ use crate::transport::start_control_socket_acceptor;
 use crate::transport::start_remote_control;
 use crate::transport::start_stdio_connection;
 use crate::transport::start_websocket_acceptor;
-use omc_analytics::AppServerRpcTransport;
 use omc_app_server_protocol::ConfigWarningNotification;
 use omc_app_server_protocol::JSONRPCMessage;
 use omc_app_server_protocol::MESSAGE_BOARD_CLIENT_NAME;
@@ -95,13 +94,11 @@ fn is_unsupported_untrusted_approval_policy_error(err: &std::io::Error) -> bool 
 pub use omc_agent_message_board_host::delete_agent_message_boards;
 pub use omc_agent_message_board_host::install_agent_message_board;
 
-mod analytics_utils;
 mod app_server_tracing;
 mod attestation;
 mod auth_mode;
 mod bespoke_event_handling;
 mod code_mode_host;
-mod codex_home_metrics;
 mod command_exec;
 mod config_layer;
 mod plugin_mcp_launch;
@@ -137,7 +134,6 @@ mod models;
 mod models_refresh_worker;
 mod notification_media;
 mod otel_config;
-mod otel_reloader;
 mod outgoing_message;
 mod plugin_config_reload;
 mod request_processors;
@@ -169,7 +165,6 @@ pub use crate::transport::take_remote_control_disabled_env;
 pub use crate::transport::verified_local_daemon_socket;
 
 const LOG_FORMAT_ENV_VAR: &str = "LOG_FORMAT";
-const OTEL_SERVICE_NAME: &str = "codex-app-server";
 #[cfg(debug_assertions)]
 const TEST_USER_CONFIG_FILE_ENV_VAR: &str = "CODEX_APP_SERVER_TEST_USER_CONFIG_FILE";
 
@@ -517,7 +512,7 @@ pub async fn run_main_with_transport_options(
     cli_config_overrides: CliConfigOverrides,
     loader_overrides: LoaderOverrides,
     strict_config: bool,
-    default_analytics_enabled: bool,
+    _default_analytics_enabled: bool,
     transport: AppServerTransport,
     session_source: SessionSource,
     auth: WebsocketAuthSettings,
@@ -664,20 +659,6 @@ pub async fn run_main_with_transport_options(
     .map(Arc::new)
     .map_err(std::io::Error::other)?;
 
-    let otel = omc_core::otel_init::build_provider(
-        &config,
-        env!("CARGO_PKG_VERSION"),
-        Some(OTEL_SERVICE_NAME),
-        default_analytics_enabled,
-    )
-    .map_err(|e| {
-        std::io::Error::new(
-            ErrorKind::InvalidData,
-            format!("error loading otel config: {e}"),
-        )
-    })?;
-    omc_core::otel_init::record_process_start(otel.as_ref(), OTEL_SERVICE_NAME);
-    omc_core::otel_init::install_sqlite_telemetry(otel.as_ref(), OTEL_SERVICE_NAME);
     let unix_socket_startup_lock = match &transport {
         AppServerTransport::UnixSocket { .. } => {
             let startup_lock_path = app_server_startup_lock_path(&codex_home)?;
@@ -731,15 +712,7 @@ pub async fn run_main_with_transport_options(
         .features
         .enabled(Feature::RuntimeAgentInstances)
         .then(omc_runtime_agent_instance::RuntimeAuthSlot::default);
-    let analytics_events_client = analytics_events_client_from_config(
-        Arc::clone(&auth_manager),
-        &config,
-        runtime_auth_slot.clone(),
-    );
-    let outgoing_message_sender = Arc::new(OutgoingMessageSender::new(
-        outgoing_tx,
-        analytics_events_client.clone(),
-    ));
+    let outgoing_message_sender = Arc::new(OutgoingMessageSender::new(outgoing_tx));
 
     // Install a simple subscriber so `tracing` output is visible. Users can
     // control the log level with `RUST_LOG` and switch to JSON logs with
@@ -771,11 +744,9 @@ pub async fn run_main_with_transport_options(
     let log_write_warning = log_write_warning::LogWriteWarningReporter::new(&outgoing_message_sender);
     let log_db = log_db::start(state_db.clone(), log_write_warning.clone());
     let log_db_layer = log_db.clone().with_filter(log_db::default_filter());
-    let (otel_layers, otel_logger_reload_handle) = otel_reloader::layers(otel.as_ref());
     let _ = tracing_subscriber::registry()
         .with(stderr_fmt)
         .with(log_db_layer)
-        .with(otel_layers)
         .try_init();
     if let Some(error) = state_db.diagnostic_logs_error() {
         tracing::warn!(
@@ -946,38 +917,6 @@ pub async fn run_main_with_transport_options(
     }
     transport_accept_handles.push(remote_control_accept_handle);
 
-    // Only the standalone server measures its local home, not embedded/cloud runtimes.
-    if let Some(metrics) = otel.as_ref().and_then(omc_otel::OtelProvider::metrics) {
-        codex_home_metrics::spawn(&config, metrics.clone(), transport_shutdown_token.clone());
-    }
-
-    // The first successful Gateway bundle can supply both OAuth discovery
-    // and the exporter settings, even when neither was available at startup.
-    let pending_gateway = if config.config_layer_stack.requirements().gateway_enrolled
-        && config
-            .config_layer_stack
-            .ensure_config_server_applied()
-            .is_err()
-    {
-        config_manager
-            .current_managed_config_loader()
-            .ema_policy_changes()
-    } else {
-        None
-    };
-    // Keep exporting while the processor drains after the transports stop.
-    let otel_shutdown_token = CancellationToken::new();
-    let otel_shutdown = otel_shutdown_token.clone().drop_guard();
-    let otel_reloader_handle = otel_reloader::spawn(
-        otel,
-        otel_logger_reload_handle,
-        pending_gateway,
-        config_manager.clone(),
-        Arc::clone(&auth_manager),
-        default_analytics_enabled,
-        otel_shutdown_token,
-    );
-
     let outbound_handle = tokio::spawn(async move {
         let mut outbound_connections = HashMap::<ConnectionId, OutboundConnectionState>::new();
         loop {
@@ -1032,7 +971,6 @@ pub async fn run_main_with_transport_options(
         let mut processor = MessageProcessor::new(MessageProcessorArgs {
             cloud_skill_provider,
             outgoing: outgoing_message_sender,
-            analytics_events_client,
             arg0_paths,
             config: Arc::new(config),
             startup_cwd,
@@ -1047,7 +985,7 @@ pub async fn run_main_with_transport_options(
             runtime_auth_slot,
             installation_id,
             code_mode_session_provider,
-            rpc_transport: analytics_rpc_transport(&transport),
+            rpc_transport: rpc_transport_for(&transport),
             remote_control_handle: Some(remote_control_handle.clone()),
             plugin_startup_tasks: matches!(
                 runtime_options.plugin_startup_tasks,
@@ -1365,8 +1303,6 @@ pub async fn run_main_with_transport_options(
     let _ = outbound_handle.await;
 
     transport_shutdown_token.cancel();
-    drop(otel_shutdown);
-    let _ = otel_reloader_handle.await;
     for handle in transport_accept_handles {
         let _ = handle.await;
     }
@@ -1549,7 +1485,7 @@ fn loader_overrides_with_test_user_config_file(
     Ok(loader_overrides)
 }
 
-fn analytics_rpc_transport(transport: &AppServerTransport) -> AppServerRpcTransport {
+fn rpc_transport_for(transport: &AppServerTransport) -> AppServerRpcTransport {
     match transport {
         AppServerTransport::Stdio => AppServerRpcTransport::Stdio,
         AppServerTransport::UnixSocket { .. }

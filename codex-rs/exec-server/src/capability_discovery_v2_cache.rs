@@ -12,7 +12,6 @@ use std::sync::atomic::Ordering;
 use std::time::Duration;
 
 use omc_async_utils::pending_completion;
-use omc_otel::SessionTelemetry;
 use omc_utils_path_uri::PathUri;
 use tokio::sync::OnceCell;
 use tokio::sync::watch;
@@ -37,7 +36,6 @@ const MAX_DISCOVERY_RETRY_DELAY: Duration = Duration::from_secs(30);
 pub struct ExecutorCapabilityDiscoveryV2Cache {
     state: Arc<Mutex<DiscoveryState>>,
     capacity: AtomicUsize,
-    telemetry: Option<Arc<SessionTelemetry>>,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -178,7 +176,6 @@ impl<T> RetryableLoad<T> {
 
 async fn reconcile_plugins(
     environment: &Environment,
-    telemetry: Option<&SessionTelemetry>,
     state: &Mutex<DiscoveryState>,
     session: &ExecutorSessionKey,
 ) -> Result<PluginReconcileResponse, ExecServerError> {
@@ -192,17 +189,13 @@ async fn reconcile_plugins(
     // A partial reply can reveal an earlier install even while another plugin needs a retry.
     let received_reply = result.is_ok();
     let changed = result.as_ref().is_ok_and(|response| response.changed);
-    // Count each attempt once, before partial responses enter the same backoff as RPC errors.
-    let (outcome, result) = match result {
-        Ok(response) if response.failed_remote_plugin_ids.is_empty() => ("complete", Ok(response)),
-        Ok(response) => (
-            "partial",
-            Err(ExecServerError::Protocol(format!(
-                "executor plugin reconciliation failed for {} plugins",
-                response.failed_remote_plugin_ids.len()
-            ))),
-        ),
-        Err(error) => ("failure", Err(error)),
+    let result = match result {
+        Ok(response) if response.failed_remote_plugin_ids.is_empty() => Ok(response),
+        Ok(response) => Err(ExecServerError::Protocol(format!(
+            "executor plugin reconciliation failed for {} plugins",
+            response.failed_remote_plugin_ids.len()
+        ))),
+        Err(error) => Err(error),
     };
     {
         let mut state = state
@@ -219,13 +212,6 @@ async fn reconcile_plugins(
                 state.invalidate_discovery(Some(session));
             }
         }
-    }
-    if let Some(telemetry) = telemetry {
-        telemetry.counter(
-            "codex.plugins.executor.reconcile.result",
-            /*inc*/ 1,
-            &[("outcome", outcome)],
-        );
     }
     result
 }
@@ -259,13 +245,6 @@ impl DiscoveryState {
 }
 
 impl ExecutorCapabilityDiscoveryV2Cache {
-    pub fn with_telemetry(telemetry: SessionTelemetry) -> Self {
-        Self {
-            telemetry: Some(Arc::new(telemetry)),
-            ..Self::default()
-        }
-    }
-
     fn state(&self) -> std::sync::MutexGuard<'_, DiscoveryState> {
         self.state
             .lock()
@@ -322,20 +301,12 @@ impl ExecutorCapabilityDiscoveryV2Cache {
         entry.in_flight = Some(wait.clone());
         let load = Arc::clone(load);
         let environment = Arc::clone(environment);
-        let telemetry = self.telemetry.clone();
         let discovery_state = Arc::clone(&self.state);
         let session = session.clone();
         let environment_id = environment_id.to_owned();
         tokio::spawn(async move {
             if load
-                .get_or_try_init(|| {
-                    reconcile_plugins(
-                        &environment,
-                        telemetry.as_deref(),
-                        &discovery_state,
-                        &session,
-                    )
-                })
+                .get_or_try_init(|| reconcile_plugins(&environment, &discovery_state, &session))
                 .await
                 .is_err()
             {

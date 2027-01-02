@@ -7,7 +7,6 @@ use crate::tools::handlers::multi_agents_spec::create_wait_agent_tool_v2;
 use omc_tools::ToolSpec;
 use std::collections::HashMap;
 use std::time::Duration;
-use tokio::time::Instant;
 
 #[derive(Default)]
 pub(crate) struct Handler {
@@ -84,27 +83,12 @@ impl Handler {
             )
             .await;
 
-        let wait_started = Instant::now();
         let outcome = tokio::time::timeout(
             Duration::from_millis(timeout_ms as u64),
             wait_for_activity(activity_rx, pending_activity),
         )
         .await
         .unwrap_or(WaitOutcome::TimedOut);
-        // A completed wait may wake for a message, user input, or its timeout.
-        // Dropped waits do not have an observed outcome and are not included.
-        turn.session_telemetry.record_duration(
-            "codex.multi_agent.wait.duration_ms",
-            wait_started.elapsed(),
-            &[(
-                "outcome",
-                match outcome {
-                    WaitOutcome::MailboxActivity => "mailbox",
-                    WaitOutcome::Steered => "steered",
-                    WaitOutcome::TimedOut => "timed_out",
-                },
-            )],
-        );
         let result = WaitAgentResult::from_outcome(outcome, requested_timeout_ms, timeout_ms);
 
         session

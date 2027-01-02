@@ -10,8 +10,6 @@ use omc_extension_api::McpServerContribution;
 use omc_extension_api::McpServerContributionContext;
 use omc_extension_api::McpServerContributor;
 use omc_features::Feature;
-use omc_otel::MetricsClient;
-use omc_otel::MetricsConfig;
 use omc_protocol::approvals::GuardianReviewReason;
 use omc_protocol::config_types::ApprovalsReviewer;
 use omc_protocol::items::McpToolCallStatus;
@@ -24,7 +22,6 @@ use omc_protocol::protocol::GuardianAssessmentStatus;
 use omc_protocol::protocol::Op;
 use omc_protocol::protocol::ThreadSettingsOverrides;
 use omc_protocol::protocol::TurnEnvironmentRequests;
-use omc_protocol::protocol::W3cTraceContext;
 use omc_protocol::user_input::UserInput;
 use omc_utils_absolute_path::AbsolutePathBuf;
 use core_test_support::apps_test_server::apps_enabled_builder;
@@ -36,19 +33,11 @@ use core_test_support::skip_if_wine_exec;
 use core_test_support::test_codex::local_request;
 use core_test_support::test_codex::local_requests;
 use core_test_support::test_codex::test_codex;
-use core_test_support::tracing::run_in_trace_subprocess;
 use core_test_support::wait_for_event;
 use core_test_support::wait_for_mcp_server;
-use opentelemetry::trace::TracerProvider as _;
-use opentelemetry_sdk::metrics::data::AggregatedMetrics;
-use opentelemetry_sdk::metrics::data::MetricData;
-use opentelemetry_sdk::propagation::TraceContextPropagator;
-use opentelemetry_sdk::trace::InMemorySpanExporter;
-use opentelemetry_sdk::trace::SdkTracerProvider;
 use pretty_assertions::assert_eq;
 use serde_json::Value;
 use serde_json::json;
-use std::collections::BTreeMap;
 use std::sync::Arc;
 use std::time::Duration;
 use tempfile::TempDir;
@@ -702,72 +691,6 @@ pub(super) async fn nested_elicitation_request_history() -> Result<Vec<Responses
     .await
 }
 
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn guardian_inference_continues_the_verified_node_elicitation_trace() -> Result<()> {
-    skip_if_no_network!(Ok(()));
-    skip_if_wine_exec!(Ok(()), "the MCP fixture requires a host Python interpreter");
-    if run_in_trace_subprocess().await? {
-        return Ok(());
-    }
-
-    opentelemetry::global::set_text_map_propagator(TraceContextPropagator::new());
-    let exported = InMemorySpanExporter::default();
-    let telemetry = SdkTracerProvider::builder()
-        .with_simple_exporter(exported.clone())
-        .build();
-    tracing_subscriber::registry()
-        .with(tracing_opentelemetry::layer().with_tracer(telemetry.tracer("guardian-elicitation")))
-        .try_init()?;
-
-    let trace_id = "11111111111111111111111111111111";
-    let turn = tracing::info_span!("browser_turn");
-    assert!(omc_otel::set_parent_from_w3c_trace_context(
-        &turn,
-        &W3cTraceContext {
-            traceparent: Some(format!("00-{trace_id}-1111111111111111-01")),
-            tracestate: Some("vendor=original".to_string()),
-        }
-    ));
-    let requests = assert_nested_elicitation_reviews(
-        "node_repl",
-        /*strict_auto_review*/ true,
-        CallIdSource::Host,
-        NestedApprovalContext::Enabled,
-    )
-    .instrument(turn)
-    .await?;
-    let reviews = requests
-        .iter()
-        .filter(|request| request.header("x-openai-subagent").as_deref() == Some("guardian"))
-        .collect::<Vec<_>>();
-    let [verified, unrelated] = reviews.as_slice() else {
-        anyhow::bail!("expected two Guardian requests");
-    };
-    let parent = verified
-        .header("traceparent")
-        .context("Guardian inference traceparent")?;
-    assert!(parent.starts_with(&format!("00-{trace_id}-")));
-    assert!(parent.ends_with("-01"));
-    assert_eq!(
-        verified.header("tracestate").as_deref(),
-        Some("vendor=original")
-    );
-    assert!(
-        !unrelated
-            .header("traceparent")
-            .is_some_and(|parent| parent.contains("33333333333333333333333333333333"))
-    );
-
-    let parents = exported
-        .get_finished_spans()?
-        .into_iter()
-        .filter(|span| span.name == "guardian.mcp.elicitation")
-        .map(|span| format!("{}-{}", span.span_context.trace_id(), span.parent_span_id))
-        .collect::<Vec<_>>();
-    assert_eq!(parents, [format!("{trace_id}-2222222222222222")]);
-    Ok(())
-}
-
 async fn assert_nested_elicitation_reviews(
     server_name: &str,
     strict_auto_review: bool,
@@ -1362,11 +1285,7 @@ async fn yielded_code_mode_elicitation_keeps_live_invocation_metadata() -> Resul
             "default_tools_approval_mode": "approve",
         }
     }))?;
-    let metrics = MetricsClient::new(
-        MetricsConfig::in_memory("test", "test", "1", Default::default()).with_runtime_reader(),
-    )?;
     let mut builder = test_codex()
-        .with_thread_extension(metrics.clone())
         .with_model_info_override("gpt-5.2", |model| {
             model.tool_mode = Some(omc_protocol::openai_models::ToolMode::CodeMode);
             model.experimental_supported_tools = vec!["test_sync_tool".to_string()];
@@ -1504,36 +1423,5 @@ async fn yielded_code_mode_elicitation_keeps_live_invocation_metadata() -> Resul
         1
     );
     test.codex.shutdown_and_wait().await?;
-    let mut samples = guardian_blocking_samples(&metrics, "model")?;
-    assert_eq!(samples.remove("gpt-5.4"), Some(0.0));
-    assert!(samples.remove("gpt-5.2").unwrap() > 0.0);
-    assert!(samples.is_empty());
     Ok(())
-}
-
-/// Reads per-turn samples shared by command and MCP approval regressions.
-pub(super) fn guardian_blocking_samples(
-    metrics: &MetricsClient,
-    label: &str,
-) -> Result<BTreeMap<String, f64>> {
-    let snapshot = metrics.snapshot()?;
-    let metric = snapshot
-        .scope_metrics()
-        .flat_map(opentelemetry_sdk::metrics::data::ScopeMetrics::metrics)
-        .find(|metric| metric.name() == "codex.guardian.turn.blocking_ms")
-        .context("blocking histogram")?;
-    let AggregatedMetrics::F64(MetricData::Histogram(histogram)) = metric.data() else {
-        panic!("expected blocking histogram");
-    };
-    histogram
-        .data_points()
-        .map(|point| {
-            let attribute = point
-                .attributes()
-                .find(|tag| tag.key.as_str() == label)
-                .context("blocking metric label")?;
-            assert_eq!(point.count(), 1);
-            Ok((attribute.value.as_str().to_string(), point.sum()))
-        })
-        .collect()
 }

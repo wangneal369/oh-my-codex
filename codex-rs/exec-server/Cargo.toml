@@ -37,7 +37,6 @@ omc-exec-server-protocol = { workspace = true }
 omc-file-system = { workspace = true }
 omc-file-watcher = { workspace = true }
 omc-network-proxy = { workspace = true }
-omc-otel = { workspace = true }
 omc-plugin-materialization = { workspace = true }
 omc-protocol = { workspace = true }
 omc-sandboxing = { workspace = true }

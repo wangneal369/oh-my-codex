@@ -1,6 +1,6 @@
 //! Check the default board guidance in a real GV3 reviewer request.
 
-use omc_analytics::GuardianReviewSessionKind;
+use omc_guardian_reviewer::GuardianReviewSessionKind;
 use omc_core::guardian_review::prepare_review_prewarm;
 use omc_extension_api::SessionIsolation;
 use omc_extension_api::ToolPolicy;

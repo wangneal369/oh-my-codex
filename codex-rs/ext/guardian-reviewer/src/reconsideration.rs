@@ -6,17 +6,13 @@ use crate::GuardianReviewSessionOutcome;
 use crate::ReviewTurnResult;
 use crate::SessionDisposition;
 use crate::outcome::ReviewInference;
-use omc_analytics::GuardianReviewAnalyticsResult;
 use omc_guardian_context::TruncatedBytes;
-use omc_otel::SessionTelemetry;
 use omc_protocol::protocol::GuardianAssessmentOutcome;
 use std::sync::Mutex;
 use std::sync::PoisonError;
-use std::time::Instant;
 
 struct ProvisionalDenial {
     response: GuardianReviewResponse,
-    started: Instant,
 }
 
 #[derive(Default)]
@@ -81,10 +77,7 @@ impl ReviewResponseSelection {
                 .is_ok_and(|assessment| assessment.outcome == GuardianAssessmentOutcome::Deny)
         {
             response.inference = selection.inference.take();
-            selection.denial = Some(ProvisionalDenial {
-                response,
-                started: Instant::now(),
-            });
+            selection.denial = Some(ProvisionalDenial { response });
             true
         } else {
             false
@@ -92,12 +85,7 @@ impl ReviewResponseSelection {
     }
 
     /// Completes accounting and preserves the denial if the retry could not finish.
-    pub fn finish(
-        &self,
-        mut result: ReviewTurnResult,
-        telemetry: Option<&SessionTelemetry>,
-        analytics: &mut GuardianReviewAnalyticsResult,
-    ) -> ReviewTurnResult {
+    pub fn finish(&self, mut result: ReviewTurnResult) -> ReviewTurnResult {
         let selection = std::mem::take(
             &mut *self
                 .selection
@@ -108,21 +96,17 @@ impl ReviewResponseSelection {
             response.inference = selection.inference;
         }
         if let Some(first) = selection.denial {
-            first.resolve(&mut result, telemetry);
+            first.resolve(&mut result);
         }
         if let GuardianReviewSessionOutcome::Completed(Ok(Some(response))) = &mut result.outcome {
             response.truncated = selection.truncated;
-            analytics.guardian_response_id = response
-                .inference
-                .as_ref()
-                .map(|ids| ids.response_id.clone());
         }
         result
     }
 }
 
 impl ProvisionalDenial {
-    fn resolve(mut self, result: &mut ReviewTurnResult, telemetry: Option<&SessionTelemetry>) {
+    fn resolve(mut self, result: &mut ReviewTurnResult) {
         let assessment = match &result.outcome {
             GuardianReviewSessionOutcome::Completed(Ok(Some(response))) => {
                 response.assessment().ok()
@@ -135,32 +119,6 @@ impl ProvisionalDenial {
             | GuardianReviewSessionOutcome::TimedOut
             | GuardianReviewSessionOutcome::Aborted => None,
         };
-        if let Some(telemetry) = telemetry {
-            let outcome = match assessment.map(|assessment| assessment.outcome) {
-                Some(GuardianAssessmentOutcome::Allow) => "allow",
-                Some(GuardianAssessmentOutcome::Deny) => "deny",
-                None => match &result.outcome {
-                    GuardianReviewSessionOutcome::TimedOut => "timed_out",
-                    GuardianReviewSessionOutcome::Aborted => "cancelled",
-                    GuardianReviewSessionOutcome::Completed(_)
-                    | GuardianReviewSessionOutcome::PromptBuildFailed(_)
-                    | GuardianReviewSessionOutcome::InputBudgetExceeded
-                    | GuardianReviewSessionOutcome::SessionFailed { .. }
-                    | GuardianReviewSessionOutcome::StaleAuthorization => "failed",
-                },
-            };
-            let tags = [("outcome", outcome)];
-            telemetry.counter(
-                "codex.guardian.review.reconsideration",
-                /*inc*/ 1,
-                &tags,
-            );
-            telemetry.record_duration(
-                "codex.guardian.review.reconsideration_duration_ms",
-                self.started.elapsed(),
-                &tags,
-            );
-        }
         if assessment.is_none() && !matches!(result.outcome, GuardianReviewSessionOutcome::Aborted)
         {
             self.response.recovered_denial = !result.turn_completed;

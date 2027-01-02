@@ -6,11 +6,12 @@ use std::time::Instant;
 use std::time::SystemTime;
 use std::time::UNIX_EPOCH;
 
-use omc_analytics::IncompleteReason;
-use omc_analytics::TurnProfile;
-use omc_otel::SessionTelemetry;
-use omc_otel::TURN_PRE_SAMPLING_DURATION_METRIC;
-use omc_otel::TURN_TTFM_DURATION_METRIC;
+pub(crate) use report::IncompleteReason;
+#[cfg(test)]
+pub(crate) use report::TurnCriticalPath;
+#[cfg(test)]
+pub(crate) use report::TurnCriticalPathDurations;
+pub(crate) use report::TurnProfile;
 use omc_protocol::ThreadId;
 use omc_protocol::items::TurnItem;
 use omc_protocol::models::ResponseItem;
@@ -32,16 +33,6 @@ pub(crate) fn record_terminal_turn_profile(
     turn: &TurnContext,
     profile: &TurnProfile,
 ) {
-    if !matches!(
-        profile.critical_path,
-        omc_analytics::TurnCriticalPath::Disabled
-    ) {
-        turn.turn_timing_state
-            .critical_path_metrics
-            .get_or_init(|| {
-                report::record_turn_profile_metrics(turn, profile);
-            });
-    }
     let times = profile.critical_path.durations();
     let turn_id = turn.sub_id.as_str();
     tracing::event!(
@@ -64,35 +55,10 @@ pub(crate) fn record_terminal_turn_profile(
     );
 }
 
-pub(crate) async fn record_turn_ttft_metric(turn_context: &TurnContext, event: &ResponseEvent) {
-    let Some(duration) = turn_context
-        .turn_timing_state
-        .record_ttft_for_response_event(event)
-        .await
-    else {
-        return;
-    };
-    turn_context.session_telemetry.record_turn_ttft(duration);
-}
-
-pub(crate) async fn record_turn_ttfm_metric(turn_context: &TurnContext, item: &TurnItem) {
-    let Some(duration) = turn_context
-        .turn_timing_state
-        .record_ttfm_for_turn_item(item)
-        .await
-    else {
-        return;
-    };
-    turn_context
-        .session_telemetry
-        .record_duration(TURN_TTFM_DURATION_METRIC, duration, &[]);
-}
-
 #[derive(Debug, Default)]
 pub(crate) struct TurnTimingState {
     state: Mutex<TurnTimingStateInner>,
     profile: StdMutex<TurnProfileState>,
-    critical_path_metrics: std::sync::OnceLock<()>,
 }
 
 #[derive(Debug, Default)]
@@ -242,27 +208,8 @@ impl TurnTimingState {
         }
     }
 
-    pub(crate) fn begin_sampling(
-        self: &Arc<Self>,
-        telemetry: &SessionTelemetry,
-    ) -> TurnProfileTimingGuard {
-        let pre_sampling = self.profile_state().begin_sampling(Instant::now());
-        let active = pre_sampling.is_some();
-        if let Some((is_first_sampling_request, duration, waits)) = pre_sampling {
-            for (contributor, wait) in waits {
-                telemetry.record_world_state_wait(contributor, wait);
-            }
-            let label_value = if is_first_sampling_request {
-                "true"
-            } else {
-                "false"
-            };
-            telemetry.record_duration(
-                TURN_PRE_SAMPLING_DURATION_METRIC,
-                duration,
-                &[("is_first_sampling_request", label_value)],
-            );
-        }
+    pub(crate) fn begin_sampling(self: &Arc<Self>) -> TurnProfileTimingGuard {
+        let active = self.profile_state().begin_sampling(Instant::now()).is_some();
         TurnProfileTimingGuard {
             timing: Arc::clone(self),
             phase: TurnProfilePhase::Sampling,

@@ -20,7 +20,6 @@ async-channel = { workspace = true }
 base64 = { workspace = true }
 bm25 = { workspace = true }
 chrono = { workspace = true, features = ["serde"] }
-omc-analytics = { workspace = true }
 omc-agent-graph-store = { workspace = true }
 omc-agent-roles = { workspace = true }
 omc-api = { workspace = true }
@@ -55,7 +54,6 @@ omc-hooks = { workspace = true }
 omc-http-client = { workspace = true }
 omc-install-context = { workspace = true }
 omc-network-proxy = { workspace = true }
-omc-otel = { workspace = true }
 omc-plugin = { workspace = true }
 omc-model-provider = { workspace = true }
 omc-protocol = { workspace = true }
@@ -156,7 +154,6 @@ assert_matches = { workspace = true }
 omc-exec-server-test-support = { workspace = true }
 omc-mcp-extension = { workspace = true }
 omc-message-board-mcp = { workspace = true }
-omc-otel = { workspace = true }
 omc-protocol-test-support = { workspace = true }
 omc-test-binary-support = { workspace = true }
 omc-utils-cargo-bin = { workspace = true }

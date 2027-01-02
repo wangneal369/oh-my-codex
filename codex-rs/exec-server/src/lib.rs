@@ -6,7 +6,6 @@ mod capability_discovery_v2_cache;
 mod client;
 mod client_api;
 mod client_error;
-mod client_telemetry;
 mod client_transport;
 mod connection;
 #[path = "discoverV2/mod.rs"]

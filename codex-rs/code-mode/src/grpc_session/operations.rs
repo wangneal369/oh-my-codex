@@ -93,7 +93,7 @@ impl SessionInner {
             execution.id = %execution_id,
             call_id = %request.tool_call_id,
         );
-        let trace = omc_otel::span_w3c_trace_context(&execute_span);
+        let trace = None;
         let admission = self.catalog.as_ref().and_then(|cache| {
             crate::tool_catalog::CatalogAdmission::prepare(
                 cache,

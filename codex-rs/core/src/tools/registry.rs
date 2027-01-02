@@ -1,6 +1,5 @@
 use std::collections::BTreeMap;
 use std::sync::Arc;
-use std::time::Duration;
 use std::time::Instant;
 
 use crate::function_tool::FunctionCallError;
@@ -10,8 +9,6 @@ use crate::hook_runtime::PreToolUseHookResult;
 use crate::hook_runtime::record_additional_contexts;
 use crate::hook_runtime::run_post_tool_use_hooks;
 use crate::hook_runtime::run_pre_tool_use_hooks;
-use crate::memory_usage::emit_metric_for_tool_read;
-use crate::memory_usage::shell_script_for_invocation;
 use crate::session::session::Session;
 use crate::session::step_context::StepContext;
 use crate::tools::context::AbortedToolOutput;
@@ -22,7 +19,6 @@ use crate::tools::context::ToolEnvironments;
 use crate::tools::context::ToolInvocation;
 use crate::tools::context::ToolOutput;
 use crate::tools::context::ToolPayload;
-use crate::tools::control_tool_analytics::ControlToolCallGuard;
 use crate::tools::flat_tool_name;
 use crate::tools::handlers::mcp_resource_spec::mcp_resource_tool_namespace;
 use crate::tools::handlers::multi_agents_spec::MULTI_AGENT_V1_NAMESPACE;
@@ -31,10 +27,8 @@ use crate::tools::hook_names::HookToolName;
 use crate::tools::is_goal_tool;
 use crate::tools::lifecycle::notify_tool_finish;
 use crate::tools::lifecycle::notify_tool_start;
-use crate::tools::router::tool_log_payload;
 use crate::tools::tool_dispatch_trace::ToolDispatchTrace;
 use crate::util::error_or_panic;
-use omc_analytics::ControlToolCallStatus;
 use omc_code_mode::CodeModeToolResult;
 use omc_extension_api::ToolCallOutcome;
 use omc_extension_api::ToolPolicy;
@@ -45,11 +39,9 @@ use omc_protocol::models::ResponseInputItem;
 use omc_protocol::models::ResponseItem;
 use omc_protocol::models::ToolResultMetadata;
 use omc_protocol::openai_models::ToolDescriptionPrefixes;
-use omc_protocol::parse_command::ParsedCommand;
 use omc_protocol::protocol::EventMsg;
 use omc_rollout::state_db;
 use omc_rollout_trace::ExecutionStatus;
-use omc_shell_command::parse_command::parse_shell_script;
 use omc_tool_call_id::ToolCallId;
 use omc_tools::FunctionsNamespaceFunctionPrefixes;
 use omc_tools::ToolName;
@@ -63,8 +55,6 @@ use serde_json::Value;
 
 pub(crate) type LiveEnvironmentResolver =
     fn(&ToolInvocation) -> BoxFuture<'_, Result<ToolEnvironments, FunctionCallError>>;
-
-pub(crate) type ToolTelemetryTags = Vec<(&'static str, String)>;
 
 pub use omc_tools::ToolExecutor;
 pub use omc_tools::ToolExposure;
@@ -151,10 +141,6 @@ pub(crate) trait CoreToolRuntime: ToolExecutor<ToolInvocation> {
             payload,
             ToolPayload::Function { .. } | ToolPayload::ToolSearch { .. }
         )
-    }
-
-    fn telemetry_tags(&self, _invocation: &ToolInvocation) -> ToolTelemetryTags {
-        Vec::new()
     }
 
     /// Observes a tool result only after all PostToolUse hooks accept it.
@@ -823,26 +809,6 @@ impl ToolRegistry {
         };
         let cancellation_token = invocation.cancellation_token.clone();
         let tool_name = invocation.tool_name.clone();
-        let call_id_owned = invocation.call_id.clone();
-        let otel = invocation
-            .step_context
-            .session_telemetry
-            .clone()
-            .with_product_sku(
-                invocation
-                    .step_context
-                    .turn
-                    .config
-                    .apps_mcp_product_sku
-                    .as_deref(),
-            );
-        // TODO(anp): Reconcile these tags with TurnEnvironment::sandbox_context
-        // instead of reporting the thread-wide backend for environment-scoped tools.
-        let sandbox_tags = invocation
-            .step_context
-            .turn
-            .turn_metadata_state
-            .sandbox_tags;
 
         invocation
             .session
@@ -855,49 +821,14 @@ impl ToolRegistry {
             Some(tool) => tool,
             None => {
                 let message = unsupported_tool_call_message(&invocation.payload, &tool_name);
-                let log_payload = tool_log_payload(&invocation.payload, &invocation.source);
-                let mut tool_result_tags = Vec::with_capacity(2);
-                sandbox_tags.append_metric_tags(&mut tool_result_tags);
-                otel.tool_result_with_tags(
-                    &tool_name,
-                    &call_id_owned,
-                    log_payload.as_ref(),
-                    Duration::ZERO,
-                    /*success*/ false,
-                    &message,
-                    &tool_result_tags,
-                    /*extra_trace_fields*/ &[],
-                );
                 let err = FunctionCallError::RespondToModel(message);
                 dispatch_trace.record_failed(&err);
                 return Err(err);
             }
         };
         let tool = Arc::clone(&registered_tool.runtime);
-        let telemetry_tags = tool.telemetry_tags(&invocation);
-        let mut tool_result_tags = Vec::with_capacity(2 + telemetry_tags.len() + 1);
-        let mut extra_trace_fields = Vec::new();
-        sandbox_tags.append_metric_tags(&mut tool_result_tags);
-        for (key, value) in &telemetry_tags {
-            if matches!(*key, "mcp_server" | "mcp_server_origin") {
-                extra_trace_fields.push((*key, value.as_str()));
-            } else {
-                tool_result_tags.push((*key, value.as_str()));
-            }
-        }
         if !tool.matches_kind(&invocation.payload) {
             let message = format!("tool {tool_name} invoked with incompatible payload");
-            let log_payload = tool_log_payload(&invocation.payload, &invocation.source);
-            otel.tool_result_with_tags(
-                &tool_name,
-                &call_id_owned,
-                log_payload.as_ref(),
-                Duration::ZERO,
-                /*success*/ false,
-                &message,
-                &tool_result_tags,
-                &extra_trace_fields,
-            );
             let err = FunctionCallError::Fatal(message);
             dispatch_trace.record_failed(&err);
             return Err(err);
@@ -907,21 +838,6 @@ impl ToolRegistry {
             async |dispatch_trace: ToolDispatchTrace,
                    invocation: &ToolInvocation,
                    err: FunctionCallError| {
-                let log_payload = tool_log_payload(&invocation.payload, &invocation.source);
-                otel.tool_result_with_tags(
-                    &tool_name,
-                    &call_id_owned,
-                    log_payload.as_ref(),
-                    Duration::ZERO,
-                    /*success*/ false,
-                    &err.to_string(),
-                    &tool_result_tags,
-                    &extra_trace_fields,
-                );
-                if tool.is_builtin_control_tool() {
-                    let mut analytics = ControlToolCallGuard::new(invocation);
-                    analytics.finish(ControlToolCallStatus::Failed);
-                }
                 dispatch_trace.record_failed(&err);
                 notify_tool_finish_if_unclaimed(
                     invocation,
@@ -950,10 +866,6 @@ impl ToolRegistry {
         {
             Ok(()) => {}
             Err(PreToolUseError::Blocked(message)) => {
-                if tool.is_builtin_control_tool() {
-                    let mut analytics = ControlToolCallGuard::new(&invocation);
-                    analytics.finish(ControlToolCallStatus::Rejected);
-                }
                 let err = FunctionCallError::RespondToModel(message);
                 dispatch_trace.record_failed(&err);
                 notify_tool_finish_if_unclaimed(
@@ -1051,57 +963,13 @@ impl ToolRegistry {
             return Ok(result);
         }
 
-        let mut control_tool_analytics = tool
-            .is_builtin_control_tool()
-            .then(|| ControlToolCallGuard::new(&invocation));
-
-        if let Some(command) = shell_script_for_invocation(&invocation) {
-            let parsed = parse_shell_script(&command);
-            let mut categories = parsed.iter().map(|command| match command {
-                ParsedCommand::Read { .. } => "read",
-                ParsedCommand::ListFiles { .. } => "list_files",
-                ParsedCommand::Search { .. } => "search",
-                ParsedCommand::Unknown { .. } => "unknown",
-            });
-            let category = match categories.next() {
-                Some(first) if categories.all(|category| category == first) => first,
-                Some(_) => "mixed",
-                None => "unknown",
-            };
-            tool_result_tags.push(("command_category", category));
-        }
-
-        let log_payload = tool_log_payload(&invocation.payload, &invocation.source);
-
         let handler_started_at = Instant::now();
-        let mut result = otel
-            .log_tool_result_with_tags(
-                &tool_name,
-                &call_id_owned,
-                log_payload.as_ref(),
-                &tool_result_tags,
-                &extra_trace_fields,
-                || handle_any_tool(registered_tool, invocation.clone(), call_state.as_deref()),
-                |result| {
-                    (
-                        result.result.log_output(),
-                        result.result.success_for_logging(),
-                    )
-                },
-            )
-            .await;
+        let mut result =
+            handle_any_tool(registered_tool, invocation.clone(), call_state.as_deref()).await;
         let success = match &result {
             Ok(result) => result.result.success_for_logging(),
             Err(_) => false,
         };
-        if let Some(analytics) = control_tool_analytics.as_mut() {
-            analytics.finish(if success {
-                ControlToolCallStatus::Completed
-            } else {
-                ControlToolCallStatus::Failed
-            });
-        }
-        emit_metric_for_tool_read(&invocation, success);
         // A PostToolUse block rejects the result, not the already-completed tool execution.
         let lifecycle_outcome = match &result {
             Ok(result) if result.result.was_aborted() => ToolCallOutcome::Aborted,

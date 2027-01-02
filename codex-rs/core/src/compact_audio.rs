@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
-use omc_analytics::CompactionTrigger;
+use crate::compaction::CompactionTrigger;
 use omc_context_fragments::set_annotated_content;
 use omc_context_fragments::to_annotated_content;
 use omc_features::Feature;

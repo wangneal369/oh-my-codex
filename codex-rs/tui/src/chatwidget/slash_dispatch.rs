@@ -508,8 +508,6 @@ impl ChatWidget {
                 self.input_queue.wait_for_picker = true;
             }
             SlashCommand::Rename => {
-                self.session_telemetry
-                    .counter("codex.thread.rename", /*inc*/ 1, &[]);
                 self.show_rename_prompt();
             }
             SlashCommand::Model => {
@@ -608,11 +606,6 @@ impl ChatWidget {
                         return;
                     }
 
-                    self.session_telemetry.counter(
-                        "codex.windows_sandbox.setup_elevated_sandbox_command",
-                        /*inc*/ 1,
-                        &[],
-                    );
                     self.app_event_tx
                         .send(AppEvent::BeginWindowsSandboxElevatedSetup {
                             preset,
@@ -621,7 +614,6 @@ impl ChatWidget {
                 }
                 #[cfg(not(target_os = "windows"))]
                 {
-                    let _ = &self.session_telemetry;
                     // Not supported; on non-Windows this command should never be reachable.
                 }
             }
@@ -1093,8 +1085,6 @@ impl ChatWidget {
                 if !self.ensure_thread_rename_allowed() {
                     return;
                 }
-                self.session_telemetry
-                    .counter("codex.thread.rename", /*inc*/ 1, &[]);
                 let Some(name) = normalize_thread_name(&args) else {
                     self.add_error_message("Thread name cannot be empty.".to_string());
                     return;

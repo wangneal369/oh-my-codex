@@ -23,10 +23,8 @@ use crate::tools::sandboxing::ExecApprovalRequirement;
 use crate::tools::sandboxing::PermissionRequestPayload;
 use crate::tools::sandboxing::ToolError;
 use crate::tools::sandboxing::with_cached_approval;
-use omc_analytics::GuardianApprovalRequestSource;
 use omc_config::types::AppToolApproval;
 use omc_hooks::PermissionRequestDecision;
-use omc_otel::ToolDecisionSource;
 use omc_prompts::ResolvedModelMessages;
 use omc_protocol::approvals::ExecApprovalKind;
 use omc_protocol::approvals::ExecPolicyAmendment;
@@ -662,10 +660,6 @@ impl Session {
                 resolution.decision = ReviewDecision::Abort;
             }
         }
-        // Network approvals record their final telemetry after validation and persistence.
-        if !is_network_approval {
-            record_resolution(ctx, &resolution);
-        }
         let source = Some(resolution.source);
         let cancellation_reason = resolution.cancellation_reason;
         if is_mcp_tool_call && resolution.decision == ReviewDecision::ApprovedMcpPolicyAmendment {
@@ -758,7 +752,6 @@ impl Session {
         let options = GuardianReviewOptions {
             require_guardian: ctx.strict_auto_review,
             plugin_attribution_override: None,
-            approval_request_source: GuardianApprovalRequestSource::MainTurn,
             external_cancel: ctx.cancellation_token.clone(),
             require_synchronous_review: context.encrypted_mcp_call.is_some(),
         };
@@ -1021,20 +1014,6 @@ impl Session {
         };
         ApprovalResolution::user(decision)
     }
-}
-
-fn record_resolution(ctx: &ApprovalContext, resolution: &ApprovalResolution) {
-    let source = match resolution.source {
-        ApprovalResolutionSource::Hook => ToolDecisionSource::Config,
-        ApprovalResolutionSource::Guardian => ToolDecisionSource::AutomatedReviewer,
-        ApprovalResolutionSource::User => ToolDecisionSource::User,
-    };
-    ctx.review_context.turn().session_telemetry.tool_decision(
-        &ctx.tool_name,
-        &ctx.call_id,
-        &resolution.decision,
-        Some(source),
-    );
 }
 
 #[cfg(all(test, unix))]

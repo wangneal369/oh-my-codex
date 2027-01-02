@@ -93,21 +93,11 @@ pub(crate) fn admit_model_call(turn: &TurnContext, tool: &ToolInfo) -> anyhow::R
 
 pub(crate) async fn check_raw_web_run(session: &Session) -> anyhow::Result<()> {
     let config = session.get_config().await;
-    check_web_run_policy(&config)
-        .and_then(|()| {
-            ensure!(
-                config.use_search_mcp.is_none(),
-                "Search MCP requires an executing model step"
-            );
-            Ok(())
-        })
-        .inspect_err(|_| record_execution_denied(session))
-}
-
-pub(crate) fn record_execution_denied(session: &Session) {
-    session.services.session_telemetry.counter(
-        "codex.search_mcp.execution_denied",
-        /*inc*/ 1,
-        &[],
-    );
+    check_web_run_policy(&config).and_then(|()| {
+        ensure!(
+            config.use_search_mcp.is_none(),
+            "Search MCP requires an executing model step"
+        );
+        Ok(())
+    })
 }

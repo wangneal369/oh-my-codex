@@ -22,8 +22,6 @@ axum = { workspace = true, features = ["http1", "tokio", "ws"] }
 clap = { workspace = true, features = ["derive"] }
 omc-code-mode-protocol = { workspace = true }
 omc-code-mode-runtime = { workspace = true }
-omc-otel = { workspace = true }
-omc-otel-trace-websocket = { workspace = true }
 omc-protocol = { workspace = true }
 futures = { workspace = true }
 prost = "0.14.3"

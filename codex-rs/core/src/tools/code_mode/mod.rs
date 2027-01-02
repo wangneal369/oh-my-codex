@@ -416,15 +416,6 @@ fn submit_nested_tool(
         encrypted_function_args: None,
         native_call: None,
     };
-    session
-        .services
-        .analytics_events_client
-        .track_code_mode_tool_call(omc_analytics::CodeModeToolCallFact::ChildStarted {
-            thread_id: session.thread_id.to_string(),
-            turn_id: step_context.turn.sub_id.clone(),
-            call_id: call.call_id.to_string(),
-            cell_id: cell_id.to_string(),
-        });
     let dedup_mcp_result = step_context
         .turn
         .config

@@ -16,7 +16,6 @@ workspace = true
 omc-utils-process = { workspace = true }
 anyhow = { workspace = true }
 chrono = { workspace = true }
-omc-analytics = { workspace = true }
 omc-app-server-protocol = { workspace = true }
 omc-config = { workspace = true }
 omc-core-plugin-common = { workspace = true }
@@ -28,7 +27,6 @@ omc-http-client = { workspace = true }
 omc-login = { workspace = true }
 omc-mcp = { workspace = true }
 omc-model-provider = { workspace = true }
-omc-otel = { workspace = true }
 omc-plugin = { workspace = true }
 omc-plugin-archive-verification = { workspace = true }
 omc-plugin-materialization = { workspace = true }

@@ -15,7 +15,6 @@ workspace = true
 [dependencies]
 omc-code-mode-protocol = { workspace = true }
 omc-http-client = { workspace = true }
-omc-otel = { workspace = true }
 omc-protocol = { workspace = true }
 futures = { workspace = true }
 http-body-util = "0.1.3"

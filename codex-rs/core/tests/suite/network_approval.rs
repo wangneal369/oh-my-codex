@@ -1,7 +1,5 @@
 use anyhow::Context;
 use anyhow::Result;
-use omc_analytics::AnalyticsEventsClient;
-use omc_analytics::AppServerRpcTransport;
 use omc_app_server_protocol as app;
 use omc_config::test_support::CloudConfigBundleFixture;
 use omc_config::types::ApprovalsReviewer;
@@ -86,7 +84,6 @@ use core_test_support::responses::mount_response_once_match;
 use core_test_support::responses::mount_sse_once;
 use core_test_support::responses::mount_sse_once_match;
 use core_test_support::responses::mount_sse_sequence;
-use core_test_support::responses::received_analytics_events;
 use core_test_support::responses::sse;
 use core_test_support::responses::sse_response;
 use core_test_support::responses::start_mock_server;
@@ -899,54 +896,16 @@ async fn background_network_approval_uses_current_review_settings_and_original_e
     skip_if_sandbox!(Ok(()));
 
     let server = start_mock_server().await;
-    Mock::given(method("POST"))
-        .and(path("/codex/analytics-events/events"))
-        .respond_with(ResponseTemplate::new(/*status*/ 200))
-        .mount(&server)
-        .await;
-    let analytics = AnalyticsEventsClient::new(
-        omc_core::test_support::auth_manager_from_auth(
-            CodexAuth::create_dummy_chatgpt_auth_for_testing(),
-        ),
-        server.uri(),
-        /*analytics_enabled*/ Some(true),
-    );
     let test = managed_network_unified_exec_builder(&[
         Feature::RequestPermissionsTool,
         Feature::StepModelSwitching,
     ])?
-    .with_analytics_events_client(analytics.clone())
     .with_model("guardian-parent-a")
     .with_config(|config| {
         config.model_catalog = Some(guardian_parent_catalog());
     })
     .build_with_remote_and_local_env(&server)
     .await?;
-    let session = &test.session_configured;
-    analytics.track_initialize(
-        /*connection_id*/ 1,
-        app::InitializeParams::default(),
-        "test-client".to_string(),
-        AppServerRpcTransport::Stdio,
-    );
-    let sandbox = test.codex.config_snapshot().await.sandbox_policy();
-    let thread_response = serde_json::from_value(json!({
-        "thread": {
-            "id": session.thread_id, "sessionId": session.session_id, "preview": "",
-            "ephemeral": false, "modelProvider": session.model_provider_id,
-            "createdAt": 1, "updatedAt": 1, "status": {"type": "idle"},
-            "cwd": session.cwd, "cliVersion": "0.0.0", "source": "exec", "turns": [],
-        },
-        "model": session.model, "modelProvider": session.model_provider_id, "cwd": session.cwd,
-        "approvalPolicy": app::AskForApproval::from(session.approval_policy),
-        "approvalsReviewer": app::ApprovalsReviewer::from(session.approvals_reviewer),
-        "sandbox": app::SandboxPolicy::from(sandbox),
-    }))?;
-    analytics.track_response(
-        /*connection_id*/ 1,
-        app::RequestId::Integer(1),
-        &app::ClientResponsePayload::ThreadStart(thread_response),
-    );
 
     let start_call_id = "cross-turn-network-start";
     let permission_call_id = "cross-turn-network-permissions";
@@ -1168,17 +1127,6 @@ async fn background_network_approval_uses_current_review_settings_and_original_e
     };
     assert_eq!(assessment.turn_id, active_turn_id);
     wait_for_turn_complete(&test).await;
-    tokio::time::timeout(Duration::from_secs(10), analytics.flush()).await?;
-    let reviews = received_analytics_events(&server, "codex_guardian_review").await;
-    let review = reviews
-        .iter()
-        .map(|event| &event["event_params"])
-        .find(|params| params["review_id"] == assessment.id)
-        .context("expected analytics for the terminal's network review")?;
-    assert_eq!(
-        (review["turn_id"].as_str(), review["root_turn_id"].as_str()),
-        (Some(active_turn_id.as_str()), Some(issuing_root_turn_id)),
-    );
 
     let actions = guardian_network_actions(&responses)?;
     assert_eq!(actions.len(), 2);

@@ -1,8 +1,6 @@
 use super::residency::is_v2_resident_session_source;
 use super::spawn_guard::PendingSpawn;
 use super::spawn_guard::SpawnOwner;
-use super::spawn_telemetry::SpawnMeasurements;
-use super::spawn_telemetry::record_spawn_success;
 use super::*;
 use crate::agent::child_config::build_agent_resume_config;
 use crate::agent::helper_daybreak;
@@ -29,7 +27,6 @@ use omc_utils_path_uri::PathUri;
 use futures::StreamExt;
 use futures::stream;
 use std::collections::HashSet;
-use std::time::Instant;
 use tracing::Instrument;
 use tracing::instrument::WithSubscriber;
 
@@ -639,17 +636,8 @@ impl LocalAgentControl {
                     ..Default::default()
                 })
         };
-        let subagent_analytics =
-            if let SessionSource::SubAgent(SubAgentSource::ThreadSpawn { .. }) = &session_source
-                && let Some(parent_thread_id) = parent_thread_id
-                && let Ok(parent) = state.get_thread(parent_thread_id).await
-            {
-                Some(parent.session.app_server_client_metadata().await)
-            } else {
-                None
-            };
-        // Reserving a slot can evict an idle nested parent. Capture its instructions and
-        // analytics metadata alongside its authority before the live parent can disappear.
+        // Reserving a slot can evict an idle nested parent. Capture its instructions
+        // alongside its authority before the live parent can disappear.
         let residency_slot = self
             .reserve_v2_residency_slot(&state, &config, &membership, thread_id)
             .await?;
@@ -684,15 +672,6 @@ impl LocalAgentControl {
                     runtime.registry.clear_evicted_environments(thread_id);
                     residency_slot.commit();
                     // Register before listeners can forward events from the resumed thread.
-                    if let Some(client_metadata) = subagent_analytics {
-                        reloaded_thread
-                            .thread
-                            .emit_subagent_session_started(
-                                client_metadata,
-                                Some(stored_thread.created_at),
-                            )
-                            .await;
-                    }
                     state.notify_thread_created(reloaded_thread.thread_id);
                     Ok(residency_pin)
                 })
@@ -720,7 +699,6 @@ impl LocalAgentControl {
         options: SpawnAgentOptions,
     ) -> CodexResult<(LiveAgent, ThreadConfigSnapshot)> {
         let membership = self.runtime.admit_start()?;
-        let spawn_started_at = Instant::now();
         let state = self.runtime.upgrade()?;
         // Resolve the parent before inheriting settings or copying attachments.
         // Recovering it later from history only repairs the child's metadata.
@@ -737,7 +715,6 @@ impl LocalAgentControl {
                 &config,
             )
             .await;
-        let product_sku = config.apps_mcp_product_sku.clone();
         if let Some(session_source) = session_source.as_ref() {
             self.ensure_execution_capacity(multi_agent_version, session_source)?;
         }
@@ -752,17 +729,13 @@ impl LocalAgentControl {
             && session_source
                 .as_ref()
                 .is_some_and(is_v2_resident_session_source);
-        let (residency_slot, residency_reservation) = if spawn_uses_v2_residency {
-            let residency_reservation_started_at = Instant::now();
-            let residency_slot = self
-                .reserve_v2_residency_slot(&state, &config, &membership, child_thread_id)
-                .await?;
-            (
-                Some(residency_slot),
-                Some(residency_reservation_started_at.elapsed()),
+        let residency_slot = if spawn_uses_v2_residency {
+            Some(
+                self.reserve_v2_residency_slot(&state, &config, &membership, child_thread_id)
+                    .await?,
             )
         } else {
-            (None, None)
+            None
         };
         let reservation_max_threads = if spawn_uses_v2_residency {
             None
@@ -903,9 +876,8 @@ impl LocalAgentControl {
                 }
             }
         }
-        let fork_context = match (session_source, options.fork_mode.as_ref()) {
+        match (session_source, options.fork_mode.as_ref()) {
             (Some(session_source), Some(_)) => {
-                let fork_context_started_at = Instant::now();
                 let (initial_history, history_mode) = prepare_forked_history(
                     &state,
                     &session_source,
@@ -917,7 +889,6 @@ impl LocalAgentControl {
                 .map_err(|err| err.with_agent_context(AgentErrorContext::ForkHistory))?;
                 start_options.initial_history = initial_history;
                 start_options.history_mode = history_mode;
-                Some(fork_context_started_at.elapsed())
             }
             (Some(_), None) => {
                 if let Some(parent_thread_id) = parent_thread_id
@@ -927,10 +898,9 @@ impl LocalAgentControl {
                         fresh_child_history_and_tools(&parent_thread, &config, multi_agent_version)
                             .await;
                 }
-                None
             }
-            (None, _) => None,
-        };
+            (None, _) => {}
+        }
         // Fork startup can persist copied history before returning a live child.
         // Publish its deletion relationship before any child storage is created.
         if state.threads.read().await.contains_key(&child_thread_id) {
@@ -946,7 +916,6 @@ impl LocalAgentControl {
             membership,
             SpawnOwner::Local(residency_slot),
         );
-        let edge_write_started_at = Instant::now();
         let control = self.clone();
         let source = notification_source.clone();
         let ephemeral = config.ephemeral;
@@ -964,8 +933,6 @@ impl LocalAgentControl {
             .with_current_subscriber(),
         ));
         pending_spawn.wait_for_edge().await?;
-        let edge_write = edge_write_started_at.elapsed();
-        let child_create_started_at = Instant::now();
         let new_thread = state
             .spawn_child_thread(
                 start_options,
@@ -976,37 +943,11 @@ impl LocalAgentControl {
             )
             .await
             .map_err(|err| err.with_agent_context(AgentErrorContext::ChildStartup))?;
-        let child_create = child_create_started_at.elapsed();
         agent_metadata.agent_id = Some(new_thread.thread_id);
-        if let Some(SessionSource::SubAgent(SubAgentSource::ThreadSpawn {
-            parent_thread_id, ..
-        })) = notification_source.as_ref()
-        {
-            let client_metadata = match state.get_thread(*parent_thread_id).await {
-                Ok(parent_thread) => parent_thread.session.app_server_client_metadata().await,
-                Err(error) => {
-                    tracing::warn!(
-                        error = %error,
-                        parent_thread_id = %parent_thread_id,
-                        "skipping subagent thread analytics: failed to load parent thread metadata"
-                    );
-                    crate::session::session::AppServerClientMetadata {
-                        client_name: None,
-                        client_version: None,
-                    }
-                }
-            };
-            new_thread
-                .thread
-                .emit_subagent_session_started(client_metadata, /*resumed_created_at*/ None)
-                .await;
-        }
 
-        let durability_wait_started_at = Instant::now();
         if options.fork_mode.is_some() {
             new_thread.thread.ensure_rollout_materialized().await;
         }
-        let durability_wait = edge_write + durability_wait_started_at.elapsed();
 
         // Capture startup settings before the child can publish metadata for a later turn.
         let spawn_config = if multi_agent_version.uses_v2_runtime() {
@@ -1041,7 +982,6 @@ impl LocalAgentControl {
             inherited_client_metadata: options.inherited_client_metadata,
             ..Default::default()
         };
-        let input_admission_started_at = Instant::now();
         match initial_input {
             SpawnInitialInput::UserInput(input) => {
                 self.send_input(new_thread.thread_id, input, start_options)
@@ -1060,7 +1000,6 @@ impl LocalAgentControl {
                 .map_err(|err| err.with_agent_context(AgentErrorContext::InputAdmission))?;
             }
         }
-        let input_admission = input_admission_started_at.elapsed();
         // Keep provisional ownership through the final awaits. Commit and return to the
         // backend caller in one poll; later tool-result publication is outside this boundary.
         let status = self.get_status(new_thread.thread_id).await;
@@ -1094,24 +1033,6 @@ impl LocalAgentControl {
             metadata: agent_metadata,
             status,
         };
-        let session_telemetry = new_thread
-            .thread
-            .session_telemetry()
-            .with_product_sku(product_sku.as_deref());
-        record_spawn_success(
-            &session_telemetry,
-            options.fork_mode.as_ref(),
-            multi_agent_version,
-            SpawnMeasurements {
-                history_mode: config.history_mode,
-                residency_reservation,
-                fork_context,
-                child_create,
-                durability_wait,
-                input_admission,
-                total: spawn_started_at.elapsed(),
-            },
-        );
         Ok((agent, config))
     }
 

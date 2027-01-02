@@ -99,11 +99,7 @@ async fn persistent_shadow_returns_each_verdict_to_its_caller() -> Result<()> {
 
     let [mut ready, mut queued, mut completed] = shadow_events()?;
     let server = start_mock_server().await;
-    let metrics = super::super::websocket_fallback::fallback_metrics();
-    let test = persistent_shadow()
-        .with_thread_extension(metrics.clone())
-        .build_with_auto_env(&server)
-        .await?;
+    let test = persistent_shadow().build_with_auto_env(&server).await?;
     // The root's shadow starts asynchronously after the thread is ready.
     ready.next().await?;
     let (resume, gate) = oneshot::channel();
@@ -276,24 +272,6 @@ async fn persistent_shadow_returns_each_verdict_to_its_caller() -> Result<()> {
     test.codex.shutdown_and_wait().await?;
     shadow.shutdown().await;
 
-    let snapshot = metrics.snapshot()?;
-    super::super::client_websockets::assert_counter(
-        &snapshot,
-        "codex.guardian_v3.shadow.enrollment",
-        ["shadow_variant"],
-        &[(["persistent"], 1)],
-    );
-    // Update A arrives during alpha, before beta starts. Update B arrives before gamma.
-    super::super::client_websockets::assert_counter(
-        &snapshot,
-        "codex.guardian_v3.shadow.pair",
-        ["v2_outcome", "v3_outcome", "v3_context_changed"],
-        &[
-            (["allow", "deny", "true"], 1),
-            (["deny", "allow", "false"], 1),
-            (["allow", "allow", "false"], 1),
-        ],
-    );
     let requests: Vec<_> = mock
         .requests()
         .into_iter()

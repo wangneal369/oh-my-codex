@@ -1,11 +1,10 @@
+use super::AppServerRpcTransport;
 use super::MessageProcessor;
 use super::MessageProcessorArgs;
-use crate::analytics_utils::analytics_events_client_from_config;
 use crate::config_manager::ConfigManager;
 use crate::outgoing_message::ConnectionId;
 use crate::outgoing_message::OutgoingMessageSender;
 use crate::plugin_config_reload::PluginStartupConfig;
-use omc_analytics::AppServerRpcTransport;
 use omc_app_server_protocol::RequestId;
 use omc_arg0::Arg0DispatchPaths;
 use omc_config::CloudConfigBundleLoader;
@@ -39,19 +38,10 @@ pub(super) async fn build_test_processor(
         Arg0DispatchPaths::default(),
         Arc::new(omc_config::NoopThreadConfigLoader),
     );
-    let analytics_events_client = analytics_events_client_from_config(
-        Arc::clone(&auth_manager),
-        config.as_ref(),
-        /*runtime_auth_slot*/ None,
-    );
-    let outgoing = Arc::new(OutgoingMessageSender::new(
-        outgoing_tx,
-        analytics_events_client.clone(),
-    ));
+    let outgoing = Arc::new(OutgoingMessageSender::new(outgoing_tx));
     let processor = Arc::new(MessageProcessor::new(MessageProcessorArgs {
         cloud_skill_provider: None,
         outgoing,
-        analytics_events_client,
         arg0_paths: Arg0DispatchPaths::default(),
         startup_cwd: Some(config.cwd.to_path_buf()),
         config,

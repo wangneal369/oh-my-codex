@@ -6,7 +6,6 @@ use std::sync::atomic::Ordering;
 use omc_exec_server_protocol::JSONRPCErrorError;
 use omc_exec_server_protocol::RequestId;
 use omc_http_client::HttpClientFactory;
-use omc_otel::TraceContext;
 use serde_json::to_value;
 use std::collections::HashSet;
 use tokio::sync::Mutex;
@@ -247,18 +246,13 @@ impl ExecServerHandler {
         Ok(())
     }
 
-    pub(crate) async fn exec(
-        &self,
-        params: ExecParams,
-        launch_context: Option<TraceContext>,
-    ) -> Result<ExecResponse, JSONRPCErrorError> {
+    pub(crate) async fn exec(&self, params: ExecParams) -> Result<ExecResponse, JSONRPCErrorError> {
         let session = self.require_initialized_for("exec")?;
         session
             .process()
             .exec(
                 params,
                 crate::process_telemetry::ProcessTelemetry {
-                    launch_context,
                     executor_registration: self.executor_registration.clone(),
                     ..Default::default()
                 },

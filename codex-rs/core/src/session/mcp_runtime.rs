@@ -17,7 +17,6 @@ use omc_mcp::McpServerRegistration;
 use omc_mcp::McpStartupPolicy;
 use omc_mcp::PreparedMcpCall;
 use omc_mcp::ToolInfo;
-use omc_otel::auth_storage::AuthStorageOriginator;
 
 pub(super) struct McpDesiredState {
     model: String,
@@ -182,16 +181,6 @@ impl Session {
             } in discovered
             {
                 for (name, mut server) in servers {
-                    let outcome = if server.enabled {
-                        "found"
-                    } else {
-                        "unavailable"
-                    };
-                    self.services.session_telemetry.counter(
-                        "codex.mcp.executor_discovery.server",
-                        /*inc*/ 1,
-                        &[("server_name", name.as_str()), ("outcome", outcome)],
-                    );
                     if name == CODEX_APPS_MCP_SERVER_NAME || !server.is_local_environment() {
                         continue;
                     }
@@ -269,18 +258,6 @@ impl Session {
                     timeout_start.clone(),
                 )
                 .await;
-            let outcome = if discovery.is_ok() {
-                "success"
-            } else {
-                "error"
-            };
-            // Count completed discovery attempts, including refreshes, before host policy
-            // or MCP startup determines whether the server's tools become available.
-            self.services.session_telemetry.counter(
-                "codex.mcp.executor_discovery",
-                /*inc*/ 1,
-                &[("outcome", outcome)],
-            );
             let servers = match discovery {
                 Ok(servers) => servers,
                 Err(error) => {
@@ -316,9 +293,7 @@ impl Session {
             .await;
         let selected_plugins = mcp_projection.selected_plugins.clone();
         let input = self.build_mcp_runtime_input(desired, mcp_projection, elicitation_reviewer);
-        AuthStorageOriginator::from_client_name(&desired.originator)
-            .scope(self.services.mcp_runtime.replace(input))
-            .await;
+        self.services.mcp_runtime.replace(input).await;
         self.services.thread_extension_data.insert(selected_plugins);
     }
 

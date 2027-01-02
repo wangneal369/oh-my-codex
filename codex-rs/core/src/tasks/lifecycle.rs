@@ -1,8 +1,5 @@
 use std::sync::Arc;
 
-use chrono::DateTime;
-use chrono::Utc;
-use omc_analytics::TurnAnalyticsMetadata;
 use omc_extension_api::ExtensionData;
 use omc_extension_api::ExtensionDataInit;
 use omc_extension_api::ThreadIdleCause;
@@ -10,12 +7,9 @@ use omc_extension_api::TurnStartPhase;
 use omc_protocol::error::CodexErrorDetails;
 use omc_protocol::protocol::CodexErrorInfo;
 use omc_protocol::protocol::SessionSource;
-use omc_protocol::protocol::SubAgentSource;
 use omc_protocol::protocol::TokenUsage;
 use omc_protocol::protocol::TurnAbortReason;
 
-use crate::session::emit_subagent_session_started;
-use crate::session::session::AppServerClientMetadata;
 use crate::session::session::Session;
 use crate::session::turn_context::TurnContext;
 
@@ -27,11 +21,6 @@ impl Session {
         token_usage_at_turn_start: Option<&TokenUsage>,
         phase: TurnStartPhase,
     ) {
-        let metadata: Arc<dyn TurnAnalyticsMetadata> = turn_context.turn_metadata_state.clone();
-        turn_context.extension_data.insert(metadata);
-        turn_context
-            .extension_data
-            .insert(turn_context.session_telemetry.clone());
         let collaboration_mode = turn_context.collaboration_mode();
         for contributor in self.services.extensions.turn_lifecycle_contributors() {
             if contributor.turn_start_phase(&self.services.thread_extension_data) != phase {
@@ -132,29 +121,6 @@ impl Session {
                 })
                 .await;
         }
-    }
-
-    pub(crate) async fn emit_subagent_session_started(
-        &self,
-        session_source: &SessionSource,
-        client_metadata: AppServerClientMetadata,
-        resumed_created_at: Option<DateTime<Utc>>,
-    ) {
-        let SessionSource::SubAgent(source @ SubAgentSource::ThreadSpawn { .. }) = session_source
-        else {
-            return;
-        };
-        let config = self.thread_config_snapshot().await;
-        emit_subagent_session_started(
-            &self.services.analytics_events_client,
-            client_metadata,
-            self.session_id(),
-            self.thread_id(),
-            config.parent_thread_id,
-            config,
-            source.clone(),
-            resumed_created_at,
-        );
     }
 
     pub(super) async fn emit_turn_abort_lifecycle(

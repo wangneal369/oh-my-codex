@@ -82,13 +82,10 @@ pub(crate) fn build_router(account_plugin_access: bool) -> RpcRouter<ExecServerH
             Ok(None)
         },
     );
-    router.request_with_trace(
+    router.request(
         EXEC_METHOD,
-        |handler: Arc<ExecServerHandler>, params: WireExecParams, trace| async move {
-            let launch_context = trace
-                .as_ref()
-                .and_then(omc_otel::context_from_w3c_trace_context);
-            handler.exec(params.into(), launch_context).await
+        |handler: Arc<ExecServerHandler>, params: WireExecParams| async move {
+            handler.exec(params.into()).await
         },
     );
     router.request(

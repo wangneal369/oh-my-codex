@@ -299,27 +299,9 @@ async fn search_mcp_model_rejects_a_mismatched_route_before_sending() -> Result<
     skip_if_no_network!(Ok(()));
     let server = start_mock_server().await;
     if std::env::var_os(PROBE_SERVER).is_some() {
-        let metrics = omc_otel::MetricsClient::new(
-            omc_otel::MetricsConfig::in_memory(
-                "test",
-                "codex-core",
-                "test",
-                opentelemetry_sdk::metrics::InMemoryMetricExporter::default(),
-            )
-            .with_runtime_reader(),
-        )?;
-        let test = search_mcp_builder()
-            .with_thread_extension(metrics)
-            .build_with_auto_env(&server)
-            .await?;
+        let test = search_mcp_builder().build_with_auto_env(&server).await?;
         core_test_support::wait_for_mcp_server(&test.codex, "codex_apps").await?;
         test.submit_turn("Find the source.").await?;
-        super::super::client_websockets::assert_counter(
-            &test.codex.session_telemetry().snapshot_metrics()?,
-            "codex.search_mcp.execution_denied",
-            [],
-            &[([], 1)],
-        );
         test.codex.shutdown_and_wait().await?;
         return Ok(());
     }

@@ -35,8 +35,6 @@ use crate::app_mcp_routing::apply_app_mcp_routing_policy;
 use crate::app_mcp_routing::plugin_supports_apps;
 use crate::installed_marketplaces::installed_marketplace_roots_from_layer_stack;
 use crate::is_openai_curated_marketplace_name;
-use crate::loaded_cache_metrics;
-use crate::loaded_cache_metrics::RequestOutcome;
 use crate::loader::NonCuratedCacheRefreshMode;
 use crate::loader::PluginHookLoadOutcome;
 use crate::loader::TargetCuratedMarketplace;
@@ -107,8 +105,6 @@ use crate::store::PluginStoreError;
 use crate::store::RemoteCacheGate;
 use crate::store::RemoteCacheWriter;
 use crate::tool_suggest_metadata::ToolSuggestMetadataCache;
-use omc_analytics::AnalyticsEventsClient;
-use omc_analytics::PluginInstallSource;
 use omc_config::ConfigLayerStack;
 use omc_config::SkillConfigRules;
 use omc_config::clear_user_plugin;
@@ -738,9 +734,7 @@ pub struct PluginsManager {
     restriction_product: Option<Product>,
     auth_manager: Arc<AuthManager>,
     runtime_auth: RuntimeAuthSlot,
-    analytics_events_client: RwLock<Option<AnalyticsEventsClient>>,
     catalog_provider: Arc<dyn PluginProvider>,
-    plugin_install_source: PluginInstallSource,
 }
 
 #[derive(Clone)]
@@ -974,7 +968,6 @@ impl PluginsManager {
             Arc::clone(&self.skill_root_loader),
             Arc::clone(&self.catalog_provider),
         )
-        .with_plugin_install_source(self.plugin_install_source)
     }
 
     // TODO: Remove this constructor once all callers explicitly provide a PluginProvider.
@@ -1043,9 +1036,7 @@ impl PluginsManager {
             restriction_product,
             auth_manager,
             runtime_auth,
-            analytics_events_client: RwLock::new(None),
             catalog_provider,
-            plugin_install_source: PluginInstallSource::Manual,
         }
     }
 
@@ -1087,11 +1078,6 @@ impl PluginsManager {
             .await
     }
 
-    pub fn with_plugin_install_source(mut self, source: PluginInstallSource) -> Self {
-        self.plugin_install_source = source;
-        self
-    }
-
     pub fn auth_mode(&self) -> Option<AuthMode> {
         self.auth_manager.get_api_auth_mode()
     }
@@ -1123,14 +1109,6 @@ impl PluginsManager {
                 on_effective_plugins_changed,
             );
         }
-    }
-
-    pub fn set_analytics_events_client(&self, analytics_events_client: AnalyticsEventsClient) {
-        let mut stored_client = match self.analytics_events_client.write() {
-            Ok(client_guard) => client_guard,
-            Err(err) => err.into_inner(),
-        };
-        *stored_client = Some(analytics_events_client);
     }
 
     fn restriction_product_matches(&self, products: Option<&[Product]>) -> bool {
@@ -1182,7 +1160,6 @@ impl PluginsManager {
         // same-account revisions also cover ordinary token refreshes, where returning no plugins
         // is wrong, so retry those instead.
         let auth_change_receiver = self.auth_manager.auth_change_receiver();
-        let mut cache_outcome = RequestOutcome::Hit;
         let scan = &config.config_layer_stack.startup_plugin_scan;
 
         loop {
@@ -1203,7 +1180,6 @@ impl PluginsManager {
                     .resolve_loaded_plugins_for_auth(plugins, auth_mode, config)
                     .await;
                 if *auth_change_receiver.borrow() == auth_revision {
-                    cache_outcome.record();
                     return outcome;
                 }
                 if !self.remote_installed_plugins_auth_is_current(&auth_identity) {
@@ -1212,15 +1188,7 @@ impl PluginsManager {
                 continue;
             }
 
-            if matches!(cache_outcome, RequestOutcome::Hit) {
-                cache_outcome = RequestOutcome::HitAfterWait;
-            }
-            let wait_started = Instant::now();
             let load_permit = self.loaded_plugins_load_semaphore.acquire().await;
-            loaded_cache_metrics::record_duration(
-                loaded_cache_metrics::WAIT_DURATION,
-                wait_started.elapsed(),
-            );
             let Ok(_load_permit) = load_permit else {
                 warn!("plugin load semaphore closed");
                 return PluginLoadOutcome::default();
@@ -1236,7 +1204,6 @@ impl PluginsManager {
                     .resolve_loaded_plugins_for_auth(plugins, auth_mode, config)
                     .await;
                 if *auth_change_receiver.borrow() == auth_revision {
-                    cache_outcome.record();
                     return outcome;
                 }
                 if !self.remote_installed_plugins_auth_is_current(&auth_identity) {
@@ -1246,8 +1213,6 @@ impl PluginsManager {
             }
             let cache_generation = self.loaded_plugins_cache_generation();
             let plugin_skill_snapshots = new_plugin_skill_snapshots();
-            cache_outcome = RequestOutcome::Load;
-            let load_started = Instant::now();
             let plugins = load_plugins_from_layer_stack(
                 &config.config_layer_stack,
                 &config.plugins,
@@ -1259,10 +1224,6 @@ impl PluginsManager {
                 self.skill_root_loader.as_ref(),
             )
             .await;
-            loaded_cache_metrics::record_duration(
-                loaded_cache_metrics::LOAD_DURATION,
-                load_started.elapsed(),
-            );
             if *auth_change_receiver.borrow() != auth_revision {
                 if !self.remote_installed_plugins_auth_is_current(&auth_identity) {
                     return PluginLoadOutcome::default();
@@ -1280,7 +1241,6 @@ impl PluginsManager {
                 .resolve_loaded_plugins_for_auth(plugins, auth_mode, config)
                 .await;
             if *auth_change_receiver.borrow() == auth_revision {
-                cache_outcome.record();
                 return outcome;
             }
             if !self.remote_installed_plugins_auth_is_current(&auth_identity) {
@@ -1365,8 +1325,6 @@ impl PluginsManager {
         };
         cache.generation = cache.generation.wrapping_add(1);
         cache.entries.clear();
-        drop(cache);
-        loaded_cache_metrics::record_event("clear");
     }
 
     fn clear_caches_after_marketplace_source_refresh(
@@ -1440,12 +1398,7 @@ impl PluginsManager {
             plugins,
             plugin_skill_snapshots,
         }));
-        let evicted = cache.entries.len() > LOADED_PLUGINS_CACHE_CAPACITY;
         cache.entries.truncate(LOADED_PLUGINS_CACHE_CAPACITY);
-        drop(cache);
-        if evicted {
-            loaded_cache_metrics::record_event("capacity_eviction");
-        }
     }
 
     fn remote_installed_plugin_configs(&self) -> HashMap<String, PluginConfig> {
@@ -2718,15 +2671,6 @@ impl PluginsManager {
                 error = %err,
                 "plugin install failed while resolving marketplace plugin"
             );
-            self.emit_plugin_install_failed(
-                PluginTelemetryMetadata {
-                    plugin_id: None,
-                    remote_plugin_id: None,
-                    capability_summary: None,
-                },
-                marketplace_error_type(err),
-                sub_error_type,
-            );
         }
     }
 
@@ -2744,31 +2688,6 @@ impl PluginsManager {
             error = %error_message,
             "plugin install failed"
         );
-        self.emit_plugin_install_failed(
-            self.telemetry_metadata_for_plugin_id(plugin_id),
-            error_type,
-            sub_error_type,
-        );
-    }
-
-    fn emit_plugin_install_failed(
-        &self,
-        plugin: PluginTelemetryMetadata,
-        error_type: &'static str,
-        sub_error_type: Option<String>,
-    ) {
-        let analytics_events_client = match self.analytics_events_client.read() {
-            Ok(client) => client.clone(),
-            Err(err) => err.into_inner().clone(),
-        };
-        if let Some(analytics_events_client) = analytics_events_client {
-            analytics_events_client.track_plugin_install_failed(
-                plugin.into(),
-                self.plugin_install_source,
-                error_type.to_string(),
-                sub_error_type,
-            );
-        }
     }
 
     async fn install_resolved_plugin(
@@ -2829,18 +2748,6 @@ impl PluginsManager {
         .await
         .map_err(anyhow::Error::from)?;
 
-        let analytics_events_client = match self.analytics_events_client.read() {
-            Ok(client) => client.clone(),
-            Err(err) => err.into_inner().clone(),
-        };
-        if let Some(analytics_events_client) = analytics_events_client {
-            analytics_events_client.track_plugin_installed(
-                self.telemetry_metadata_for_installed_plugin(&result.plugin_id)
-                    .await
-                    .into(),
-            );
-        }
-
         Ok(PluginInstallOutcome {
             plugin_id: result.plugin_id,
             plugin_version: result.plugin_version,
@@ -2876,14 +2783,6 @@ impl PluginsManager {
     }
 
     async fn uninstall_plugin_id(&self, plugin_id: PluginId) -> Result<(), PluginUninstallError> {
-        let plugin_telemetry = if self.store.active_plugin_root(&plugin_id).is_some() {
-            Some(
-                self.telemetry_metadata_for_installed_plugin(&plugin_id)
-                    .await,
-            )
-        } else {
-            None
-        };
         let store = self.store.clone();
         let plugin_id_for_store = plugin_id.clone();
         tokio::task::spawn_blocking(move || store.uninstall(&plugin_id_for_store))
@@ -2893,16 +2792,6 @@ impl PluginsManager {
         clear_user_plugin(&self.codex_home, plugin_id.as_key())
             .await
             .map_err(anyhow::Error::from)?;
-
-        let analytics_events_client = match self.analytics_events_client.read() {
-            Ok(client) => client.clone(),
-            Err(err) => err.into_inner().clone(),
-        };
-        if let Some(plugin_telemetry) = plugin_telemetry
-            && let Some(analytics_events_client) = analytics_events_client
-        {
-            analytics_events_client.track_plugin_uninstalled(plugin_telemetry);
-        }
 
         Ok(())
     }

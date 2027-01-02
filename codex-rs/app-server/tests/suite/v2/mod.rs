@@ -5,7 +5,6 @@ mod account_system_proxy;
 mod account_gcp;
 mod account_thread_usage;
 mod agent_message_board;
-mod analytics;
 mod app_installed;
 mod app_list;
 mod app_read;
@@ -48,8 +47,6 @@ mod connection_handling_websocket;
 mod connection_handling_websocket_compression;
 #[cfg(unix)]
 mod connection_handling_websocket_unix;
-#[path = "critical_path_analytics_tests.rs"]
-mod critical_path_analytics;
 #[cfg(unix)]
 mod curated_mcp_sync;
 mod current_time;
@@ -106,7 +103,6 @@ mod model_provider_config_tests;
 mod model_provider_enforcement;
 mod model_provider_list_tests;
 mod multi_agent_v2_developer_instructions;
-mod otel;
 mod output_schema;
 mod permission_profile_list;
 mod plan_item;
@@ -146,7 +142,6 @@ mod server_diagnostics;
 #[cfg(not(target_os = "windows"))]
 mod session_end;
 mod skills_list;
-mod sleep;
 mod sqlite_recovery;
 mod thread_archive;
 mod thread_attachments;
@@ -182,7 +177,6 @@ mod thread_turn_metadata;
 mod thread_unarchive;
 mod thread_unload;
 mod thread_unsubscribe;
-mod turn_cost_otel;
 mod turn_interrupt;
 mod turn_settings_update;
 mod turn_start;

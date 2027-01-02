@@ -164,7 +164,7 @@ impl SessionState {
         self.executions.insert(
             request.execution_id.clone(),
             ExecutionRecord {
-                trace: omc_otel::current_span_w3c_trace_context(),
+                trace: None,
                 tool_call_id: request.tool_call_id.clone(),
                 enabled_tools,
                 delegate,

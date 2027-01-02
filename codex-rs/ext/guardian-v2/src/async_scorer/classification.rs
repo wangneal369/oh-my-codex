@@ -8,9 +8,6 @@ use std::sync::Arc;
 use std::time::Instant;
 use std::time::SystemTime;
 
-use omc_analytics::AnalyticsEventsClient;
-use omc_analytics::GuardianV2Event;
-use omc_analytics::GuardianV2EventKind;
 use omc_core::CodexThread;
 use omc_core::GuardianAuthorizationVersion;
 use omc_core::GuardianRootSnapshot;
@@ -65,7 +62,6 @@ pub(super) struct Classification {
     pub(super) conversation: Arc<ConversationBackend>,
     pub(super) parent_model: Option<Arc<ModelInfo>>,
     pub(super) metrics: Option<Arc<dyn ExtensionMetrics>>,
-    pub(super) analytics: Option<Arc<AnalyticsEventsClient>>,
     pub(super) sampled_at: SystemTime,
     pub(super) tool_call_index: usize,
     pub(super) event_sink: Arc<dyn ExtensionEventSink>,
@@ -121,7 +117,6 @@ impl Classification {
             conversation,
             parent_model,
             metrics,
-            analytics,
             sampled_at,
             tool_call_index,
             event_sink,
@@ -321,7 +316,6 @@ impl Classification {
         let mut failure_reason = "invalid_output";
         let mut classification_risk = None;
         let mut classification_finished_at = None;
-        let mut classifier_turn_id = None;
         let result: Result<ClassificationOutcome, String> = async {
             let review_model = if (config.guardian_model_provider.is_some()
                 || config.guardian_policy_config.is_none())
@@ -370,7 +364,6 @@ impl Classification {
             };
             let mut sampling_started = None;
             if let Some(prepared) = reservation.prepare(request).await {
-                classifier_turn_id = Some(request_turn_id.to_string());
                 if let Some(decisions_sampler) = decisions_sampler.as_ref() {
                     decisions_task = Some(
                         decisions_sampler.start_conversation_comparison(&prepared.request.input),
@@ -492,22 +485,6 @@ impl Classification {
             classification_risk,
             result.is_err().then_some(failure_reason),
         );
-        if let Some(analytics) = analytics {
-            analytics.track_guardian_v2_event(GuardianV2Event {
-                thread_id: thread_id.clone(),
-                turn_id: turn_id.clone(),
-                item_id: Some(call_id),
-                model: parent_model.as_ref().map(|model| model.slug.clone()),
-                occurred_at_ms: omc_analytics::now_unix_millis(),
-                kind: GuardianV2EventKind::Classification {
-                    guardian_context_mode: context_mode.as_str(),
-                    outcome,
-                    risk_level: classification_risk,
-                    duration_ms: u64::try_from(duration.as_millis()).unwrap_or(u64::MAX),
-                    classifier_turn_id,
-                },
-            });
-        }
         if matches!(result, Ok(ClassificationOutcome::Scored)) {
             truncations.emit(metrics.as_deref());
         }

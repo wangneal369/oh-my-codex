@@ -5,23 +5,6 @@
 
 use super::*;
 
-pub(super) fn build_tui_otel_provider(
-    config: &Config,
-    analytics_enabled: Option<bool>,
-) -> std::result::Result<Option<omc_otel::OtelProvider>, Box<dyn std::error::Error>> {
-    // The shared initializer reads consent from Config. Keep the embedded server's copy intact.
-    let mut config = std::borrow::Cow::Borrowed(config);
-    if config.analytics_enabled != analytics_enabled {
-        config.to_mut().analytics_enabled = analytics_enabled;
-    }
-    omc_app_server_client::build_otel_provider(
-        &config,
-        env!("CARGO_PKG_VERSION"),
-        /*service_name_override*/ None,
-        /*default_analytics_enabled*/ true,
-    )
-}
-
 // Preserve embedded storage failures so the CLI can show diagnostic guidance.
 fn startup_io_error(err: color_eyre::Report) -> std::io::Error {
     err.downcast::<std::io::Error>()
@@ -358,9 +341,6 @@ pub(super) async fn run_main_inner(
     })
     .await
     .map_err(std::io::Error::other)??;
-    // Snapshot the backend size sampled during init, before any viewport changes or resizes.
-    let initial_terminal_size = initialized_terminal.terminal.last_known_screen_size;
-    let terminal_size_tags = crate::terminal_size_telemetry::tags(initial_terminal_size);
     let startup_presentation::StartupPresentation {
         bootstrap_config,
         config_cwd,
@@ -575,8 +555,6 @@ pub(super) async fn run_main_inner(
         None
     };
     let managed_daemon = false;
-    let analytics_enabled =
-        crate::local_settings::launch_analytics_enabled(&config.config_layer_stack)?;
     let connection: Option<(AppServerClient, app_server_session::NetworkPolicy)> = None;
     if app_server_target == AppServerTarget::Embedded {
         embedded_network_policy.activate(&mut config);
@@ -598,51 +576,6 @@ pub(super) async fn run_main_inner(
             .map_err(std::io::Error::other)?,
     );
 
-    let otel_originator = originator().value;
-    let otel = match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-        build_tui_otel_provider(&config, analytics_enabled)
-    })) {
-        Ok(Ok(otel)) => otel,
-        Ok(Err(e)) => {
-            startup_draft.flush_pending_events().await?;
-            startup_draft
-                .tui_mut()
-                .with_restored(crate::tui::TerminalHandoff::Restore, || async {
-                    #[allow(clippy::print_stderr)]
-                    {
-                        eprintln!("Could not create otel exporter: {e}");
-                    }
-                    Ok::<(), std::io::Error>(())
-                })
-                .await?;
-            None
-        }
-        Err(_) => {
-            #[allow(clippy::print_stderr)]
-            {
-                eprintln!("Could not create otel exporter: panicked during initialization");
-            }
-            startup_draft.tui_mut().recover_after_caught_panic()?;
-            None
-        }
-    };
-    let metrics = otel
-        .as_ref()
-        .and_then(omc_otel::OtelProvider::metrics)
-        .cloned();
-    let statusline_metrics = crate::statusline_metrics::StatuslineMetrics::new(
-        &config.otel,
-        analytics_enabled,
-        metrics.clone(),
-        &otel_originator,
-    );
-    if let Some(metrics) = &metrics {
-        let _ = omc_otel::record_process_start_once(metrics, otel_originator.as_str());
-        let telemetry =
-            omc_rollout::sqlite_telemetry_recorder(metrics.clone(), otel_originator.as_str());
-        let _ = omc_state::install_process_db_telemetry(telemetry);
-    }
-    let _ = terminal_size_tags;
     let _ = session_action;
 
     set_default_client_residency_requirement(config.enforce_residency.value());
@@ -663,11 +596,6 @@ pub(super) async fn run_main_inner(
             if let Some(worktree) = managed_worktree.as_ref() {
                 worktree.report_startup_failure();
             }
-            if let Some(otel) = otel {
-                let _ = otel
-                    .shutdown_with_timeout(INTERACTIVE_OTEL_SHUTDOWN_TIMEOUT)
-                    .await;
-            }
             std::process::exit(1);
         }
     }
@@ -682,11 +610,6 @@ pub(super) async fn run_main_inner(
             eprintln!("{err}");
             if let Some(worktree) = managed_worktree.as_ref() {
                 worktree.report_startup_failure();
-            }
-            if let Some(otel) = otel {
-                let _ = otel
-                    .shutdown_with_timeout(INTERACTIVE_OTEL_SHUTDOWN_TIMEOUT)
-                    .await;
             }
             std::process::exit(1);
         }
@@ -745,17 +668,11 @@ pub(super) async fn run_main_inner(
         prepare_oss_provider(startup_draft.tui_mut(), &config, provider_id).await?;
     }
 
-    let otel_logger_layer = otel.as_ref().and_then(|o| o.logger_layer());
-
-    let otel_tracing_layer = otel.as_ref().and_then(|o| o.tracing_layer());
-
     let (embedded_storage, embedded_layer) = EmbeddedStorage::with_log_layer();
     let _ = tracing_subscriber::registry()
         .with(tui_file_layer)
         .with(session_logs)
         .with(embedded_layer)
-        .with(otel_logger_layer)
-        .with(otel_tracing_layer)
         .with(tracing_subscriber::filter::filter_fn(safe_to_log))
         .try_init();
     if let Some(err) = text_log_error {
@@ -776,8 +693,6 @@ pub(super) async fn run_main_inner(
         remote_cwd_override,
         config,
         local_settings,
-        statusline_metrics,
-        analytics_enabled,
         manually_selected_oss_provider,
         overrides,
         cli_kv_overrides,
@@ -797,14 +712,6 @@ pub(super) async fn run_main_inner(
 
     if let Some(worktree) = managed_worktree.as_ref() {
         worktree.report_startup_failure();
-    }
-
-    if let Some(otel) = otel
-        && let Err(err) = otel
-            .shutdown_with_timeout(INTERACTIVE_OTEL_SHUTDOWN_TIMEOUT)
-            .await
-    {
-        warn!(error = %err, "failed to finish interactive telemetry shutdown");
     }
 
     app_result

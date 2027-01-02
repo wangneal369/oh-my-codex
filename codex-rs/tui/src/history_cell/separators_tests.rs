@@ -4,7 +4,6 @@ use super::*;
 use chrono::NaiveDateTime;
 use chrono::TimeZone;
 use chrono::Timelike;
-use omc_otel::RuntimeMetricTotals;
 use pretty_assertions::assert_eq;
 use ratatui::buffer::Buffer;
 use ratatui::layout::Rect;
@@ -32,7 +31,7 @@ fn completion_label_shows_known_durations_including_short_turns() {
     ]
     .into_iter()
     .map(|elapsed_seconds| {
-        FinalMessageSeparator::new(elapsed_seconds, /*runtime_metrics*/ None)
+        FinalMessageSeparator::new(elapsed_seconds)
             .with_completed_at(completed_at, ClockFormat::TwelveHour)
             .label(completed_at.date_naive())
             .expect("completion label")
@@ -53,11 +52,8 @@ fn completion_label_shows_known_durations_including_short_turns() {
 #[test]
 fn completion_label_includes_date_when_viewed_on_another_day() {
     let completed_at = completed_at();
-    let cell = FinalMessageSeparator::new(
-        /*elapsed_seconds*/ Some(125),
-        /*runtime_metrics*/ None,
-    )
-    .with_completed_at(completed_at, ClockFormat::TwelveHour);
+    let cell = FinalMessageSeparator::new(/*elapsed_seconds*/ Some(125))
+        .with_completed_at(completed_at, ClockFormat::TwelveHour);
     let tomorrow = completed_at.date_naive().succ_opt().expect("next day");
 
     insta::assert_snapshot!(cell.label(tomorrow).expect("completion label"), @"Worked for 2m 5s • Sep 6 at 2:32 PM");
@@ -69,7 +65,7 @@ fn completion_label_includes_date_when_viewed_on_another_day() {
 fn completion_uses_twelve_hour_time_at_midnight_noon_and_afternoon() {
     let labels = [0, 12, 15].map(|hour| {
         let completed_at = completed_at().with_hour(hour).expect("valid hour");
-        FinalMessageSeparator::new(/*elapsed_seconds*/ None, /*runtime_metrics*/ None)
+        FinalMessageSeparator::new(/*elapsed_seconds*/ None)
             .with_completed_at(completed_at, ClockFormat::TwelveHour)
             .label(completed_at.date_naive())
             .expect("completion label")
@@ -93,7 +89,7 @@ fn completion_uses_twenty_four_hour_time_with_dates_and_wrapping() {
             .unwrap()
             .with_minute(/*min*/ 25)
             .unwrap();
-        let mut cell = FinalMessageSeparator::new(Some(125), /*runtime_metrics*/ None)
+        let mut cell = FinalMessageSeparator::new(Some(125))
             .with_completed_at(completed_at, ClockFormat::TwentyFourHour);
         for date in [today, tomorrow, next_year] {
             labels.push(cell.label(date).unwrap());
@@ -116,45 +112,35 @@ fn completion_uses_twenty_four_hour_time_with_dates_and_wrapping() {
 
 #[test]
 fn completion_without_metadata_has_no_visible_or_raw_lines() {
-    let cell =
-        FinalMessageSeparator::new(/*elapsed_seconds*/ None, /*runtime_metrics*/ None);
+    let cell = FinalMessageSeparator::new(/*elapsed_seconds*/ None);
     assert_eq!(cell.display_lines(/*width*/ 80), Vec::<Line>::new());
     assert_eq!(cell.raw_lines(), Vec::<Line>::new());
 }
 
 #[test]
 fn completion_without_timestamp_retains_known_elapsed_duration() {
-    let cell = FinalMessageSeparator::new(
-        /*elapsed_seconds*/ Some(125),
-        /*runtime_metrics*/ None,
-    );
+    let cell = FinalMessageSeparator::new(/*elapsed_seconds*/ Some(125));
     insta::assert_snapshot!(cell.raw_lines()[0].to_string(), @"Worked for 2m 5s");
 }
 
 #[test]
 fn completion_wraps_metadata_and_preserves_unwrapped_raw_text() {
-    let cell = FinalMessageSeparator::new(
-        /*elapsed_seconds*/ Some(125),
-        /*runtime_metrics*/ None,
-    )
-    .with_completed_at(completed_at(), ClockFormat::TwelveHour)
-    .with_runtime_metrics(Some(RuntimeMetricsSummary {
-        tool_calls: RuntimeMetricTotals {
-            count: 3,
-            duration_ms: 2_450,
-        },
-        ..RuntimeMetricsSummary::default()
-    }));
+    let cell = FinalMessageSeparator::new(/*elapsed_seconds*/ Some(125))
+        .with_completed_at(completed_at(), ClockFormat::TwelveHour);
     let lines = cell.display_lines(/*width*/ 24);
     let rendered = lines.iter().map(ToString::to_string).collect::<Vec<_>>();
 
-    insta::assert_snapshot!(rendered.join("\n"), @r"
-    Worked for 2m 5s • Sep
-    6, 2000 at 2:32 PM •
-    Local tools: 3 calls
-    (2.5s)
-    ");
-    insta::assert_snapshot!(cell.raw_lines()[0].to_string(), @"Worked for 2m 5s • Sep 6, 2000 at 2:32 PM • Local tools: 3 calls (2.5s)");
+    assert_eq!(
+        rendered,
+        vec![
+            "  Worked for 2m 5s • Sep".to_string(),
+            "  6, 2000 at 2:32 PM".to_string(),
+        ]
+    );
+    assert_eq!(
+        cell.raw_lines()[0].to_string(),
+        "Worked for 2m 5s • Sep 6, 2000 at 2:32 PM"
+    );
     for width in [0, 1, 5, 24] {
         assert!(
             cell.display_lines(width)
@@ -167,7 +153,7 @@ fn completion_wraps_metadata_and_preserves_unwrapped_raw_text() {
 #[test]
 fn completion_renders_with_dim_default_colors() {
     let cell: Box<dyn HistoryCell> = Box::new(
-        FinalMessageSeparator::new(/*elapsed_seconds*/ None, /*runtime_metrics*/ None)
+        FinalMessageSeparator::new(/*elapsed_seconds*/ None)
             .with_completed_at(completed_at(), ClockFormat::TwelveHour),
     );
     let area = Rect::new(
@@ -191,9 +177,8 @@ fn completion_renders_with_dim_default_colors() {
 #[test]
 fn completion_rendering_uses_the_captured_display_date() {
     let completed_at = completed_at();
-    let mut cell =
-        FinalMessageSeparator::new(/*elapsed_seconds*/ None, /*runtime_metrics*/ None)
-            .with_completed_at(completed_at, ClockFormat::TwelveHour);
+    let mut cell = FinalMessageSeparator::new(/*elapsed_seconds*/ None)
+        .with_completed_at(completed_at, ClockFormat::TwelveHour);
     cell.display_date = completed_at.date_naive();
 
     insta::assert_snapshot!(cell.display_lines(/*width*/ 80)[0].to_string(), @"  2:32 PM");

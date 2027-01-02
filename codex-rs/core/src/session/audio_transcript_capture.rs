@@ -7,7 +7,6 @@ use std::collections::BTreeSet;
 use std::sync::Arc;
 
 use anyhow::Context;
-use omc_analytics::ImagePreparationMetadata;
 use omc_features::Feature;
 use omc_history::ResponseItemEnvelope;
 use omc_protocol::models::AudioReference;
@@ -66,7 +65,7 @@ impl Session {
         turn: &TurnContext,
         model: &ModelInfo,
         mut items: Vec<ResponseItemEnvelope>,
-    ) -> std::io::Result<(Vec<ResponseItemEnvelope>, Vec<ImagePreparationMetadata>)> {
+    ) -> std::io::Result<Vec<ResponseItemEnvelope>> {
         let Some(provider) = self
             .services
             .thread_extension_data

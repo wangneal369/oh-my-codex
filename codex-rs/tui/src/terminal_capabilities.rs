@@ -27,7 +27,6 @@ pub use omc_terminal_detection::StdoutColorLevel;
 pub(crate) use omc_terminal_detection::is_ssh_session;
 pub use omc_terminal_detection::stdout_color_level;
 pub(crate) use omc_terminal_detection::terminal_color_level;
-pub(crate) use omc_terminal_detection::user_agent;
 pub(crate) use resize_reflow_cap::resize_reflow_max_rows;
 #[cfg(unix)]
 pub(crate) use terminal_identity::requires_inline_screen;

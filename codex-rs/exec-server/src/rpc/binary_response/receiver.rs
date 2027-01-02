@@ -26,7 +26,6 @@ use super::StreamControl;
 use super::WINDOW;
 use super::finish_before;
 use crate::ExecServerError;
-use crate::client_telemetry::record_client_request;
 use crate::rpc::RpcCallError;
 use crate::rpc::RpcClient;
 use crate::rpc::RpcCompletion;
@@ -74,7 +73,6 @@ impl RpcClient {
         BinaryResponse<(u64, impl Stream<Item = io::Result<Bytes>> + Send + 'static)>,
         ExecServerError,
     > {
-        record_client_request(self.metrics.as_ref(), method);
         // Bound requests even if a stalled peer never reads them. Keep the
         // permit while a slow consumer still owns buffered data.
         let slot = Arc::clone(&self.stream_slots)

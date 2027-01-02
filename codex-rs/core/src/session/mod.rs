@@ -63,19 +63,12 @@ use crate::session::turn_context::TurnEnvironment;
 use crate::shell_snapshot::SnapshotCredentialBrokerState;
 use crate::stream_events_utils::mark_thread_memory_mode_polluted_if_external_context;
 use crate::turn_metadata::TurnMetadataState;
+use crate::turn_timing::IncompleteReason;
 use crate::turn_timing::now_unix_timestamp_ms;
 use async_channel::Receiver;
 use async_channel::Sender;
-use chrono::DateTime;
 use chrono::Local;
 use chrono::Utc;
-use omc_analytics::AnalyticsEventsClient;
-use omc_analytics::ImagePreparationFact;
-use omc_analytics::ImagePreparationMetadata;
-use omc_analytics::IncompleteReason;
-use omc_analytics::SubAgentThreadStartedInput;
-use omc_analytics::ThreadInitializationMode;
-use omc_analytics::TurnCodexErrorFact;
 use omc_async_utils::OrCancelExt;
 use omc_attachment_store::AttachmentStore;
 use omc_attachment_store::InlineAttachmentStore;
@@ -99,7 +92,6 @@ use omc_hooks::Hooks;
 use omc_hooks::HooksConfig;
 use omc_login::AuthManager;
 use omc_login::CodexAuth;
-use omc_login::auth_env_telemetry::collect_auth_env_telemetry;
 use omc_mcp::McpResourceClient;
 use omc_mcp::McpRuntime;
 use omc_mcp::McpRuntimeContext;
@@ -111,15 +103,10 @@ use omc_models_manager::manager::SharedModelsManager;
 use omc_network_proxy::NetworkProxy;
 use omc_network_proxy::NetworkProxyAuditMetadata;
 use omc_network_proxy::normalize_host;
-use omc_otel::auth_storage::AuthStorageOriginator;
-use omc_otel::current_span_trace_id;
-use omc_otel::current_span_w3c_trace_context;
-use omc_otel::set_parent_from_w3c_trace_context;
 use omc_prompts::ResolvedModelMessages;
 use omc_prompts::BaseInstructionsResolver;
 use omc_prompts::EffectiveInstructionCapabilities;
 use omc_protocol::ResponseUsageMetadata;
-use omc_protocol::SessionId;
 use omc_protocol::ThreadId;
 use omc_protocol::approvals::ElicitationRequest;
 use omc_protocol::approvals::ElicitationRequestEvent;
@@ -276,7 +263,6 @@ mod executor_discovery;
 pub(crate) use executor_discovery::ExecutorDiscoveryPrewarm;
 pub(crate) use executor_discovery::SkipExecutorCapabilityDiscovery;
 mod extension_interruption;
-pub(crate) mod extension_metrics;
 mod guardian_checkpoint;
 mod handlers;
 pub(crate) mod inject;
@@ -399,14 +385,12 @@ use crate::tools::router::ToolSuggestCandidates;
 use crate::tools::sandboxing::ApprovalStore;
 use crate::tools::spec_plan::tool_suggest_enabled;
 use crate::turn_timing::TurnTimingState;
-use crate::turn_timing::record_turn_ttfm_metric;
 use crate::unified_exec::UnifiedExecProcessManager;
 use crate::windows_sandbox::WindowsSandboxLevelExt;
 use crate::windows_sandbox::local_binding_policy_for_sandbox;
 use omc_context_fragments::AnnotatedContent;
 use omc_core_plugins::PluginCommandAttribution;
 use omc_core_plugins::PluginsManager;
-use omc_git_utils::get_git_repo_root;
 use omc_history::CodexHarnessMetadata;
 use omc_history::CompactedItem;
 use omc_history::CompactionResumeMetadata;
@@ -416,9 +400,6 @@ pub(crate) use omc_history::PreviousTurnSettings;
 use omc_history::ResponseItemEnvelope;
 use omc_mcp::McpConfig;
 use omc_mcp::effective_mcp_servers;
-use omc_otel::SessionTelemetry;
-use omc_otel::THREAD_STARTED_METRIC;
-use omc_otel::TelemetryAuthMode;
 use omc_protocol::ContextWindowId;
 use omc_protocol::ResponseItemId;
 use omc_protocol::approvals::ExecApprovalKind;
@@ -654,7 +635,6 @@ pub(crate) struct SessionSpawnArgs {
     pub(crate) turn_extension_init: ExtensionDataInit,
     pub(crate) client_mcp_extensions: ClientMcpExtensions,
     pub(crate) reserved_thread_id: Option<ThreadId>,
-    pub(crate) analytics_events_client: Option<AnalyticsEventsClient>,
     pub(crate) image_store: Arc<dyn AttachmentStore>,
     pub(crate) thread_store: Arc<dyn ThreadStore>,
     pub(crate) attestation_provider: Option<Arc<dyn AttestationProvider>>,
@@ -835,26 +815,8 @@ impl Session {
     ) -> BoxFuture<'static, CodexResult<(Arc<Self>, SessionIo)>> {
         let tree_shutdown = args.agent_control.runtime().shutdown.clone();
         Box::pin(async move {
-            let parent_trace = match args.parent_trace {
-                Some(trace) => {
-                    if omc_otel::context_from_w3c_trace_context(&trace).is_some() {
-                        Some(trace)
-                    } else {
-                        warn!("ignoring invalid thread spawn trace carrier");
-                        None
-                    }
-                }
-                None => None,
-            };
             let thread_spawn_span = info_span!("thread_spawn", otel.name = "thread_spawn");
-            if let Some(trace) = parent_trace.as_ref() {
-                let _ = set_parent_from_w3c_trace_context(&thread_spawn_span, trace);
-            }
-            let spawn = Self::spawn_internal(SessionSpawnArgs {
-                parent_trace,
-                ..args
-            })
-            .instrument(thread_spawn_span);
+            let spawn = Self::spawn_internal(args).instrument(thread_spawn_span);
             tokio::select! {
                 biased;
                 _ = tree_shutdown.cancelled() => Err(CodexErr::TurnAborted),
@@ -928,7 +890,6 @@ impl Session {
             turn_extension_init,
             client_mcp_extensions,
             reserved_thread_id,
-            analytics_events_client,
             image_store,
             thread_store,
             attestation_provider,
@@ -1234,7 +1195,6 @@ impl Session {
             &config.features,
             &model_info,
         );
-        let storage_originator = AuthStorageOriginator::from_client_name(&originator);
         let root_capabilities_restricted = session_source.is_non_root_agent()
             || thread_extension_init
                 .get::<RestrictRootCapabilities>()
@@ -1370,7 +1330,6 @@ impl Session {
             environment_manager,
             inherited_environments,
             inherited_model_id_mapping,
-            analytics_events_client,
             image_store,
             thread_store,
             create_preparation,
@@ -1405,14 +1364,14 @@ impl Session {
             .as_ref()
             .and_then(|startup| startup.session_teardown(thread_id));
         let session_for_loop = Arc::clone(&session);
-        let session_loop_handle = tokio::spawn(Box::pin(storage_originator.scope(async move {
+        let session_loop_handle = tokio::spawn(Box::pin(async move {
             submission_loop(session_for_loop, configured_config, rx_sub)
                 .instrument(info_span!("session_loop", thread_id = %thread_id))
                 .await;
             if let Some(tree_teardown) = tree_teardown {
                 tree_teardown.complete();
             }
-        })));
+        }));
         let io = SessionIo {
             tx_sub,
             rx_event,
@@ -1474,10 +1433,7 @@ impl SessionIo {
     }
 
     /// Use sparingly: prefer `submit()` so submission IDs are generated consistently.
-    pub(crate) async fn submit_with_id(&self, mut sub: Box<Submission>) -> CodexResult<()> {
-        if sub.trace.is_none() {
-            sub.trace = current_span_w3c_trace_context();
-        }
+    pub(crate) async fn submit_with_id(&self, sub: Box<Submission>) -> CodexResult<()> {
         self.tx_sub
             .send(sub)
             .await
@@ -3045,17 +3001,6 @@ impl Session {
         }
     }
 
-    /// Record a terminal CodexErr before the app-server completion notification is reduced.
-    pub(crate) fn track_turn_codex_error(&self, turn_context: &TurnContext, error: &CodexErr) {
-        self.services
-            .analytics_events_client
-            .track_turn_codex_error(TurnCodexErrorFact::from_codex_err(
-                self.thread_id.to_string(),
-                turn_context.sub_id.clone(),
-                error,
-            ));
-    }
-
     /// Returns the reviewer pool installed by the Guardian extension.
     pub(crate) fn guardian_review_session(&self) -> Option<Arc<GuardianReviewSessionManager>> {
         self.services
@@ -3102,7 +3047,6 @@ impl Session {
             .await;
             return;
         }
-        crate::agent::turn_metrics::record_terminal_event(turn_context, &msg);
         if let Some((item_id, started_at_ms)) = msg.guardian_command_start() {
             // The client can see the command before execution. Keep its first start
             // for the canonical lifecycle events that will be saved in history.
@@ -3152,24 +3096,6 @@ impl Session {
             id: turn_context.sub_id.clone(),
             msg,
         };
-        // Private reviewers have no app-server listener; publicly resumed Guardian threads do.
-        if matches!(
-            &turn_context.session_source,
-            SessionSource::SubAgent(SubAgentSource::Other(name))
-                if name == crate::guardian::GUARDIAN_REVIEWER_NAME
-        ) && self.services.analytics_events_client.is_enabled()
-            && turn_context.parent_thread_id.is_some()
-            && self
-                .state
-                .lock()
-                .await
-                .session_configuration
-                .trusted_guardian_reviewer
-        {
-            self.services
-                .analytics_events_client
-                .track_guardian_session_event(self.thread_id, &event);
-        }
         Box::pin(self.send_event_raw_with_persistence(
             event,
             /*persist*/ true,
@@ -3455,7 +3381,6 @@ impl Session {
         if let Some(completion) = private_completion
             && let Some(thread) = self.live_thread()
         {
-            let started = std::time::Instant::now();
             // Bound the wait for queue space, including any deferred metadata. Dropping
             // the request before flushing leaves accepted writes with the ordered writer.
             const ADMISSION_TIMEOUT: std::time::Duration = std::time::Duration::from_millis(250);
@@ -3483,16 +3408,7 @@ impl Session {
             if !accepted && let Err(err) = thread.flush().await {
                 warn!("failed to flush completed Guardian review: {err}");
             }
-            let elapsed = started.elapsed();
             tracing::Span::current().record("codex.turn.guardian_completion", path);
-            if let Some(metrics) = omc_otel::global() {
-                let _ = metrics.record_duration_seconds_with_description(
-                    "codex.guardian.completion_wait_seconds",
-                    "Time waiting for a private Guardian checkpoint or flush before delivery.",
-                    elapsed,
-                    &[("path", path)],
-                );
-            }
         }
         // Freeze timing after awaited preparation. Host predicates and observers
         // run in the caller, outside both the history and timing locks.
@@ -3612,7 +3528,6 @@ impl Session {
         content_token_count: Option<u64>,
         user_input_extension_data: Option<&BTreeMap<String, Value>>,
     ) -> ItemCompletedEvent {
-        record_turn_ttfm_metric(turn_context, &item).await;
         for contributor in self.services.extensions.turn_lifecycle_contributors() {
             contributor
                 .on_item_completed_with_metadata(
@@ -4487,7 +4402,7 @@ impl Session {
         turn_context: &TurnContext,
         model_info: &ModelInfo,
         items: Vec<ResponseItemEnvelope>,
-    ) -> (Vec<ResponseItemEnvelope>, Vec<ImagePreparationMetadata>) {
+    ) -> Vec<ResponseItemEnvelope> {
         self.prepare_history_media(turn_context, model_info, items, HistorySource::Internal)
             .await
     }
@@ -4498,7 +4413,7 @@ impl Session {
         model_info: &ModelInfo,
         mut items: Vec<ResponseItemEnvelope>,
         source: HistorySource<'_>,
-    ) -> (Vec<ResponseItemEnvelope>, Vec<ImagePreparationMetadata>) {
+    ) -> Vec<ResponseItemEnvelope> {
         let thread_id = self.thread_id.to_string();
         let image_mode = ImagePreparationMode::for_model(&turn_context.config.features, model_info);
         let resize_notices = if turn_context
@@ -4511,7 +4426,7 @@ impl Session {
             ImageResizeNoticeMode::Disabled
         };
         // Keep nested image-upload futures out of every caller's future frame.
-        let image_preparations = Box::pin(prepare_image_response_items(
+        Box::pin(prepare_image_response_items(
             &thread_id,
             turn_context.config.ephemeral,
             &mut items,
@@ -4542,7 +4457,7 @@ impl Session {
             Self::stamp_response_item_for_history(item, &turn_context.sub_id);
             self.assign_missing_response_item_id(item);
         }
-        (items, image_preparations)
+        items
     }
 
     pub(crate) fn assign_missing_response_item_id(&self, item: &mut ResponseItem) {
@@ -4602,14 +4517,12 @@ impl Session {
         turn_context: &TurnContext,
         model_info: &ModelInfo,
         items: Vec<ResponseItemEnvelope>,
-        image_preparations: Vec<ImagePreparationMetadata>,
     ) -> u64 {
         // Ordinary history persistence retains its existing best-effort behavior.
         self.record_prepared_items(
             turn_context,
             model_info,
             items,
-            image_preparations,
             /*durable*/ None,
             /*origin*/ None,
         )
@@ -4626,7 +4539,6 @@ impl Session {
         turn_context: &TurnContext,
         model_info: &ModelInfo,
         mut items: Vec<ResponseItemEnvelope>,
-        image_preparations: Vec<ImagePreparationMetadata>,
         durable: Option<DurableRecord<'_>>,
         origin: Option<InputOrigin>,
     ) -> std::io::Result<u64> {
@@ -4781,14 +4693,6 @@ impl Session {
             .filter_map(|item| item.metadata.as_ref()?.history_sequence)
             .max()
             .unwrap_or_default();
-        for image in image_preparations {
-            self.services
-                .analytics_events_client
-                .track_image_preparation(ImagePreparationFact {
-                    turn_id: turn_context.sub_id.clone(),
-                    metadata: image,
-                });
-        }
         if let Some((prepared, guard)) = pending_handoff {
             self.finish_realtime_handoff(prepared, &items[0], guard)
                 .await;
@@ -5120,7 +5024,6 @@ impl Session {
             turn_context.use_model_token_budget_defaults,
             settings.model_info.as_ref(),
         );
-        let session_telemetry = settings.telemetry(&turn_context.session_telemetry);
         // Use one policy for the prompt, tool descriptions and calls made by this step.
         let mut environments = environments.or_cancel(cancellation_token).await?;
         environments.status_mode = if turn_context
@@ -5200,11 +5103,6 @@ impl Session {
             {
                 extension_data.insert(omc_extension_api::LocalEnvironmentName(
                     local.selection.environment_id.clone(),
-                ));
-            }
-            if session_telemetry.metrics_enabled() {
-                extension_data.insert(extension_metrics::from_session_telemetry(
-                    session_telemetry.clone(),
                 ));
             }
             extension_data.insert_arc(Arc::clone(&settings.model_info.model));
@@ -5468,7 +5366,6 @@ impl Session {
             realtime: self.conversation.snapshot().await,
             settings,
             token_budget,
-            session_telemetry,
             turn: turn_context,
             extension_data: Arc::new(extension_data),
             environments,
@@ -5538,7 +5435,7 @@ impl Session {
     ) {
         let communication = communication.into();
         let response_item = Self::inter_agent_history_item(&communication, &turn_context.config);
-        let (mut prepared, _) = self
+        let mut prepared = self
             .prepare_conversation_items_for_history(
                 turn_context,
                 model_info,
@@ -6054,13 +5951,7 @@ impl Session {
                 .features
                 .plugin_recommendations_enabled()
         {
-            let started_at = std::time::Instant::now();
             let recommendations = PreparedToolRecommendations::load(self, turn_context).await;
-            turn_context.session_telemetry.record_duration(
-                "codex.initial_context.plugin_recommendations_wait_ms",
-                started_at.elapsed(),
-                &[],
-            );
             match recommendations {
                 PreparedToolRecommendations::Endpoint(tools) => Some(tools),
                 PreparedToolRecommendations::Legacy(_) => None,
@@ -6760,7 +6651,7 @@ impl Session {
     pub(crate) async fn record_token_usage_info(
         &self,
         turn_context: &TurnContext,
-        settings: &ResolvedStepSettings,
+        _settings: &ResolvedStepSettings,
         usage: crate::client_common::SamplingUsage,
         context: TokenUsageContext,
     ) -> CodexResult<()> {
@@ -6806,14 +6697,6 @@ impl Session {
                     }
                 }
             };
-            let turn_state = self.turn_state_for(turn_context).await;
-            if let Some(turn_state) = turn_state {
-                turn_state.lock().await.token_usage_by_model.record(
-                    settings.selected_collaboration_mode().model(),
-                    settings.telemetry(&turn_context.session_telemetry),
-                    token_usage,
-                );
-            }
             token_info
         } else {
             None
@@ -6970,8 +6853,6 @@ impl Session {
             .iter()
             .map(ResolvedUserInput::to_user_input)
             .collect::<Vec<_>>();
-        // Emit full prompt telemetry only for inputs selected for recording.
-        turn_context.session_telemetry.user_prompt(&display_input);
         let mut user_message_item = UserMessageItem {
             id: metadata
                 .user_item_uuid
@@ -7011,7 +6892,7 @@ impl Session {
             }),
         };
         let record_result = async {
-            let (items, images) = self
+            let items = self
                 .prepare_input_items(turn_context, model_info, vec![envelope])
                 .await?;
             apply_prepared_image_file_ids(
@@ -7023,7 +6904,6 @@ impl Session {
                 turn_context,
                 model_info,
                 items,
-                images,
                 realtime.as_ref().map(DurableRecord::RealtimeHandoff),
                 (!input.is_empty())
                     .then_some(InputOrigin::Accepted(metadata.native_realtime_origin)),
@@ -7036,11 +6916,6 @@ impl Session {
                 self.reject_realtime_handoff(prepared.id).await;
             }
             return Err(error);
-        }
-        if metadata.origin.is_user() {
-            self.services
-                .analytics_events_client
-                .track_accepted_user_input(&turn_context.sub_id, metadata.used_dictation);
         }
         // Existing clients use this accepted input item to identify delegated turns.
         // The realtime receipt adds provenance without changing that live contract.
@@ -7157,54 +7032,6 @@ fn apply_prepared_image_file_ids(
             }
         }
     }
-}
-
-#[allow(clippy::too_many_arguments)]
-pub(crate) fn emit_subagent_session_started(
-    analytics_events_client: &AnalyticsEventsClient,
-    client_metadata: AppServerClientMetadata,
-    session_id: SessionId,
-    thread_id: ThreadId,
-    parent_thread_id: Option<ThreadId>,
-    thread_config: ThreadConfigSnapshot,
-    subagent_source: SubAgentSource,
-    resumed_created_at: Option<DateTime<Utc>>,
-) {
-    let initialization_mode = if resumed_created_at.is_some() {
-        ThreadInitializationMode::Resumed
-    } else {
-        ThreadInitializationMode::New
-    };
-    let created_at =
-        u64::try_from(resumed_created_at.unwrap_or_else(Utc::now).timestamp()).unwrap_or_default();
-    let AppServerClientMetadata {
-        client_name,
-        client_version,
-    } = client_metadata;
-    if (client_name.is_none() || client_version.is_none())
-        && subagent_source.kind() != crate::guardian::GUARDIAN_REVIEWER_NAME
-    {
-        tracing::warn!("skipping subagent thread analytics: missing inherited client metadata");
-        return;
-    }
-    let input = SubAgentThreadStartedInput {
-        session_id: session_id.to_string(),
-        thread_id: thread_id.to_string(),
-        parent_thread_id: parent_thread_id.map(|thread_id| thread_id.to_string()),
-        forked_from_thread_id: thread_config
-            .forked_from_thread_id
-            .map(|thread_id| thread_id.to_string()),
-        product_client_id: thread_config.originator.clone(),
-        client_name,
-        client_version,
-        model: thread_config.model,
-        ephemeral: thread_config.ephemeral,
-        thread_source: thread_config.thread_source,
-        subagent_source,
-        initialization_mode,
-        created_at,
-    };
-    analytics_events_client.track_subagent_thread_started(input);
 }
 
 fn validate_hooks_for_fixed_tools(

@@ -24,13 +24,10 @@ pub struct McpRequestTrace {
 }
 
 impl McpRequestTrace {
-    /// Retains only a valid inbound carrier; active spans take precedence over this fallback.
+    /// Retains the inbound carrier; active spans take precedence when tracing is enabled.
     pub fn from_w3c(trace: Option<W3cTraceContext>) -> Self {
         Self {
-            trace: trace
-                .as_ref()
-                .and_then(omc_otel::context_from_w3c_trace_context)
-                .and_then(|context| omc_otel::w3c_trace_context_from_context(&context)),
+            trace,
             parent: Span::current(),
         }
     }
@@ -52,7 +49,7 @@ impl McpRequestTrace {
 }
 
 pub(crate) fn current_w3c_trace_context() -> Option<W3cTraceContext> {
-    omc_otel::current_span_w3c_trace_context().or_else(|| McpRequestTrace::current().trace)
+    McpRequestTrace::current().trace
 }
 
 /// Reads metadata from an SDK-serialized message, where envelope extensions have
@@ -111,21 +108,20 @@ pub(crate) fn request_span_and_trace_headers(
     headers: &mut HeaderMap,
     handshake_trace: Option<&W3cTraceContext>,
 ) -> Span {
-    let trace = merged_request_meta(message).map(|meta| W3cTraceContext {
-        traceparent: meta
-            .get("traceparent")
-            .and_then(Value::as_str)
-            .map(str::to_owned),
-        tracestate: meta
-            .get("tracestate")
-            .and_then(Value::as_str)
-            .map(str::to_owned),
-    });
-    let Some(context) = trace
-        .as_ref()
-        .and_then(omc_otel::context_from_w3c_trace_context)
-        .or_else(|| handshake_trace.and_then(omc_otel::context_from_w3c_trace_context))
-    else {
+    let trace = merged_request_meta(message)
+        .map(|meta| W3cTraceContext {
+            traceparent: meta
+                .get("traceparent")
+                .and_then(Value::as_str)
+                .map(str::to_owned),
+            tracestate: meta
+                .get("tracestate")
+                .and_then(Value::as_str)
+                .map(str::to_owned),
+        })
+        .filter(|trace| trace.traceparent.is_some())
+        .or_else(|| handshake_trace.filter(|trace| trace.traceparent.is_some()).cloned());
+    let Some(trace) = trace else {
         return Span::none();
     };
     let method = message
@@ -133,21 +129,14 @@ pub(crate) fn request_span_and_trace_headers(
         .and_then(Value::as_str)
         .unwrap_or("unknown");
     let span = tracing::info_span!("mcp.http.request", mcp.method = method);
-    // Set the parent before the span is entered; never reparent the shared worker.
-    omc_otel::set_parent_from_context(&span, context.clone());
-    if omc_otel::span_w3c_trace_context(&span).is_none()
-        && let Some(trace) = omc_otel::w3c_trace_context_from_context(&context)
-    {
-        // Without a tracing layer, the HTTP client cannot derive headers from the bridge span.
-        for (name, value) in [
-            ("traceparent", trace.traceparent),
-            ("tracestate", trace.tracestate),
-        ] {
-            if let Some(value) = value.and_then(|value| HeaderValue::from_str(&value).ok()) {
-                headers.insert(name, value);
-            } else {
-                headers.remove(name);
-            }
+    for (name, value) in [
+        ("traceparent", trace.traceparent),
+        ("tracestate", trace.tracestate),
+    ] {
+        if let Some(value) = value.and_then(|value| HeaderValue::from_str(&value).ok()) {
+            headers.insert(name, value);
+        } else {
+            headers.remove(name);
         }
     }
     span

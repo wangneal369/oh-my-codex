@@ -49,10 +49,10 @@ impl SessionAccount {
         matches!(self.display, Some(StatusAccountDisplay::ChatGpt { .. }))
     }
 
-    pub(super) fn auth_mode(&self) -> Option<TelemetryAuthMode> {
+    pub(super) fn auth_mode(&self) -> Option<AuthMode> {
         match self.display {
-            Some(StatusAccountDisplay::ChatGpt { .. }) => Some(TelemetryAuthMode::Chatgpt),
-            Some(StatusAccountDisplay::ApiKey) => Some(TelemetryAuthMode::ApiKey),
+            Some(StatusAccountDisplay::ChatGpt { .. }) => Some(AuthMode::Chatgpt),
+            Some(StatusAccountDisplay::ApiKey) => Some(AuthMode::ApiKey),
             None => None,
         }
     }

@@ -116,7 +116,7 @@ jobs:
           cargo test -p omc-protocol --lib permissions::
           cargo test -p omc-protocol --lib error::
           cargo test -p omc-features
-          cargo test -p omc-skills-extension --lib
+          cargo test -p omc-skills-extension
           cargo test -p omc-model-provider-info
           cargo test -p omc-config --lib
           cargo test -p omc-sandboxing --lib violation::

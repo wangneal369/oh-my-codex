@@ -1959,19 +1959,8 @@ self.thread_ledger.current_mut().open_warnings();
                 {
                     self.windows_sandbox.pending_setup = None;
                 }
-                self.session_telemetry.counter(
-                    "codex.windows_sandbox.fallback_prompt_shown",
-                    /*inc*/ 1,
-                    &[],
-                );
                 self.thread_ledger.current_mut().chat_widget.clear_windows_sandbox_setup_status();
-                if let Some(started_at) = self.windows_sandbox.setup_started_at.take() {
-                    self.session_telemetry.record_duration(
-                        "codex.windows_sandbox.elevated_setup_duration_ms",
-                        started_at.elapsed(),
-                        &[("result", "failure")],
-                    );
-                }
+                let _ = self.windows_sandbox.setup_started_at.take();
                 self.thread_ledger.current_mut().chat_widget
                     .open_windows_sandbox_fallback_prompt(preset, profile_selection);
             }
@@ -2305,7 +2294,7 @@ self.choose_statusline_provider(scan, id, key, app_server).await;
             AppEvent::StatuslineRead(event) => {
                 return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
 
-                self.thread_ledger.current_mut().chat_widget.handle_statusline_read(event, app_server, &self.statusline_metrics).await;
+                self.thread_ledger.current_mut().chat_widget.handle_statusline_read(event, app_server).await;
             
                 if let Some(model) = sparkle_model {
                     self.thread_ledger.current_mut().chat_widget.on_sparkle_model_selected_from_picker(&model);
@@ -2796,15 +2785,7 @@ self.choose_statusline_provider(scan, id, key, app_server).await;
                 #[cfg(target_os = "windows")]
                 {
                     self.thread_ledger.current_mut().chat_widget.clear_windows_sandbox_setup_status();
-                    if let Some(started_at) = self.windows_sandbox.setup_started_at.take()
-                        && mode == WindowsSandboxEnableMode::Elevated
-                    {
-                        self.session_telemetry.record_duration(
-                            "codex.windows_sandbox.elevated_setup_duration_ms",
-                            started_at.elapsed(),
-                            &[("result", "success")],
-                        );
-                    }
+                    let _ = self.windows_sandbox.setup_started_at.take();
                     let selected_mode = match mode {
                         WindowsSandboxEnableMode::Elevated => WindowsSandboxSetupMode::Elevated,
                         WindowsSandboxEnableMode::Legacy => WindowsSandboxSetupMode::Unelevated,
@@ -4431,18 +4412,6 @@ self.choose_statusline_provider(scan, id, key, app_server).await;
                 return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
 
                 let from_locked_thread = self.thread_ledger.current_mut().chat_widget.is_external_writer_view();
-                let source = if from_agents_overview {
-                    "agents_overview_shortcut"
-                } else if from_locked_thread {
-                    "locked_thread_shortcut"
-                } else {
-                    "slash_command"
-                };
-                self.session_telemetry.counter(
-                    "codex.thread.fork",
-                    /*inc*/ 1,
-                    &[("source", source)],
-                );
                 self.thread_ledger.current_mut().chat_widget
                     .add_plain_history_lines(vec!["/fork".magenta().into()]);
                 if let Some(thread_id) = self.thread_ledger.current_mut().chat_widget.thread_id() {

@@ -74,17 +74,12 @@ use crate::tools::parallel::ToolCallRuntime;
 use crate::tools::registry::ToolArgumentDiffConsumer;
 use crate::tools::router::ToolSuggestCandidates;
 use crate::tools::router::ToolSuggestPresentation;
-use crate::tools::router::record_registration_metrics;
 use crate::tools::spec_plan::build_tool_router;
 use crate::turn_diff_tracker::TurnDiffTracker;
 use crate::turn_metadata::SampleResult;
 use crate::util::error_or_panic;
-use omc_analytics::AppInvocation;
-use omc_analytics::CompactionPhase;
-use omc_analytics::CompactionReason;
-use omc_analytics::InvocationType;
-use omc_analytics::TurnResolvedConfigFact;
-use omc_analytics::build_track_events_context;
+use crate::compaction::CompactionPhase;
+use crate::compaction::CompactionReason;
 use omc_async_utils::OrCancelExt;
 use omc_core_plugins::RecommendedPluginCandidatesInput;
 use omc_extension_api::AgentMessageRenderer;
@@ -102,7 +97,6 @@ use omc_login::CodexAuth;
 use omc_models_manager::EtagHint;
 use omc_protocol::config_types::AutoCompactTokenLimitScope;
 use omc_protocol::config_types::ModeKind;
-use omc_protocol::config_types::ServiceTier;
 use omc_protocol::error::CodexErr;
 use omc_protocol::error::CodexErrorDetails;
 use omc_protocol::error::Result as CodexResult;
@@ -506,17 +500,6 @@ pub(crate) async fn run_turn(
         return Ok(None);
     }
 
-    // Guardian can replace its submitted prompt with response items during finalization.
-    // Those skip UserInput telemetry above, so emit the saved prompt after acceptance.
-    if crate::guardian::is_basic_session_source(&turn_context.session_source)
-        && !user_input.is_empty()
-        && input
-            .iter()
-            .all(|item| matches!(item, TurnInput::ResponseItem(_)))
-    {
-        turn_context.session_telemetry.user_prompt(&user_input);
-    }
-
     let extensions = build_skills_and_plugins(
         &sess,
         first_step_context.as_ref(),
@@ -574,7 +557,6 @@ pub(crate) async fn run_turn(
         )
         .await;
     }
-    track_turn_resolved_config_analytics(&sess, &first_step_context, &input).await;
     // Sampling reads history, so the original input need not stay alive across model calls.
     drop(input);
 
@@ -1207,7 +1189,6 @@ pub(crate) async fn run_turn(
                     CodexErrorDetails::InvalidImageRequest()
                 ) =>
             {
-                sess.track_turn_codex_error(turn_context.as_ref(), &codex_error);
                 let error = CodexErrorInfo::BadRequest;
                 sess.emit_turn_error_lifecycle(
                     turn_context.as_ref(),
@@ -1246,7 +1227,6 @@ pub(crate) async fn run_turn(
                 let error = e.to_codex_protocol_error();
                 sess.emit_turn_error_lifecycle(turn_context.as_ref(), error.clone(), e.details())
                     .await;
-                sess.track_turn_codex_error(turn_context.as_ref(), &e);
                 let mut error_event = terminal_error_event(&e, /*message_prefix*/ None);
                 if crate::compact_audio::combined_limit(e.details()) {
                     error_event.message.push_str(
@@ -1536,13 +1516,6 @@ async fn build_skills_and_plugins(
         return Some((Vec::new(), HashSet::new()));
     }
 
-    let tracking = build_track_events_context(
-        turn_context.model_info().slug.clone(),
-        sess.thread_id.to_string(),
-        turn_context.sub_id.clone(),
-        turn_context.originator.clone(),
-        Some(turn_context.turn_metadata_state.clone()),
-    );
     let available_connectors: Vec<connectors::AppInfo> = Vec::new();
     let mcp_tools = if !mentioned_plugins.is_empty() {
         step_context.mcp.tools()
@@ -1589,7 +1562,6 @@ async fn build_skills_and_plugins(
         turn_context,
         &mentioned_skills,
         &injected_host_skills,
-        tracking.clone(),
     )
     .await;
     for message in host_skill_warnings {
@@ -1614,34 +1586,6 @@ async fn build_skills_and_plugins(
     );
     let mut explicitly_enabled_connectors = collect_explicit_app_ids(user_input);
     explicitly_enabled_connectors.extend(skill_connector_ids);
-    let connector_names_by_id = available_connectors
-        .iter()
-        .map(|connector| (connector.id.as_str(), connector.name.as_str()))
-        .collect::<HashMap<&str, &str>>();
-    let mentioned_app_invocations = explicitly_enabled_connectors
-        .iter()
-        .map(|connector_id| AppInvocation {
-            connector_id: Some(connector_id.clone()),
-            app_name: connector_names_by_id
-                .get(connector_id.as_str())
-                .map(|name| (*name).to_string()),
-            invocation_type: Some(InvocationType::Explicit),
-        })
-        .collect::<Vec<_>>();
-    sess.services
-        .analytics_events_client
-        .track_app_mentioned(tracking.clone(), mentioned_app_invocations);
-    for summary in mentioned_plugins {
-        if let Some(plugin) = sess
-            .services
-            .plugins_manager
-            .telemetry_metadata_for_capability_summary(summary)
-        {
-            sess.services
-                .analytics_events_client
-                .track_plugin_used(tracking.clone(), plugin);
-        }
-    }
 
     let mut injection_items = match injected_host_skill_prompts {
         Some(injected_host_skill_prompts) => skill_items
@@ -1693,15 +1637,12 @@ async fn build_extension_turn_input_items(
         user_input,
         environments,
     };
-    let extension_metrics =
-        super::extension_metrics::from_session_telemetry(turn_context.session_telemetry.clone());
-
     let mut items = Vec::new();
     for contributor in contributors {
         let contributed_fragments = contributor
             .contribute(
                 input.clone(),
-                Some(Arc::clone(&extension_metrics)),
+                /*extension_metrics*/ None,
                 &sess.services.session_extension_data,
                 &sess.services.thread_extension_data,
                 turn_context.extension_data.as_ref(),
@@ -1717,68 +1658,6 @@ async fn build_extension_turn_input_items(
     }
 
     Some(items)
-}
-
-#[tracing::instrument(
-    level = "trace",
-    skip_all,
-    fields(input_count = input.len())
-)]
-async fn track_turn_resolved_config_analytics(
-    sess: &Session,
-    first_step: &StepContext,
-    input: &[TurnInput],
-) {
-    let turn_context = &first_step.turn;
-    let is_first_turn = {
-        let mut state = sess.state.lock().await;
-        state.take_next_turn_is_first()
-    };
-    sess.services
-        .analytics_events_client
-        .track_turn_resolved_config(TurnResolvedConfigFact {
-            turn_id: turn_context.sub_id.clone(),
-            thread_id: sess.thread_id.to_string(),
-            turn_metadata: turn_context.turn_metadata_state.clone(),
-            active_plugin_ids_at_turn_start: turn_context.active_plugin_ids_for_telemetry(
-                first_step
-                    .extension_data
-                    .get::<omc_extension_api::SelectedPluginSnapshot>()
-                    .as_deref(),
-            ),
-            num_input_images: user_input_items(input)
-                .filter(|item| item.is_image())
-                .count(),
-            submission_type: None,
-            ephemeral: turn_context.config.ephemeral,
-            session_source: turn_context.session_source.clone(),
-            model: turn_context.model_info().slug.clone(),
-            model_provider: turn_context.config.model_provider_id.clone(),
-            permission_profile: turn_context.permission_profile(),
-            #[allow(deprecated)]
-            permission_profile_cwd: turn_context.cwd.to_path_buf(),
-            reasoning_effort: turn_context.reasoning_effort().cloned(),
-            reasoning_summary: Some(turn_context.reasoning_summary()),
-            service_tier: turn_context
-                .config
-                .service_tier
-                .as_deref()
-                .and_then(ServiceTier::from_request_value),
-            approval_policy: turn_context.approval_policy(),
-            approvals_reviewer: turn_context.config.approvals_reviewer,
-            guardian_v2_enabled: sess
-                .services
-                .thread_extension_data
-                .get::<omc_extension_api::GuardianV2Enabled>()
-                .is_some(),
-            sandbox_network_access: turn_context.network_sandbox_policy().is_enabled(),
-            windows_mxc_opt_out: turn_context.config.windows_mxc_opt_out,
-            multi_agent_version: turn_context.multi_agent_version,
-            collaboration_mode: turn_context.mode(),
-            personality: turn_context.personality(),
-            workspace_kind: turn_context.turn_metadata_state.workspace_kind(),
-            is_first_turn,
-        });
 }
 
 #[instrument(level = "trace", skip_all)]
@@ -2105,11 +1984,6 @@ async fn run_sampling_request(
         turn_diff_tracker,
     );
     let top_level_instructions = sess.top_level_instructions(&step_context).await;
-    record_registration_metrics(
-        &step_context.tool_router,
-        &step_context.session_telemetry,
-        top_level_instructions.is_none(),
-    );
     let mut retry_state = ResponsesStreamRetryState::default();
     let mut initial_input = Some(input);
     let mut audio_recovery = crate::compact_audio::Recovery::default();
@@ -3243,9 +3117,7 @@ async fn try_run_sampling_request(
     let effort = sess
         .reasoning_effort_for_request(&step_context.settings, super::RequestEffortUsage::Sampling)
         .await;
-    let mut sampling_timing_guard = turn_context
-        .turn_timing_state
-        .begin_sampling(&step_context.session_telemetry);
+    let mut sampling_timing_guard = turn_context.turn_timing_state.begin_sampling();
     let mut response_id_for_assessment = None;
     let mut answer_moderation: Option<omc_protocol::protocol::TargetedAnswerModeration> = None;
     let mut pending_assessment: Option<omc_api::GuardianAssessment> = None;
@@ -3263,7 +3135,6 @@ async fn try_run_sampling_request(
             .open_model_response(
                 &prompt,
                 &step_context.settings.model_info,
-                &step_context.session_telemetry,
                 SamplingOptions {
                     reasoning_effort: effort.clone(),
                     reasoning_summary: step_context.settings.reasoning_summary,
@@ -3325,8 +3196,6 @@ async fn try_run_sampling_request(
         Box<dyn ToolArgumentDiffConsumer>,
     )> = None;
     let mut should_emit_token_count = false;
-    const MAX_ANALYTICS_TOOL_CALL_IDS_PER_RESPONSE: usize = 256;
-    let mut analytics_tool_call_ids = Vec::new();
     let reasoning_effort = step_context
         .settings
         .reasoning_effort()
@@ -3499,9 +3368,6 @@ async fn try_run_sampling_request(
         let Some(event) = resampling.filter(event, &step_context.tool_router) else {
             continue;
         };
-        step_context
-            .session_telemetry
-            .record_responses(&handle_responses, &event);
 
         let refresh_models = |hint| {
             sess.services
@@ -3537,22 +3403,6 @@ async fn try_run_sampling_request(
                     .map(|value| value.requires_review);
                 sess.reserve_assistant_message_order(&turn_context, &item)
                     .await;
-                if analytics_tool_call_ids.len() < MAX_ANALYTICS_TOOL_CALL_IDS_PER_RESPONSE {
-                    let call_id = match &item {
-                        ResponseItem::FunctionCall { call_id, .. }
-                        | ResponseItem::CustomToolCall { call_id, .. } => Some(call_id.as_str()),
-                        ResponseItem::ToolSearchCall { call_id, .. }
-                        | ResponseItem::LocalShellCall { call_id, .. } => call_id.as_deref(),
-                        ResponseItem::WebSearchCall { id, .. }
-                        | ResponseItem::ImageGenerationCall { id, .. } => {
-                            id.as_ref().map(omc_protocol::ResponseItemId::as_str)
-                        }
-                        _ => None,
-                    };
-                    if let Some(call_id) = call_id {
-                        analytics_tool_call_ids.push(call_id.to_string());
-                    }
-                }
                 if let Some((_, mut consumer)) = active_tool_argument_diff_consumer.take()
                     && let Ok(Some(event)) = consumer.finish()
                 {
@@ -3883,16 +3733,6 @@ async fn try_run_sampling_request(
                 sampling_timing_guard
                     .set_engine_timing(engine_timing.and_then(|timing| timing.completed));
                 response_completed = true;
-                sess.services
-                    .analytics_events_client
-                    .track_code_mode_tool_call(
-                        omc_analytics::CodeModeToolCallFact::SamplingResponseCompleted {
-                            thread_id: sess.thread_id.to_string(),
-                            turn_id: turn_context.sub_id.clone(),
-                            response_id: response_id.clone(),
-                            tool_call_ids: std::mem::take(&mut analytics_tool_call_ids),
-                        },
-                    );
                 flush_assistant_text_segments_all(
                     &sess,
                     &step_context,

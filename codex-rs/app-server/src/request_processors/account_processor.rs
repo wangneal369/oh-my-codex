@@ -18,7 +18,6 @@ use omc_login::login_with_bedrock_access_keys;
 use omc_mcp::ema_auth_scope;
 use omc_model_provider::is_supported_amazon_bedrock_region;
 use omc_model_provider::provider_uses_first_party_auth_path;
-use omc_otel::auth_storage::AuthStorageOriginator;
 use omc_rmcp_client::EnterpriseOAuthCredentialGuard;
 
 mod account_switching_policy;
@@ -774,7 +773,7 @@ impl AccountRequestProcessor {
                 *guard = None;
             }
         };
-        tokio::spawn(AuthStorageOriginator::current().scope(task));
+        tokio::spawn(task);
 
         Ok((login_id.to_string(), auth_url))
     }
@@ -842,7 +841,7 @@ impl AccountRequestProcessor {
                 *guard = None;
             }
         };
-        tokio::spawn(AuthStorageOriginator::current().scope(task));
+        tokio::spawn(task);
 
         Ok(LoginAccountResponse::ChatgptDeviceCode {
             login_id: login_id.to_string(),

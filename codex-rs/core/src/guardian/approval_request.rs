@@ -7,4 +7,3 @@ pub(crate) use omc_guardian_reviewer::guardian_approval_request_to_json;
 pub(crate) use omc_guardian_reviewer::guardian_assessment_action;
 pub(crate) use omc_guardian_reviewer::guardian_request_target_item_id;
 pub(crate) use omc_guardian_reviewer::guardian_request_turn_id;
-pub(crate) use omc_guardian_reviewer::guardian_reviewed_action;

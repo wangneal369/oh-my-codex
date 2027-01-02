@@ -361,7 +361,6 @@ async fn pending_mcp_action_uses_the_configured_reviewer(
                   "_codex_apps": {"resource_uri": "/connector_openai_browser/browser-link/js", "contains_mcp_source": true}}
     });
     AppsTestServer::mount_with_tools(&server, Arc::new(Mutex::new(vec![tool]))).await?;
-    mount_analytics_capture(&server, home.path()).await?;
     let mut model = model_info_from_slug("mock-model");
     model.node_repl_auto_review_required = true;
     model.auto_review_model_override = Some(model.slug.clone());
@@ -649,7 +648,7 @@ async fn pending_mcp_action_uses_the_configured_reviewer(
             (&review.thread_id, &review.turn_id, review.review.status),
             (&thread.id, &completed.turn.id, status)
         );
-        let response_id = if status == GuardianApprovalReviewStatus::Denied {
+        if status == GuardianApprovalReviewStatus::Denied {
             let response_id = if call_id == AFTER_REVOCATION || prompt == FINAL_REVOCATION {
                 "final-denial"
             } else if reconsider {
@@ -658,12 +657,7 @@ async fn pending_mcp_action_uses_the_configured_reviewer(
                 "first-denial"
             };
             denied_reviews.push((review.turn_id, review.review_id, response_id));
-            response_id
-        } else if call_id == PENDING_CALL || late {
-            "resp-1"
-        } else {
-            "verdict"
-        };
+        }
         let verdict = assessments.last().expect("verdict");
         if call_id == PENDING_CALL {
             assert!(!received_user_instruction(verdict, UNRELATED_GOAL));
@@ -736,27 +730,7 @@ async fn pending_mcp_action_uses_the_configured_reviewer(
             .expect("live browser policy");
         assert!(body["input"].to_string().contains("release-action"));
         if uses_board {
-            let review_event = wait_for_matching_analytics_event(&server, TIMEOUT, |event| {
-                event["event_type"] == "codex_guardian_review"
-                    && event["event_params"]["thread_id"] == thread.id
-                    && event["event_params"]["turn_id"] == completed.turn.id
-            })
-            .await?;
-            let params = &review_event["event_params"];
-            assert_eq!(params["root_turn_id"], root_turn_id);
-            assert_eq!(params["guardian_model"], body["model"]);
-            assert_eq!(params["guardian_response_id"], response_id);
-            assert_eq!(params["guardian_model_provider_id"], "openai-custom");
-            assert_eq!(
-                params["guardian_session_kind"],
-                if followup {
-                    "trunk_reused"
-                } else {
-                    "trunk_new"
-                }
-            );
             if !followup {
-                assert_eq!(params["total_tokens"], 31);
                 let result: Value = serde_json::from_str(
                     &verdict
                         .function_call_output_text("subscribe-release")

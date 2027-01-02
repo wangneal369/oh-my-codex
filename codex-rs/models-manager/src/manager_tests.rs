@@ -618,33 +618,7 @@ async fn initialization_retains_loaded_catalogs_including_empty_responses() {
 }
 
 #[tokio::test]
-async fn etag_hint_counts_one_outcome_per_comparison() -> Result<(), Box<dyn std::error::Error>> {
-    use opentelemetry_sdk::metrics::data::AggregatedMetrics;
-    use opentelemetry_sdk::metrics::data::MetricData;
-    use opentelemetry_sdk::metrics::data::ScopeMetrics;
-
-    // The metrics installation is process-wide. Isolate it from other manager tests under libtest.
-    if std::env::var_os("CODEX_ETAG_METRICS_TEST_CHILD").is_none() {
-        let output = std::process::Command::new(std::env::current_exe()?)
-            .args([
-                "--exact",
-                std::thread::current().name().unwrap(),
-                "--nocapture",
-            ])
-            .env("CODEX_ETAG_METRICS_TEST_CHILD", "1")
-            .output()?;
-        let stdout = String::from_utf8_lossy(&output.stdout);
-        assert!(
-            output.status.success() && stdout.contains("1 passed"),
-            "{stdout}{}",
-            String::from_utf8_lossy(&output.stderr)
-        );
-        return Ok(());
-    }
-    let metrics = omc_otel::install_global_metrics(omc_otel::MetricsClient::new(
-        omc_otel::MetricsConfig::in_memory("test", "test", "1", Default::default())
-            .with_runtime_reader(),
-    )?);
+async fn etag_hint_refreshes_only_on_mismatched_etag() {
     let endpoint = Arc::new(TestModelsEndpoint {
         uses_codex_backend: true,
         etag: Some("current".into()),
@@ -661,8 +635,7 @@ async fn etag_hint_counts_one_outcome_per_comparison() -> Result<(), Box<dyn std
     apply_hint(&manager, EtagHint::Catalog("different".into())).await;
     assert_eq!(endpoint.fetch_count(), 2);
 
-    // The comparison counts even when auth prevents a fetch. An equal ETag from another
-    // identity is not comparable.
+    // An equal ETag from another identity is not comparable, and disabled endpoints do not fetch.
     let disabled = TestModelsEndpoint::without_refresh(vec![]);
     let manager =
         OpenAiModelsManager::new_without_cache(disabled.clone(), /*auth_manager*/ None);
@@ -671,32 +644,6 @@ async fn etag_hint_counts_one_outcome_per_comparison() -> Result<(), Box<dyn std
     manager.remote_models.write().await.entry.identity = Some("other-provider".into());
     apply_hint(&manager, EtagHint::Catalog("old".into())).await;
     assert_eq!(disabled.fetch_count(), 0);
-
-    let snapshot = metrics.snapshot()?;
-    let mut counts = Vec::new();
-    for metric in snapshot.scope_metrics().flat_map(ScopeMetrics::metrics) {
-        if metric.name() == "codex.remote_models.etag_hint"
-            && let AggregatedMetrics::U64(MetricData::Sum(sum)) = metric.data()
-        {
-            for point in sum.data_points() {
-                let mut tags = point.attributes();
-                let tag = tags.next().unwrap();
-                assert_eq!(tag.key.as_str(), "result");
-                assert!(tags.next().is_none());
-                counts.push((tag.value.to_string(), point.value()));
-            }
-        }
-    }
-    counts.sort();
-    assert_eq!(
-        counts,
-        vec![
-            ("match".into(), 1),
-            ("mismatch".into(), 2),
-            ("no_baseline".into(), 2),
-        ],
-    );
-    Ok(())
 }
 
 fn model_hint(slug: &str, etag: &str) -> EtagHint {

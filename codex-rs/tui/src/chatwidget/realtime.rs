@@ -188,7 +188,6 @@ pub(super) struct RealtimeConversationUiState {
     live_attachment: Option<LiveAttachment>,
     webrtc_connected: bool,
     active_since: Option<Instant>,
-    finished_duration: Option<Duration>,
     pub(super) end: RealtimeEnd,
     failure_recorded: bool,
     sleep_stop: SleepStop,
@@ -357,8 +356,6 @@ impl ChatWidget {
             return;
         };
 
-        self.session_telemetry
-            .counter("codex.voice.session.start", /*inc*/ 1, &[]);
         self.start_realtime_conversation(thread_id, self.pending_cloud_turn_settings.is_some());
     }
 
@@ -475,7 +472,7 @@ impl ChatWidget {
         if !system_sleep {
             self.realtime_conversation.sleep_session.take();
         }
-        self.capture_realtime_session_duration();
+        self.realtime_conversation.active_since = None;
         self.restore_all_undelivered_realtime_speech();
 
         // Stopping may prevent final transcript events from arriving.
@@ -739,8 +736,6 @@ impl ChatWidget {
         let active_since = self.app_event_tx.system_sleep.begin_active_session();
         self.realtime_conversation.active_since = Some(active_since);
         self.realtime_conversation.phase = RealtimeConversationPhase::Active;
-        self.session_telemetry
-            .counter("codex.voice.session.connected", /*inc*/ 1, &[]);
         let running_delegation =
             self.turn_lifecycle
                 .last_turn_id
@@ -1925,7 +1920,7 @@ impl ChatWidget {
         };
         if !self.accept_pending_system_sleep() {
             self.realtime_conversation.end = RealtimeEnd::Backend;
-            self.capture_realtime_session_duration();
+            self.realtime_conversation.active_since = None;
             if let Some(cause) = cause {
                 self.record_realtime_failure(cause);
             }
@@ -2073,14 +2068,6 @@ impl ChatWidget {
         self.request_redraw();
     }
 
-    fn capture_realtime_session_duration(&mut self) {
-        if self.realtime_conversation.finished_duration.is_none()
-            && let Some(active_since) = self.realtime_conversation.active_since.take()
-        {
-            self.realtime_conversation.finished_duration = Some(active_since.elapsed());
-        }
-    }
-
     pub(super) fn accept_pending_system_sleep(&mut self) -> bool {
         let session = &mut self.realtime_conversation;
         if session.end == RealtimeEnd::Pending
@@ -2088,14 +2075,10 @@ impl ChatWidget {
             && !session.failure_recorded
             && let Some(start) = session.active_since
             && let Some(sleep) = self.app_event_tx.system_sleep.observed_at()
-            && let Some(duration) = sleep.checked_duration_since(start)
+            && sleep.checked_duration_since(start).is_some()
         {
             session.end = RealtimeEnd::SystemSleep;
             session.active_since = None;
-            session.finished_duration = Some(duration);
-            // A backend close may arrive only after resume. Record the terminal
-            // outcome once, before acknowledging cleanup to the sleep observer.
-            self.finish_realtime_session_metrics();
             return true;
         }
         session.end == RealtimeEnd::SystemSleep
@@ -2136,37 +2119,12 @@ impl ChatWidget {
         }
     }
 
-    fn finish_realtime_session_metrics(&mut self) {
-        self.capture_realtime_session_duration();
-        if let Some(duration) = self.realtime_conversation.finished_duration.take() {
-            let outcome = if self.realtime_conversation.failure_recorded {
-                "failure"
-            } else {
-                "success"
-            };
-            self.session_telemetry
-                .counter("codex.voice.session.ended", /*inc*/ 1, &[]);
-            let attributes: &[(&str, &str)] =
-                if self.realtime_conversation.end == RealtimeEnd::SystemSleep {
-                    &[("outcome", outcome), ("end_reason", "system_sleep")]
-                } else {
-                    &[("outcome", outcome)]
-                };
-            self.session_telemetry.record_duration(
-                "codex.voice.session.duration",
-                duration,
-                attributes,
-            );
-        }
-    }
-
     pub(crate) fn reset_realtime_conversation(&mut self) -> Option<ThreadId> {
         self.accept_pending_system_sleep();
         if self.realtime_conversation_is_running() {
             self.app_event_tx
                 .send(AppEvent::RealtimeConversationStateChanged);
         }
-        self.finish_realtime_session_metrics();
         let should_refresh_terminal_title = self.realtime_conversation.phase
             != RealtimeConversationPhase::Inactive
             && self.last_terminal_title.is_some();

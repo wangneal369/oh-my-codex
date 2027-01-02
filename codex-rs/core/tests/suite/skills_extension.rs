@@ -37,11 +37,6 @@ use omc_history::RolloutItem;
 use omc_login::CodexAuth;
 use omc_mcp::CODEX_APPS_MCP_SERVER_NAME;
 use omc_models_manager::bundled_models_response;
-use omc_otel::OtelExporter;
-use omc_otel::OtelHttpProtocol;
-use omc_otel::OtelProvider;
-use omc_otel::OtelSettings;
-use omc_otel::THREAD_SKILLS_KEPT_TOTAL_METRIC;
 use omc_protocol::capabilities::CapabilityRootLocation;
 use omc_protocol::capabilities::SelectedCapabilityRoot;
 use omc_protocol::mcp_policy::EnvironmentMcpPolicy;
@@ -118,16 +113,12 @@ use core_test_support::test_codex::test_env;
 use core_test_support::test_codex::turn_permission_fields;
 use core_test_support::wait_for_event;
 use core_test_support::wait_for_mcp_server;
-use opentelemetry_sdk::metrics::data::AggregatedMetrics;
-use opentelemetry_sdk::metrics::data::MetricData;
 use pretty_assertions::assert_eq;
 use serde_json::Value;
 use serde_json::json;
-use sha1::Digest;
 use tempfile::TempDir;
 use test_case::test_case;
 use tokio::time::Duration;
-use tokio::time::Instant;
 use toml::toml;
 use tracing::Level;
 use tracing_subscriber::fmt::format::FmtSpan;
@@ -384,25 +375,6 @@ fn catalog_extensions(
     }
     install_with_providers(&mut extensions, providers, catalog_skills_config);
     (Arc::new(extensions.build()), event_rx)
-}
-
-async fn wait_for_analytics_events(
-    server: &MockServer,
-    event_type: &str,
-    expected_count: usize,
-) -> Vec<Value> {
-    let deadline = Instant::now() + Duration::from_secs(10);
-    loop {
-        let events = responses::received_analytics_events(server, event_type).await;
-        if events.len() >= expected_count {
-            return events;
-        }
-        assert!(
-            Instant::now() < deadline,
-            "timed out waiting for {event_type} analytics"
-        );
-        tokio::time::sleep(Duration::from_millis(50)).await;
-    }
 }
 
 fn configure_catalog_test(config: &mut Config) {
@@ -2575,15 +2547,6 @@ async fn executor_skill_invocation_is_environment_scoped_and_deduplicated() -> R
         );
     }
 
-    let events = wait_for_analytics_events(&server, "skill_invocation", /*expected_count*/ 1).await;
-    assert_eq!(events.len(), 1, "executor skill should be counted once");
-    assert_eq!(events[0]["skill_name"], "selected-environment-skill");
-    assert_eq!(
-        events[0]["skill_id"],
-        format!("{:x}", sha1::Sha1::digest(SELECTED_RESOURCE.as_bytes()))
-    );
-    assert_eq!(events[0]["event_params"]["invoke_type"], "implicit");
-
     Ok(())
 }
 
@@ -2745,29 +2708,6 @@ async fn assert_catalog_model_switch(max_context_tokens: Option<usize>) -> Resul
     )
     .await;
     let codex_home = Arc::new(TempDir::new()?);
-    // Use the normal metrics sink to verify core's model attribution.
-    let telemetry = OtelProvider::try_new(&OtelSettings {
-        headers_helper: None,
-        http_client_factory: omc_core::test_support::default_http_client_factory(),
-        environment: "test".to_string(),
-        service_name: "skills-model-switch".to_string(),
-        service_version: env!("CARGO_PKG_VERSION").to_string(),
-        exporter: OtelExporter::None,
-        trace_exporter: OtelExporter::None,
-        metrics_exporter: OtelExporter::OtlpHttp {
-            auth: None,
-            endpoint: format!("{}/metrics", server.uri()),
-            headers: Default::default(),
-            protocol: OtelHttpProtocol::Json,
-            tls: None,
-        },
-        runtime_metrics: true,
-        resource_attributes: Default::default(),
-        span_attributes: Default::default(),
-        tracestate: Default::default(),
-    })
-    .map_err(|error| anyhow::anyhow!("{error}"))?
-    .expect("metrics provider");
     let skill_count = 800;
     let catalog = SkillCatalog {
         is_partial: false,
@@ -2947,41 +2887,6 @@ async fn assert_catalog_model_switch(max_context_tokens: Option<usize>) -> Resul
     expected_warnings.dedup();
     assert_eq!(warnings, expected_warnings);
 
-    let snapshot = telemetry.metrics().expect("metrics client").snapshot()?;
-    let metric = snapshot
-        .scope_metrics()
-        .flat_map(opentelemetry_sdk::metrics::data::ScopeMetrics::metrics)
-        .find(|metric| metric.name() == THREAD_SKILLS_KEPT_TOTAL_METRIC)
-        .expect("catalog metrics");
-    let AggregatedMetrics::F64(MetricData::Histogram(histogram)) = metric.data() else {
-        panic!("catalog metric should be a histogram");
-    };
-    let mut samples = histogram
-        .data_points()
-        .filter_map(|point| {
-            let attributes = point
-                .attributes()
-                .map(|attribute| (attribute.key.as_str(), attribute.value.as_str().to_string()))
-                .collect::<std::collections::BTreeMap<_, _>>();
-            (attributes.get("catalog_surface").map(String::as_str) == Some("host_world_state")
-                && matches!(
-                    attributes.get("model").map(String::as_str),
-                    Some(MODEL_A | MODEL_B)
-                ))
-            .then(|| (attributes["model"].clone(), point.count(), point.sum()))
-        })
-        .collect::<Vec<_>>();
-    samples.sort_by(|left, right| left.0.cmp(&right.0));
-    assert_eq!(
-        samples,
-        vec![
-            (MODEL_A.to_string(), 1, included_counts[0] as f64),
-            (MODEL_B.to_string(), 1, included_counts[1] as f64),
-        ]
-    );
-    telemetry
-        .shutdown_with_timeout(Duration::from_secs(/*secs*/ 5))
-        .await?;
     Ok(())
 }
 
@@ -3632,17 +3537,6 @@ async fn production_turn_uses_provider_host_catalog_and_core_snapshot_injection(
     let user_text = request.message_input_texts("user").join("\n");
     assert!(user_text.contains(&snapshot_contents));
     assert!(!user_text.contains(provider_contents));
-    let app_mentioned_events =
-        wait_for_analytics_events(&server, "codex_app_mentioned", /*expected_count*/ 1).await;
-    let app_mentioned_event = &app_mentioned_events[0];
-    assert_eq!(
-        app_mentioned_event["event_params"]["connector_id"],
-        "calendar"
-    );
-    assert_eq!(
-        app_mentioned_event["event_params"]["invoke_type"],
-        "explicit"
-    );
     Ok(())
 }
 

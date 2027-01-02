@@ -1,7 +1,7 @@
 //! Calls the decision extension for each approval and enforces host constraints.
 //! The synchronous service captures one action; no outcome is stored by tool-call ID.
 
-use omc_analytics::IncompleteReason;
+use crate::turn_timing::IncompleteReason;
 use omc_async_utils::THREAD_STACK_SIZE_BYTES;
 use omc_protocol::config_types::ApprovalsReviewer;
 use omc_protocol::openai_models::GuardianScope;
@@ -196,12 +196,7 @@ pub(crate) fn decide_approval(
             cancellation: cancellation.clone(),
             timeout: turn.config.guardian_review_timeout,
             host_deadline,
-            telemetry: &turn.session_telemetry,
-            log_assessments: turn.config.otel.guardian_assessment_logging_enabled(),
-            analytics: &session.services.analytics_events_client,
-            metrics: Some(crate::session::extension_metrics::from_session_telemetry(
-                turn.session_telemetry.clone(),
-            )),
+            metrics: None,
         }
         .decide(&session.services.extensions)
         .await;

@@ -441,7 +441,6 @@ impl App {
         self.finish_thread_selection(tui, /*previous_thread_id*/ None, id, mode)
             .await;
         self.drain_outgoing_thread_events(/*reattached*/ None).await;
-        self.statusline_metrics.begin_visit();
     }
 
     pub(super) async fn observe_parked_child_lifecycle(

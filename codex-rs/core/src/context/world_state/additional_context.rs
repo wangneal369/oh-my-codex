@@ -11,10 +11,6 @@ use super::WorldStateUpdate;
 use omc_context_fragments::AnnotatedContent;
 use omc_context_fragments::RenderedFragment;
 use omc_history::ResponseItemEnvelope;
-use omc_otel::ADDITIONAL_CONTEXT_COUNT_METRIC;
-use omc_otel::ADDITIONAL_CONTEXT_VALUE_BYTES_BUCKETS;
-use omc_otel::ADDITIONAL_CONTEXT_VALUE_BYTES_METRIC;
-use omc_otel::SessionTelemetry;
 use omc_protocol::ResponseItemId;
 use omc_protocol::models::ContentItemKind;
 use omc_protocol::models::ContentItemMetadata;
@@ -44,17 +40,15 @@ impl AdditionalContextState {
     pub(crate) fn new(
         entries: &BTreeMap<String, AdditionalContextEntry>,
         tool_outputs: bool,
-        telemetry: &SessionTelemetry,
         ids: &ThreadContextIds,
     ) -> Self {
         let items = entries
             .iter()
             .map(|(key, entry)| {
-                let (value, original_tokens) = truncate_middle_with_token_budget(
+                let (value, _) = truncate_middle_with_token_budget(
                     &entry.value,
                     MAX_ADDITIONAL_CONTEXT_VALUE_TOKENS,
                 );
-                Self::record_metrics(entry, value.len(), original_tokens.is_some(), telemetry);
                 let item = match entry.kind {
                     AdditionalContextKind::Untrusted if tool_outputs => {
                         ResponseItem::FunctionCallOutput {
@@ -100,34 +94,6 @@ impl AdditionalContextState {
             .strip_prefix("<external_")
             .and_then(|rest| rest.split_once('>'))
             .is_some_and(|(key, rest)| rest.ends_with(&format!("</external_{key}>")))
-    }
-
-    fn record_metrics(
-        entry: &AdditionalContextEntry,
-        bounded_bytes: usize,
-        truncated: bool,
-        telemetry: &SessionTelemetry,
-    ) {
-        let kind = match entry.kind {
-            AdditionalContextKind::Untrusted => "untrusted",
-            AdditionalContextKind::Application => "application",
-        };
-        let truncated = truncated.to_string();
-        let mut tags = vec![("kind", kind), ("truncated", truncated.as_str())];
-        if let Some(name) = entry.name.as_deref() {
-            tags.push(("name", name));
-        }
-        telemetry.counter(ADDITIONAL_CONTEXT_COUNT_METRIC, /*inc*/ 1, &tags);
-        for (stage, bytes) in [("before", entry.value.len()), ("after", bounded_bytes)] {
-            let mut size_tags = tags.clone();
-            size_tags.push(("stage", stage));
-            telemetry.histogram_with_boundaries(
-                ADDITIONAL_CONTEXT_VALUE_BYTES_METRIC,
-                i64::try_from(bytes).unwrap_or(i64::MAX),
-                ADDITIONAL_CONTEXT_VALUE_BYTES_BUCKETS.as_slice(),
-                &size_tags,
-            );
-        }
     }
 }
 

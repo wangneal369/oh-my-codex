@@ -803,7 +803,10 @@ impl App {
             bootstrap.status_account_display,
             bootstrap.plan_type,
             bootstrap.has_chatgpt_account,
-            matches!(bootstrap.auth_mode, Some(TelemetryAuthMode::Chatgpt)),
+            matches!(
+                bootstrap.auth_mode,
+                Some(omc_app_server_protocol::AuthMode::Chatgpt)
+            ),
         );
     }
 

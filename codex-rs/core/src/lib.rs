@@ -42,7 +42,7 @@ pub use agent::helper_daybreak::queue::QueuedDaybreak;
 pub use turn_extension_data::WithTurnExtensionData;
 mod compact_remote_history;
 mod compact_remote_v2;
-pub(crate) mod compaction;
+pub mod compaction;
 mod thread_startup_metadata;
 pub use agent::control::GuardianRootEvidence;
 /// Catalog handle installed in each thread's extension data before startup callbacks.
@@ -173,8 +173,6 @@ mod stream_events_utils;
 pub mod test_support;
 mod unified_exec;
 pub mod windows_sandbox;
-#[cfg(windows)]
-mod windows_system_config;
 pub use client::X_RESPONSESAPI_INCLUDE_TIMING_METRICS_HEADER;
 pub use omc_protocol::config_types::ModelProviderAuthInfo;
 mod event_mapping;
@@ -326,7 +324,6 @@ pub use exec_policy::load_exec_policy;
 pub mod compact;
 mod compact_audio;
 mod memory_usage;
-pub mod otel_init;
 
 // Captured environment bindings can be passed back to ThreadManager by internal reviewers.
 pub use environment_selection::TurnEnvironmentSnapshot;

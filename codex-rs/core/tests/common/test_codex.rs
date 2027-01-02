@@ -17,7 +17,6 @@ use anyhow::Context;
 use anyhow::Result;
 use anyhow::anyhow;
 use omc_agent_graph_store::AgentGraphStore;
-use omc_analytics::AnalyticsEventsClient;
 use omc_attachment_store::AttachmentStore;
 use omc_config::CloudConfigBundleLoader;
 use omc_config::ConfigLayerSource;
@@ -416,7 +415,6 @@ pub struct TestCodexBuilder {
     config_mutators: Vec<Box<ConfigMutator>>,
     thread_manager_configurer: Option<Box<dyn FnOnce(ThreadManager) -> ThreadManager + Send>>,
     auth: TestAuth,
-    analytics_events_client: Option<AnalyticsEventsClient>,
     pre_build_hooks: Vec<Box<PreBuildHook>>,
     workspace_setups: Vec<Box<WorkspaceSetup>>,
     home: Option<Arc<TempDir>>,
@@ -477,14 +475,6 @@ impl TestCodexBuilder {
 
     pub fn with_auth_manager(mut self, auth_manager: Arc<AuthManager>) -> Self {
         self.auth = TestAuth::Manager(auth_manager);
-        self
-    }
-
-    pub fn with_analytics_events_client(
-        mut self,
-        analytics_events_client: AnalyticsEventsClient,
-    ) -> Self {
-        self.analytics_events_client = Some(analytics_events_client);
         self
     }
 
@@ -945,7 +935,6 @@ impl TestCodexBuilder {
                 Arc::clone(&environment_manager),
                 Arc::new(extensions.build()),
                 user_instructions_provider,
-                self.analytics_events_client.clone(),
                 Arc::clone(&self.image_store),
                 Arc::clone(&thread_store),
                 self.agent_graph_store.clone().or_else(|| {
@@ -1643,7 +1632,6 @@ pub fn test_codex() -> TestCodexBuilder {
                 .expect("test config should allow ShellSnapshot override");
         })],
         auth: TestAuth::Cached(CodexAuth::from_api_key("dummy")),
-        analytics_events_client: None,
         pre_build_hooks: vec![],
         workspace_setups: vec![],
         home: None,

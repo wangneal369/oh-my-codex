@@ -7,8 +7,6 @@ use omc_api::ResponsesApiRequest;
 use omc_context_fragments::AnnotatedContent;
 use omc_context_fragments::set_annotated_content;
 use omc_guardian_context::HistoryTruncation;
-use omc_guardian_context::REQUEST_TOKENS_BOUNDARIES;
-use omc_guardian_context::REQUEST_TOKENS_METRIC;
 use omc_guardian_context::RequestBudget;
 use omc_guardian_context::effective_input_token_limit;
 use omc_protocol::error::CodexErr;
@@ -35,9 +33,6 @@ pub(crate) enum ExhaustedReviewBudget {
     // A compaction service failure must not be mistaken for local exhaustion.
     Compacting,
 }
-
-/// Guardian-owned marker scoped to one sampling step, including all transport retries.
-struct ObservedRequest;
 
 pub(super) fn estimate_request_tokens(request: &ResponsesApiRequest) -> usize {
     let input = request
@@ -153,8 +148,7 @@ pub(crate) async fn prepare_prompt(
         }
         restored = session
             .prepare_conversation_items_for_history(step.turn.as_ref(), model, messages)
-            .await
-            .0;
+            .await;
         prompt
             .input
             .extend(restored.iter().map(|envelope| envelope.item.clone()));
@@ -195,23 +189,5 @@ pub(crate) async fn prepare_prompt(
         .services
         .thread_extension_data
         .remove::<ExhaustedReviewBudget>();
-    if step
-        .extension_data
-        .insert_if(ObservedRequest, |existing| existing.is_none())
-    {
-        step.session_telemetry.histogram_with_boundaries(
-            REQUEST_TOKENS_METRIC,
-            i64::try_from(total).unwrap_or(i64::MAX),
-            REQUEST_TOKENS_BOUNDARIES,
-            &[
-                ("target", "sync"),
-                ("component", "total"),
-                (
-                    "token_bucket",
-                    omc_guardian_context::request_token_bucket(total),
-                ),
-            ],
-        );
-    }
     Ok(())
 }

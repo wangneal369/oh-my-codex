@@ -54,7 +54,6 @@ pub(super) async fn root_history_version(
 pub(super) struct AttachedApproval {
     provider: Arc<dyn AttachedReviewer>,
     config: GuardianReviewSessionConfig,
-    posts_at_start: Option<u64>,
     first: Mutex<Option<Box<dyn PreparedAssessment>>>,
 }
 
@@ -85,7 +84,6 @@ impl AttachedApproval {
             Ok(Self {
                 provider,
                 config,
-                posts_at_start: None,
                 first: Mutex::new(Some(reserved)),
             })
         };
@@ -126,15 +124,13 @@ impl AttachedApproval {
         actor_history: Option<Arc<dyn ConversationHistorySnapshot>>,
         deadline: ReviewDeadline,
         cancel: &CancellationToken,
-    ) -> (GuardianReviewOutcome, GuardianReviewAnalyticsResult) {
+    ) -> GuardianReviewOutcome {
         let root_error = |error: omc_protocol::error::CodexErr| match error.details() {
             super::CodexErrorDetails::Timeout => GuardianReviewSessionOutcome::TimedOut,
             _ => GuardianReviewSessionOutcome::Aborted,
         };
         let config = &self.config;
         let mut reservation = None;
-        let mut analytics = GuardianReviewAnalyticsResult::without_session();
-        let mut usage_at_start = None;
         let prepare = async {
             if approval.root_history
                 != root_history_version(parent, self.provider.as_ref())
@@ -159,17 +155,8 @@ impl AttachedApproval {
             let model = reservation.insert(model);
             let optional = model.take_optional_inputs();
             let runtime = model.runtime();
-            analytics = runtime.analytics(
-                &config.review_model,
-                config.model_info.default_reasoning_level.as_ref(),
-                &config.spawn_config.model_provider_id,
-                model.session_kind(),
-                model.has_prior_review_context(),
-            );
-            // A shadow sample can answer several callers. Do not charge it to each one.
             let mail = model.shadow_mail();
             if mail.is_none() {
-                usage_at_start = Some(runtime.token_usage_baseline().await);
                 if model.has_prior_review_context() {
                     ensure_guardian_followup_reminder(runtime, config.deny_threshold_basis_points)
                         .await;
@@ -324,13 +311,7 @@ impl AttachedApproval {
                 };
                 // Let the runner interrupt and drain the turn before it finalizes a provisional denial.
                 let (turn, admitted) = runtime
-                    .run_sync_verdict(
-                        &approval.context,
-                        turn,
-                        deadline,
-                        Some(cancel),
-                        &mut analytics,
-                    )
+                    .run_sync_verdict(&approval.context, turn, deadline, Some(cancel))
                     .await?;
                 (turn.outcome, turn.disposition, admitted.unwrap_or_default())
             };
@@ -348,28 +329,14 @@ impl AttachedApproval {
                     }
                 }
             }
-            if let GuardianReviewSessionOutcome::Completed(Ok(Some(response))) = &outcome
-                && response.assessment().is_ok()
-            {
-                if let Some(before) = self.posts_at_start {
-                    analytics.context_changed = self.provider.subscribed_post_count() != before;
-                }
-                analytics.verdict_validated_at = Some(std::time::Instant::now());
-            }
             Ok((outcome, disposition, included))
         }
         .await;
         let (outcome, disposition, included) =
             result.unwrap_or_else(|outcome| (outcome, SessionDisposition::Discard, 0));
         let Some(model) = reservation else {
-            return (outcome.into(), analytics);
+            return outcome.into();
         };
-        if let Some(start) = usage_at_start {
-            model
-                .runtime()
-                .record_verdict_usage(&start, &mut analytics)
-                .await;
-        }
         model
             .runtime()
             .record_failed_review(
@@ -393,6 +360,6 @@ impl AttachedApproval {
             disposition
         };
         model.finish(disposition, included);
-        (outcome, analytics)
+        outcome
     }
 }

@@ -82,7 +82,6 @@ use crate::resume_picker::SessionSelection;
 use crate::resume_picker::SessionTarget;
 use crate::session_state::ThreadSessionState;
 use crate::startup_draft::StartupDraftPump;
-use crate::terminal_capabilities::user_agent;
 #[cfg(test)]
 use crate::test_support::PathBufExt;
 #[cfg(test)]
@@ -149,8 +148,6 @@ use omc_features::Feature;
 use omc_features::FeaturesToml;
 use omc_models_manager::model_presets::HIDE_GPT_5_1_CODEX_MAX_MIGRATION_PROMPT_CONFIG;
 use omc_models_manager::model_presets::HIDE_GPT5_1_MIGRATION_PROMPT_CONFIG;
-use omc_otel::SessionTelemetry;
-use omc_otel::TelemetryAuthMode;
 use omc_protocol::ThreadId;
 use omc_protocol::models::ActivePermissionProfile;
 use omc_protocol::models::BUILT_IN_PERMISSION_PROFILE_WORKSPACE;
@@ -601,15 +598,12 @@ struct InitialHistoryReplayBuffer {
 
 pub(crate) struct App {
     statusline_picker: Option<statusline_picker::StatuslinePicker>,
-    statusline_metrics: crate::statusline_metrics::StatuslineMetrics,
     provider_writes: HashMap<crate::backend_id::BackendId, crate::model_catalog::ProviderWrite>,
     feature_write_lock: Arc<tokio::sync::Mutex<()>>,
     voice_settings_pending: bool,
     config_notification_test_generation: u64,
     config_notification_test_pending: Option<u64>,
     model_catalog: Arc<ModelCatalog>,
-    pub(crate) session_telemetry: SessionTelemetry,
-    terminal_size_tags: crate::terminal_size_telemetry::LaunchTags,
     pub(crate) app_event_tx: AppEventSender,
     backend_event_generations: HashMap<crate::backend_id::BackendId, uuid::Uuid>,
     backend_registry: backend_registry::BackendRegistry,
@@ -825,7 +819,6 @@ impl App {
             startup_tooltip_override: None,
             status_line_invalid_items_warned: self.status_line_invalid_items_warned.clone(),
             terminal_title_invalid_items_warned: self.terminal_title_invalid_items_warned.clone(),
-            session_telemetry: self.session_telemetry.clone(),
         }
     }
 

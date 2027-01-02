@@ -11,7 +11,6 @@ use omc_mcp::McpServerSource;
 use omc_mcp::ReadResourceRequestParams;
 use omc_mcp::ema_auth_scope;
 use omc_mcp::resolve_oauth_callback;
-use omc_otel::auth_storage::AuthStorageOriginator;
 use omc_rmcp_client::EnterpriseOAuthLoginRequest;
 use omc_rmcp_client::McpRequestTrace;
 use std::future::Future;
@@ -882,7 +881,7 @@ impl McpRequestProcessor {
         async move {
             let trace =
                 McpRequestTrace::from_w3c(self.outgoing.request_trace_context(request_id).await);
-            tokio::spawn(AuthStorageOriginator::current().scope(trace.scope(task)));
+            tokio::spawn(trace.scope(task));
         }
     }
 }

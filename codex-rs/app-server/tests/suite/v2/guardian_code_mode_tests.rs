@@ -141,18 +141,13 @@ async fn model_guardian_policy_scores_code_mode_cells(
             )
         }
     };
-    let analytics_server = responses::start_mock_server().await;
-    mount_analytics_capture(&analytics_server, codex_home.path()).await?;
     MockResponsesConfig::new(&responses_url)
         .with_model(MODEL)
         .with_provider_config("supports_websockets = false")
         .with_approval_policy("on-request")
-        .with_root_config(&format!(
-            "approvals_reviewer = \"auto_review\"\nchatgpt_base_url = \"{}\"",
-            analytics_server.uri(),
-        ))
+        .with_root_config("approvals_reviewer = \"auto_review\"")
         .with_extra_config(&format!(
-            "[mcp_servers.node_repl]\nurl = \"{mcp_url}/mcp\"\ndefault_tools_approval_mode = \"auto\"\n\n[analytics]\nenabled = true{legacy_config}"
+            "[mcp_servers.node_repl]\nurl = \"{mcp_url}/mcp\"\ndefault_tools_approval_mode = \"auto\"{legacy_config}"
         ))
         .enable_feature(Feature::GuardianApproval)
         .enable_feature(Feature::CodeModeOnly)
@@ -201,29 +196,9 @@ async fn model_guardian_policy_scores_code_mode_cells(
         // Legacy all-tools mode reviews the first call before a score is available.
         wait_for_guardian_reviews(&state, /*expected*/ 1).await?;
     }
-    for completed_scores in 1..=scores_per_cell {
+    for _completed_scores in 1..=scores_per_cell {
         state.allow_luna.notify_one();
-        timeout(TIMEOUT, async {
-            loop {
-                let events = captured_analytics_events(&analytics_server).await;
-                if events
-                    .iter()
-                    .filter(|event| {
-                        event["event_type"] == "codex_guardian_v2_classification"
-                            && matches!(
-                                event["event_params"]["outcome"].as_str(),
-                                Some("success" | "superseded")
-                            )
-                    })
-                    .count()
-                    >= completed_scores
-                {
-                    break;
-                }
-                tokio::time::sleep(Duration::from_millis(/*millis*/ 25)).await;
-            }
-        })
-        .await?;
+        tokio::time::sleep(Duration::from_millis(/*millis*/ 250)).await;
     }
     continue_parent.notify_one();
     let completed: TurnCompletedNotification =

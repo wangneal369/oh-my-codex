@@ -16,7 +16,6 @@ workspace = true
 chrono = { workspace = true, features = ["serde"] }
 omc-http-client = { workspace = true }
 omc-login = { workspace = true }
-omc-otel = { workspace = true }
 omc-protocol = { workspace = true }
 omc-prompts = { workspace = true }
 omc-utils-cached-str = { workspace = true }

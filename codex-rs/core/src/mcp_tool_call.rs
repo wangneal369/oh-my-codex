@@ -29,11 +29,6 @@ use crate::tools::sandboxing::ApprovalAction;
 use crate::tools::sandboxing::ToolError;
 use crate::turn_metadata::ExecutionMetadata;
 use anyhow::Context;
-use omc_analytics::AppInvocation;
-use omc_analytics::ElicitationType;
-use omc_analytics::InvocationType;
-use omc_analytics::McpToolCallElicitation;
-use omc_analytics::build_track_events_context;
 use omc_api::HostedFileUploadContext;
 use omc_config::ConfigLayerSource;
 use omc_config::types::AppToolApproval;
@@ -55,7 +50,6 @@ use omc_mcp::SandboxState;
 use omc_mcp::ToolInfo;
 use omc_mcp::auth_elicitation_completed_result;
 use omc_mcp::build_auth_elicitation_plan;
-use omc_mcp::is_connector_auth_failure_from_tool_result;
 use omc_mcp::mcp_permission_prompt_is_auto_approved;
 use omc_prompts::ResolvedModelMessages;
 use omc_protocol::ThreadId;
@@ -132,8 +126,6 @@ pub(crate) mod conversation_history;
 mod telemetry;
 
 use account::McpToolAccountError;
-use telemetry::McpCallMetricOutcome;
-use telemetry::emit_mcp_call_metrics;
 use telemetry::mcp_call_metric_outcome;
 use telemetry::record_mcp_call_outcome_span_telemetry;
 
@@ -266,16 +258,6 @@ pub(crate) async fn handle_mcp_tool_call(
                     /*already_started*/ false,
                 )
                 .await;
-                let outcome = McpCallMetricOutcome::from_status("error");
-                emit_mcp_call_metrics(
-                    &step_context.session_telemetry,
-                    &outcome,
-                    &server,
-                    &tool_name,
-                    metadata.connector_id.as_deref(),
-                    metadata.connector_name.as_deref(),
-                    /*duration*/ None,
-                );
                 return Ok(CompletedMcpToolCall {
                     result: CallToolResult::from_result(result),
                     tool_input: arguments_value
@@ -321,8 +303,6 @@ pub(crate) async fn handle_mcp_tool_call(
     )
     .await
     {
-        let cancellation_outcome = matches!(approval.decision, ReviewDecision::Abort)
-            .then(|| McpCallMetricOutcome::approval_cancelled(approval.source));
         let result = match approval.decision {
             decision @ (ReviewDecision::Approved
             | ReviewDecision::ApprovedForSession
@@ -404,19 +384,6 @@ pub(crate) async fn handle_mcp_tool_call(
                 .await
             }
         };
-
-        let status = if result.is_ok() { "ok" } else { "error" };
-        let outcome =
-            cancellation_outcome.unwrap_or_else(|| McpCallMetricOutcome::from_status(status));
-        emit_mcp_call_metrics(
-            &step_context.session_telemetry,
-            &outcome,
-            &server,
-            &tool_name,
-            metadata.connector_id.as_deref(),
-            metadata.connector_name.as_deref(),
-            /*duration*/ None,
-        );
 
         return Ok(CompletedMcpToolCall {
             result: CallToolResult::from_result(result),
@@ -549,7 +516,6 @@ async fn handle_approved_mcp_tool_call(
         .clone()
         .unwrap_or_else(|| JsonValue::Object(serde_json::Map::new()));
     let is_host_owned_apps = prepared_call.is_host_owned_apps();
-    let mut elicitation_type = None;
     let mut request_error_code = None;
     let mut request_rpc_error_code = None;
     let mut admission_error = None;
@@ -614,8 +580,7 @@ async fn handle_approved_mcp_tool_call(
                         let needs_search_metadata = crate::search_mcp::admit_model_call(
                             turn_context,
                             prepared_call.tool_info(),
-                        )
-                        .inspect_err(|_| crate::search_mcp::record_execution_denied(sess))?;
+                        )?;
                         if let McpToolApprovalApplication::Apply {
                             decision,
                             grant,
@@ -775,8 +740,7 @@ async fn handle_approved_mcp_tool_call(
                                 &mcp_tool,
                                 &mut request_meta,
                                 omc_api::SEARCH_MCP_CONTEXT_KEY,
-                            )
-                            .inspect_err(|_| crate::search_mcp::record_execution_denied(sess))?;
+                            )?;
                         }
                         Ok((rewritten_arguments, request_meta))
                     },
@@ -815,7 +779,6 @@ async fn handle_approved_mcp_tool_call(
                 &result,
             );
             // Capture trusted server metadata before result callbacks or model-facing rewrites.
-            elicitation_type = mcp_tool_call_auth_elicitation_type(&server, connector_id, &result);
             process_mcp_tool_result(
                 sess,
                 turn_context,
@@ -866,9 +829,6 @@ async fn handle_approved_mcp_tool_call(
         tracing::warn!("MCP tool call error: {error:?}");
     }
     let duration = start.elapsed();
-    if let Some(elicitation_type) = elicitation_type {
-        track_mcp_tool_call_elicitation(sess, turn_context, call_id, elicitation_type);
-    }
     notify_mcp_tool_call_completed(
         sess,
         turn_context,
@@ -879,18 +839,6 @@ async fn handle_approved_mcp_tool_call(
         truncate_mcp_tool_result_for_event(&result),
     )
     .await;
-    maybe_track_codex_app_used(sess, step_context, &server, metadata, elicitation_type).await;
-
-    let outcome = mcp_call_metric_outcome(&result).with_request_error_code(request_error_code);
-    emit_mcp_call_metrics(
-        &step_context.session_telemetry,
-        &outcome,
-        &server,
-        &tool_name,
-        connector_id,
-        connector_name,
-        Some(duration),
-    );
 
     let mut result = CallToolResult::from_result(result);
     if server == CODEX_APPS_MCP_SERVER_NAME
@@ -1309,74 +1257,6 @@ pub(crate) async fn notify_mcp_tool_call_completed(
     sess.emit_turn_item_completed(turn_context, item).await;
 }
 
-async fn maybe_track_codex_app_used(
-    sess: &Session,
-    step_context: &StepContext,
-    server: &str,
-    metadata: &McpToolApprovalMetadata,
-    elicitation_type: Option<ElicitationType>,
-) {
-    if server != CODEX_APPS_MCP_SERVER_NAME {
-        return;
-    }
-    let connector_id = metadata.connector_id.clone();
-    let app_name = metadata.connector_name.clone();
-    let invocation_type = if let Some(connector_id) = connector_id.as_deref() {
-        let mentioned_connector_ids = sess.get_connector_selection().await;
-        if mentioned_connector_ids.contains(connector_id) {
-            InvocationType::Explicit
-        } else {
-            InvocationType::Implicit
-        }
-    } else {
-        InvocationType::Implicit
-    };
-
-    let turn_context = &step_context.turn;
-    let tracking = build_track_events_context(
-        step_context.settings.model_info.slug.clone(),
-        sess.thread_id.to_string(),
-        turn_context.sub_id.clone(),
-        turn_context.originator.clone(),
-        Some(turn_context.turn_metadata_state.clone()),
-    );
-    sess.services.analytics_events_client.track_app_used(
-        tracking,
-        AppInvocation {
-            connector_id,
-            app_name,
-            invocation_type: Some(invocation_type),
-        },
-        elicitation_type,
-    );
-}
-
-fn track_mcp_tool_call_elicitation(
-    sess: &Session,
-    turn_context: &TurnContext,
-    call_id: &str,
-    elicitation_type: ElicitationType,
-) {
-    sess.services
-        .analytics_events_client
-        .track_mcp_tool_call_elicitation(McpToolCallElicitation {
-            thread_id: sess.thread_id.to_string(),
-            turn_id: turn_context.sub_id.clone(),
-            item_id: call_id.to_string(),
-            elicitation_type,
-        });
-}
-
-fn mcp_tool_call_auth_elicitation_type(
-    server: &str,
-    connector_id: Option<&str>,
-    result: &CallToolResult,
-) -> Option<ElicitationType> {
-    (server == CODEX_APPS_MCP_SERVER_NAME
-        && is_connector_auth_failure_from_tool_result(result, connector_id))
-    .then_some(ElicitationType::AuthOrLink)
-}
-
 #[derive(Clone)]
 struct McpToolApprovalPolicy {
     conversation_store: Option<Arc<dyn McpToolApprovalStore>>,
@@ -1470,7 +1350,6 @@ impl McpToolApprovalMetadata {
 
 pub(crate) struct McpToolApprovalContext {
     pub(crate) invocation: Option<McpInvocation>,
-    pub(crate) invocation_trace: Option<omc_otel::SpanLink>,
     pub(crate) metadata: McpToolApprovalMetadata,
     pub(crate) review_context: GuardianReviewContext,
     pub(crate) requested_reviewer: ApprovalsReviewer,
@@ -1507,12 +1386,6 @@ impl Session {
             invocation: (invocation.server == CODEX_APPS_MCP_SERVER_NAME
                 || is_node_repl_backed_server(&invocation.server))
             .then(|| invocation.clone()),
-            invocation_trace: is_node_repl_backed_connector(
-                &invocation.server,
-                metadata.connector_id.as_deref(),
-            )
-            .then(|| omc_otel::SpanLink::capture(&Span::current()))
-            .flatten(),
             metadata,
             review_context,
             requested_reviewer,
@@ -1554,6 +1427,21 @@ const MCP_TOOL_THREAD_ID_META_KEY: &str = "threadId";
 const MCP_TOOL_CONNECTED_ACCOUNT_EMAIL_META_KEY: &str = "connected_account_email";
 const MCP_TOOL_RESOURCE_URI_META_KEY: &str = "resource_uri";
 
+fn bounded_product_sku(product_sku: Option<&str>) -> Option<&'static str> {
+    const KNOWN_PRODUCT_SKUS: &[&str] = &["codex"];
+
+    match product_sku {
+        None | Some("") => None,
+        Some(sku) => Some(
+            KNOWN_PRODUCT_SKUS
+                .iter()
+                .copied()
+                .find(|known| *known == sku)
+                .unwrap_or("other"),
+        ),
+    }
+}
+
 fn build_mcp_tool_call_request_meta(
     step_context: &StepContext,
     server: &str,
@@ -1590,7 +1478,7 @@ fn build_mcp_tool_call_request_meta(
         if is_node_repl_backed_connector(
             server,
             metadata.and_then(|metadata| metadata.connector_id.as_deref()),
-        ) && let Some(sku) = omc_otel::bounded_product_sku(
+        ) && let Some(sku) = bounded_product_sku(
             step_context.turn.config.apps_mcp_product_sku.as_deref(),
         ) {
             turn_metadata.insert("product_sku".to_string(), serde_json::json!(sku));
@@ -2257,12 +2145,6 @@ pub(crate) async fn request_mcp_tool_user_approval(
         && *allow_session_remember
     {
         decision = ReviewDecision::ApprovedForSession;
-    }
-    if matches!(
-        decision,
-        ReviewDecision::Denied { .. } | ReviewDecision::TimedOut | ReviewDecision::Abort
-    ) {
-        track_mcp_tool_call_elicitation(sess, turn_context, call_id, ElicitationType::Approval);
     }
     ApprovalResolution {
         cancellation_reason: if decision == ReviewDecision::Abort {

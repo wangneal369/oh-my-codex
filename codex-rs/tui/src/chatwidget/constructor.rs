@@ -95,7 +95,6 @@ impl ChatWidget {
             startup_tooltip_override,
             status_line_invalid_items_warned,
             terminal_title_invalid_items_warned,
-            session_telemetry,
         } = common;
         // Keep asynchronous widget callbacks scoped separately from the app and other widgets.
         let app_event_tx = app_event_tx.for_widget(model_catalog.backend);
@@ -206,7 +205,6 @@ impl ChatWidget {
             worktree_popup_request_id: None,
             permission_profiles_menu_opened: false,
             model_popup_model_ids: Vec::new(),
-            session_telemetry,
             session_header: SessionHeader::new(header_model),
             initial_user_message,
             status_account_display,
@@ -353,7 +351,6 @@ impl ChatWidget {
             quick_dial_menu: false,
             quick_dial_menu_key_guard: None,
             quit_shortcut_key: None,
-            turn_runtime_metrics: RuntimeMetricsSummary::default(),
             last_rendered_width: std::cell::Cell::new(None),
             current_rollout_path: None,
             current_cwd,

@@ -371,7 +371,6 @@ async fn additional_context_is_discoverable_in_code_mode(all_listed: bool) -> Re
     Ok(())
 }
 
-#[tracing_test::traced_test]
 #[test_case::test_case(false, None, "missing_list"; "no selection while disabled")]
 #[test_case::test_case(true, None, "missing_list"; "no selection while enabled")]
 #[test_case::test_case(false, Some(vec![]), "unlisted"; "empty selection while disabled")]
@@ -379,7 +378,7 @@ async fn additional_context_is_discoverable_in_code_mode(all_listed: bool) -> Re
 #[test_case::test_case(true, Some(vec!["permissions".into()]), "listed"; "client key listed")]
 #[test_case::test_case(true, Some(vec!["location".into()]), "unlisted"; "read on demand")]
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn additional_context_logs_catalog_coverage_without_values(
+async fn additional_context_catalog_coverage_defers_unlisted_values(
     enabled: bool,
     keys: Option<Vec<String>>,
     selection: &str,
@@ -408,7 +407,7 @@ async fn additional_context_logs_catalog_coverage_without_values(
     // A submitted key can have the same name as a protected section.
     let input = TurnInputRequest::user_input(vec![text("Check the submitted permissions.")])
         .with_additional_context(BTreeMap::from([("permissions".into(), entry)]));
-    let omc_core::TurnInputSubmission::Started { turn_id, .. } =
+    let omc_core::TurnInputSubmission::Started { .. } =
         test.codex.start_or_steer_turn(input).await?
     else {
         panic!("expected a new turn");
@@ -431,85 +430,6 @@ async fn additional_context_logs_catalog_coverage_without_values(
         let output = index["output"].as_str().expect("key index text");
         let index: serde_json::Value = serde_json::from_str(output)?;
         assert_eq!(index, json!({"keys": ["permissions"]}));
-    }
-
-    let logs = String::from_utf8(
-        tracing_test::internal::global_buf()
-            .lock()
-            .expect("test log buffer is not poisoned")
-            .clone(),
-    )?;
-    let thread = test.session_configured.thread_id.to_string();
-    let (safe, events): (Vec<_>, Vec<_>) = logs
-        .lines()
-        .filter(|line| line.contains("codex.additional_context_key") && line.contains(&thread))
-        .partition(|line| line.contains("codex_otel.trace_safe:"));
-    // The submitted "permissions" key collides with a protected section. Only the section
-    // may cross the operational boundary, with its own rendered size.
-    assert!(safe.iter().any(|line| {
-        line.contains(&format!(r#"turn_id="{turn_id}""#))
-            && line.contains(r#"key="permissions""#)
-            && line.contains("can_defer=false")
-            && line.contains(&format!(r#"catalog_membership="{selection}""#))
-            && line.contains(r#"delivery="eager""#)
-    }));
-    for line in safe {
-        let (_, fields) = line
-            .split_once("codex_otel.trace_safe:")
-            .expect("trace-safe event");
-        assert!(fields.contains(r#"key_source="world_state""#));
-        assert!(fields.contains(&format!("getter_enabled={enabled}")));
-        assert!(fields.contains("byte_count="));
-        assert!(!fields.contains("byte_count=40002"));
-        assert!(fields.contains(&format!("thread_id={thread}")));
-        assert!(fields.contains(r#"product_sku="codex""#));
-        assert!(!fields.contains("user_id="));
-        assert!(!fields.contains("request_id="));
-        assert!(!fields.contains("private_name"));
-        assert!(!fields.contains('é'));
-        assert!(!fields.contains("conversation.id"));
-        assert!(!fields.contains("turn.id"));
-        assert!(!fields.contains("user."));
-    }
-    assert!(
-        events
-            .iter()
-            .all(|line| line.contains("codex_otel.log_only:"))
-    );
-    let submitted = events
-        .iter()
-        .filter(|line| line.contains(r#"key_source="additional_context""#))
-        .collect::<Vec<_>>();
-    assert_eq!(submitted.len(), 1);
-    assert!(submitted[0].contains(r#"key="permissions""#));
-    assert!(submitted[0].contains("can_defer=true"));
-    assert!(submitted[0].contains("value_bytes=40002"));
-
-    let sections = events
-        .iter()
-        .filter(|line| line.contains(r#"key_source="world_state""#))
-        .collect::<Vec<_>>();
-    for key in [
-        "top_level_tools",
-        "permissions",
-        "deferred_world_state_keys",
-    ] {
-        assert!(sections.iter().any(|line| {
-            line.contains(&format!(r#"key="{key}""#)) && line.contains("can_defer=false")
-        }));
-    }
-    assert!(sections.iter().all(|line| !line.contains("value_bytes=")));
-    for event in events {
-        if event.contains(r#"key="permissions""#) {
-            assert!(event.contains(&format!(r#"selection="{selection}""#)));
-        }
-        assert!(event.contains("slug=gpt-6-astra"));
-        assert!(event.contains(r#"client_name="test-client""#));
-        assert!(event.contains(r#"client_version="1.2.3""#));
-        assert!(event.contains(&format!("getter_enabled={enabled}")));
-        assert!(!event.contains("private_name"));
-        assert!(!event.contains('é'));
-        assert!(!event.contains("user.email"));
     }
     Ok(())
 }

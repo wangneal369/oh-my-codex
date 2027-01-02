@@ -196,7 +196,7 @@ pub trait PreparedAssessment: Send + Sync {
     }
     fn runtime(&self) -> &GuardianReviewSession;
     /// How the reviewer was acquired for this request.
-    fn session_kind(&self) -> omc_analytics::GuardianReviewSessionKind;
+    fn session_kind(&self) -> omc_guardian_reviewer::GuardianReviewSessionKind;
     /// A fork can start either cold or with a prior completed review.
     fn has_prior_review_context(&self) -> bool;
     fn take_optional_inputs(&mut self) -> OptionalReviewInputs;

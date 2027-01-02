@@ -35,7 +35,6 @@ axum = { workspace = true, default-features = false, features = [
     "tokio",
     "ws",
 ] }
-omc-analytics = { workspace = true }
 omc-api = { workspace = true }
 omc-arg0 = { workspace = true }
 omc-code-mode = { workspace = true }
@@ -56,7 +55,6 @@ omc-git-utils = { workspace = true }
 omc-file-watcher = { workspace = true }
 omc-hooks = { workspace = true }
 omc-http-client = { workspace = true }
-omc-otel = { workspace = true }
 omc-plugin = { workspace = true }
 omc-shell-command = { workspace = true }
 omc-skills = { workspace = true }

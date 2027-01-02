@@ -1,4 +1,3 @@
-use crate::agent::types::SpawnAgentForkMode;
 use crate::config::DEFAULT_MULTI_AGENT_V2_MIN_WAIT_TIMEOUT_MS;
 use crate::config::HARD_MAX_MULTI_AGENT_V2_TIMEOUT_MS;
 use crate::function_tool::FunctionCallError;
@@ -6,13 +5,11 @@ use crate::tools::context::FunctionToolOutput;
 use crate::tools::context::ToolOutput;
 use crate::tools::context::ToolPayload;
 use omc_code_mode::CodeModeToolResult;
-use omc_otel::SessionTelemetry;
 use omc_protocol::AgentPath;
 use omc_protocol::ThreadId;
 use omc_protocol::error::CodexErr;
 use omc_protocol::error::CodexErrorDetails;
 use omc_protocol::models::ResponseInputItem;
-use omc_protocol::protocol::MultiAgentVersion;
 use omc_protocol::protocol::SessionSource;
 use omc_protocol::protocol::SubAgentSource;
 use omc_protocol::user_input::UserInput;
@@ -105,45 +102,6 @@ pub(crate) fn collab_spawn_error(err: CodexErr) -> FunctionCallError {
         }
         _ => FunctionCallError::RespondToModel(format!("collab spawn failed: {err}")),
     }
-}
-
-pub(crate) fn record_collab_spawn_failure(
-    telemetry: &SessionTelemetry,
-    product_sku: Option<&str>,
-    err: &CodexErr,
-    call_id: &str,
-    turn_id: &str,
-    fork_mode: Option<&SpawnAgentForkMode>,
-    multi_agent_version: MultiAgentVersion,
-) {
-    let reason = match err.details() {
-        CodexErrorDetails::AgentLimitReached { .. } => "limit_reached",
-        CodexErrorDetails::InvalidRequest(_) => "invalid_request",
-        CodexErrorDetails::ThreadNotFound(_) => "thread_not_found",
-        CodexErrorDetails::UnsupportedOperation(_) => "unsupported_operation",
-        _ => "internal",
-    };
-    let fork_mode = match fork_mode {
-        None => "none",
-        Some(SpawnAgentForkMode::FullHistory) => "all",
-    };
-    let multi_agent_version = match multi_agent_version {
-        MultiAgentVersion::Disabled => "disabled",
-        MultiAgentVersion::V1 => "v1",
-        MultiAgentVersion::V2 => "v2",
-        MultiAgentVersion::V3 => "v3",
-    };
-    telemetry
-        .clone()
-        .with_product_sku(product_sku)
-        .record_multi_agent_spawn_failure(
-            reason,
-            err,
-            call_id,
-            turn_id,
-            fork_mode,
-            multi_agent_version,
-        );
 }
 
 pub(crate) fn collab_agent_error(agent_id: ThreadId, err: CodexErr) -> FunctionCallError {

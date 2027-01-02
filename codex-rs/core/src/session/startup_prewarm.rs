@@ -18,7 +18,6 @@ use tokio::task::JoinHandle;
 use tokio_util::sync::CancellationToken;
 use tokio_util::task::AbortOnDropHandle;
 use tracing::Instrument;
-use tracing::Span;
 use tracing::info;
 use tracing::info_span;
 use tracing::instrument;
@@ -32,10 +31,6 @@ use crate::session::session::Session;
 use crate::session::turn::build_prompt;
 use crate::state::SessionState;
 use omc_features::Feature;
-use omc_otel::STARTUP_PREWARM_AGE_AT_FIRST_TURN_METRIC;
-use omc_otel::STARTUP_PREWARM_DURATION_METRIC;
-use omc_otel::SessionTelemetry;
-use omc_otel::SpanLink;
 use omc_protocol::error::CodexErr;
 use omc_protocol::error::Result as CodexResult;
 use futures::FutureExt;
@@ -106,14 +101,15 @@ pub(crate) struct SessionStartupPrewarmHandle {
     warmup_claim: Arc<WarmupClaim>,
     started_at: Instant,
     timeout: Duration,
-    producer_span_link: Option<SpanLink>,
 }
 
 pub(crate) enum SessionStartupPrewarmResolution {
     Cancelled,
     Ready(Box<ModelClientSession>),
     Unavailable {
+        #[allow(dead_code)]
         status: &'static str,
+        #[allow(dead_code)]
         prewarm_duration: Option<Duration>,
     },
 }
@@ -124,14 +120,12 @@ impl SessionStartupPrewarmHandle {
         warmup_claim: Arc<WarmupClaim>,
         started_at: Instant,
         timeout: Duration,
-        producer_span_link: Option<SpanLink>,
     ) -> Self {
         Self {
             task: AbortOnDropHandle::new(task),
             warmup_claim,
             started_at,
             timeout,
-            producer_span_link,
         }
     }
 
@@ -143,16 +137,13 @@ impl SessionStartupPrewarmHandle {
     #[instrument(name = "startup_prewarm.resolve", level = "info", skip_all)]
     async fn resolve(
         self,
-        session_telemetry: &SessionTelemetry,
         cancellation_token: &CancellationToken,
     ) -> SessionStartupPrewarmResolution {
-        let resolve_started_at = Instant::now();
         let Self {
             mut task,
             warmup_claim,
             started_at,
             timeout,
-            producer_span_link,
         } = self;
         let state = if task.is_finished() {
             PrewarmState::Finished
@@ -168,17 +159,9 @@ impl SessionStartupPrewarmHandle {
             state = state.as_str(),
             "regular turn claimed the startup prewarm"
         );
-        session_telemetry.counter(
-            "codex.startup_prewarm.consume",
-            /*inc*/ 1,
-            &[("state", state.as_str())],
-        );
         let remaining = timeout.saturating_sub(age_at_first_turn);
-        if let Some(producer_span_link) = producer_span_link {
-            producer_span_link.add_to(&Span::current());
-        }
 
-        let resolution = if matches!(state, PrewarmState::Finished) {
+        if matches!(state, PrewarmState::Finished) {
             Self::resolution_from_join_result(task.await, started_at)
         } else {
             match tokio::select! {
@@ -199,37 +182,7 @@ impl SessionStartupPrewarmHandle {
                     SessionStartupPrewarmResolution::Cancelled
                 }
             }
-        };
-        let wait = resolve_started_at.elapsed();
-        let (status, age_status, prewarm_duration) = match &resolution {
-            SessionStartupPrewarmResolution::Cancelled => {
-                ("cancelled", "cancelled", Some(started_at.elapsed()))
-            }
-            SessionStartupPrewarmResolution::Ready(_) => ("ready", "consumed", None),
-            SessionStartupPrewarmResolution::Unavailable {
-                status,
-                prewarm_duration,
-            } => (*status, *status, *prewarm_duration),
-        };
-        session_telemetry.record_startup_phase("startup_prewarm_resolve", wait, Some(status));
-        session_telemetry.record_duration(
-            "codex.startup_prewarm.wait_ms",
-            wait,
-            &[("state", state.as_str()), ("status", status)],
-        );
-        session_telemetry.record_duration(
-            STARTUP_PREWARM_AGE_AT_FIRST_TURN_METRIC,
-            age_at_first_turn,
-            &[("status", age_status)],
-        );
-        if let Some(duration) = prewarm_duration {
-            session_telemetry.record_duration(
-                STARTUP_PREWARM_DURATION_METRIC,
-                duration,
-                &[("status", status)],
-            );
         }
-        resolution
     }
 
     fn resolution_from_join_result(
@@ -325,7 +278,6 @@ impl Session {
             return;
         }
 
-        let session_telemetry = self.services.session_telemetry.clone();
         let started_at = Instant::now();
         let startup_prewarm_session = Arc::clone(self);
         let client_session = self.services.model_client.new_session();
@@ -336,31 +288,17 @@ impl Session {
             thread.id = %self.thread_id(),
             prewarm.input = input_label,
         );
-        // Capture before or_current() can substitute the startup request span.
-        let producer_span_link = SpanLink::capture(&prewarm_span);
         let warmup_claim = Arc::new(WarmupClaim::default());
         let worker_claim = Arc::clone(&warmup_claim);
         let startup_prewarm = tokio::spawn(
             async move {
-                let result = schedule_startup_prewarm_inner(
+                schedule_startup_prewarm_inner(
                     startup_prewarm_session,
                     client_session,
                     input,
                     &worker_claim,
                 )
-                .await;
-                let status = if result.is_ok() { "ready" } else { "failed" };
-                session_telemetry.record_startup_phase(
-                    "startup_prewarm_total",
-                    started_at.elapsed(),
-                    Some(status),
-                );
-                session_telemetry.record_duration(
-                    STARTUP_PREWARM_DURATION_METRIC,
-                    started_at.elapsed(),
-                    &[("status", status), ("input", input_label)],
-                );
-                result
+                .await
             }
             .instrument(prewarm_span.or_current()),
         );
@@ -369,7 +307,6 @@ impl Session {
             warmup_claim,
             started_at,
             websocket_connect_timeout,
-            producer_span_link,
         ));
     }
 
@@ -384,9 +321,7 @@ impl Session {
                 prewarm_duration: None,
             };
         };
-        startup_prewarm
-            .resolve(&self.services.session_telemetry, cancellation_token)
-            .await
+        startup_prewarm.resolve(cancellation_token).await
     }
 }
 
@@ -396,35 +331,13 @@ async fn schedule_startup_prewarm_inner(
     mut input: PrewarmInput,
     warmup_claim: &WarmupClaim,
 ) -> CodexResult<ModelClientSession> {
-    let prewarm_started_at = Instant::now();
     let websocket_ready = client_session.is_websocket_prewarmed().await;
-    // Count the decision before preparation can fail; fresh clients also need prewarm.
-    session.services.session_telemetry.counter(
-        "codex.startup_prewarm.websocket_check",
-        /*inc*/ 1,
-        &[
-            (
-                "outcome",
-                if websocket_ready {
-                    "ready"
-                } else {
-                    "needs_prewarm"
-                },
-            ),
-            ("input", input.as_str()),
-        ],
-    );
     if websocket_ready {
         return Ok(client_session);
     }
     let startup_turn_context = session
         .new_startup_prewarm_turn_with_sub_id(INITIAL_SUBMIT_ID.to_owned())
         .await;
-    startup_turn_context.session_telemetry.record_startup_phase(
-        "startup_prewarm_create_turn_context",
-        prewarm_started_at.elapsed(),
-        /*status*/ None,
-    );
     let startup_cancellation_token = CancellationToken::new();
     let preconnect_model_info = Arc::clone(startup_turn_context.model_info());
     // Spawned subagents inherit the root's selection, with the same feature and model filtering
@@ -466,7 +379,6 @@ async fn schedule_startup_prewarm_inner(
     let prepare = async {
         tokio::try_join!(
             async {
-                let started = Instant::now();
                 let step = tokio::select! {
                     biased;
                     () = warmup_claim.consumer.notified(), if base_only => return Ok(None),
@@ -475,60 +387,27 @@ async fn schedule_startup_prewarm_inner(
                         &startup_cancellation_token,
                     ) => step?,
                 };
-                startup_turn_context.session_telemetry.record_startup_phase(
-                    "startup_prewarm_build_tools",
-                    started.elapsed(),
-                    /*status*/ None,
-                );
                 CodexResult::Ok(Some(step))
             },
             async {
-                let connected = client_session
+                let _ = client_session
                     .preconnect_websocket(
                         &preconnect_model_info,
                         preconnect_service_tier,
-                        &startup_turn_context.session_telemetry,
                         &handshake_metadata,
                     )
                     .await?;
-                let preconnected_at = connected.then(Instant::now);
-                if let Some(preconnected_at) = preconnected_at {
-                    startup_turn_context.session_telemetry.record_startup_phase(
-                        "startup_prewarm_preconnect",
-                        preconnected_at.duration_since(prewarm_started_at),
-                        /*status*/ None,
-                    );
-                }
-                Ok(preconnected_at)
+                Ok(())
             }
         )
     };
-    let (step_context, preconnected_at) = prepare.await?;
+    let (step_context, ()) = prepare.await?;
     input.take_restored_history().await?;
-    let record_after_preconnect = |finished_at: Instant, status| {
-        if let Some(preconnected_at) = preconnected_at {
-            startup_turn_context.session_telemetry.record_startup_phase(
-                "startup_prewarm_after_preconnect",
-                finished_at.duration_since(preconnected_at),
-                Some(status),
-            );
-        }
-    };
-    let record_consumer_skip = || {
-        record_after_preconnect(Instant::now(), "skipped");
-        startup_turn_context.session_telemetry.counter(
-            "codex.startup_prewarm.skipped",
-            /*inc*/ 1,
-            &[("reason", "consumer")],
-        );
-    };
     // The turn may also have claimed the socket after capture, during the handshake.
     let skip_prompt = base_only && warmup_claim.claimed.load(Ordering::Relaxed);
     let Some(step_context) = step_context.filter(|_| !skip_prompt) else {
-        record_consumer_skip();
         return Ok(client_session);
     };
-    let build_prompt_started_at = Instant::now();
     let prompt_input = if matches!(input, PrewarmInput::History) {
         let snapshot = session.clone_history().await;
         let durations = Arc::clone(&snapshot.file_audio_durations);
@@ -545,7 +424,6 @@ async fn schedule_startup_prewarm_inner(
             )
             && crate::compact_audio::request_exceeds_budget(&history, &durations)
         {
-            record_after_preconnect(Instant::now(), "skipped");
             return Ok(client_session);
         }
         session
@@ -562,49 +440,33 @@ async fn schedule_startup_prewarm_inner(
         session.top_level_instructions(&step_context).await,
     );
     startup_prompt.base_instructions.provenance = None;
-    startup_turn_context.session_telemetry.record_startup_phase(
-        "startup_prewarm_build_prompt",
-        build_prompt_started_at.elapsed(),
-        /*status*/ None,
-    );
     // Tool discovery may have updated Responses Lite metadata since the eager handshake.
     let responses_metadata = session
         .responses_metadata(step_context.as_ref(), CodexResponsesRequestKind::Prewarm)
         .await;
     if !client_session.is_websocket_generation_active() {
-        record_after_preconnect(Instant::now(), "skipped");
         return Ok(client_session);
     }
     // A consumer arriving after this point waits for completion on the same socket.
     // History uploads and image hints still need their warmup even if a turn is waiting.
     let speculative = startup_prompt.input.is_empty();
     if warmup_claim.claimed.swap(true, Ordering::Relaxed) && speculative {
-        record_consumer_skip();
         return Ok(client_session);
     }
     // A skipped warmup must leave the first real request free to set the effort baseline.
     let effort = session
         .reasoning_effort_for_request(&step_context.settings, RequestEffortUsage::Sampling)
         .await;
-    let websocket_warmup_started_at = Instant::now();
     client_session
         .prewarm_websocket(
             &Arc::new(startup_prompt),
             &step_context.settings.model_info,
-            &step_context.session_telemetry,
             effort,
             step_context.settings.reasoning_summary,
             step_context.settings.service_tier.clone(),
             &responses_metadata,
         )
         .await?;
-    let finished_at = Instant::now();
-    record_after_preconnect(finished_at, "completed");
-    startup_turn_context.session_telemetry.record_startup_phase(
-        "startup_prewarm_websocket_warmup",
-        finished_at.duration_since(websocket_warmup_started_at),
-        /*status*/ None,
-    );
     Ok(client_session)
 }
 

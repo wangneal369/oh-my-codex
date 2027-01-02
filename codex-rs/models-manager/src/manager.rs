@@ -945,18 +945,10 @@ impl OpenAiModelsManager {
                 }
             }
             EtagHint::Catalog(etag) => {
-                let (result, matched_identity) = match (identity.as_deref(), cached.as_ref()) {
-                    (Some(id), Some(cached)) if cached == etag => ("match", Some(id)),
-                    (Some(_), Some(_)) => ("mismatch", None),
-                    _ => ("no_baseline", None),
+                let matched_identity = match (identity.as_deref(), cached.as_ref()) {
+                    (Some(id), Some(cached)) if cached == etag => Some(id),
+                    _ => None,
                 };
-                if let Some(metrics) = omc_otel::global() {
-                    let _ = metrics.counter(
-                        "codex.remote_models.etag_hint",
-                        /*inc*/ 1,
-                        &[("result", result)],
-                    );
-                }
                 if let Some(identity) = matched_identity {
                     if let Some(cache) = self.settings.cache.as_ref()
                         && let Err(err) = cache
@@ -1258,8 +1250,6 @@ impl OpenAiModelsManager {
     /// Attempt to satisfy the refresh from the cache when it matches the provider and TTL.
     async fn try_load_cache(&self, mode: CatalogLoadMode) -> Option<Resolution> {
         let cache = self.settings.cache.as_ref()?;
-        let _timer =
-            omc_otel::start_global_timer("codex.remote_models.load_cache.duration_ms", &[]);
         let client_version = crate::client_version_to_whole();
         info!(client_version, "models cache: evaluating cache eligibility");
         let identity = self.endpoint_client.identity()?;

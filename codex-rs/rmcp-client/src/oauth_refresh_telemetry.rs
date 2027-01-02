@@ -32,7 +32,6 @@ pub(crate) fn event(task: Option<Id>, stage: &'static str) {
         event.name = "codex.mcp.oauth.refresh",
         attempt = task.map(tracing::field::display),
         stage,
-        trace_id = (stage == "request").then(omc_otel::current_span_trace_id).flatten(),
     );
 }
 
@@ -77,13 +76,6 @@ pub(crate) async fn observe(
 
 impl Drop for RefreshRequest {
     fn drop(&mut self) {
-        let elapsed = self.started.elapsed();
         event(self.task, self.outcome);
-        let _ = omc_otel::record_global_operation(
-            "codex.mcp.oauth.refresh_request",
-            "codex.mcp.oauth.refresh_request.duration",
-            elapsed,
-            &[("outcome", self.outcome)],
-        );
     }
 }

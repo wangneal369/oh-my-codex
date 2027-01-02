@@ -428,10 +428,7 @@ async fn fullscreen_image_previews_follow_layout_without_entering_text_surfaces(
             Some("A square".to_string()),
             Some(AbsolutePathBuf::try_from(square_path.clone()).unwrap()),
         )),
-        Arc::new(crate::history_cell::FinalMessageSeparator::new(
-            Some(2),
-            /*runtime_metrics*/ None,
-        )),
+        Arc::new(crate::history_cell::FinalMessageSeparator::new(Some(2))),
     ];
     let area = Rect::new(
         /*x*/ 0, /*y*/ 0, /*width*/ 140, /*height*/ 40,

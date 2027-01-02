@@ -229,6 +229,7 @@ fn host_settings(layers: &ConfigLayerStack, key: &str) -> toml::Value {
 }
 
 /// TUI consent lasts for the process. A repository cannot opt the user in or out.
+#[cfg(test)]
 pub(crate) fn launch_analytics_enabled(layers: &ConfigLayerStack) -> std::io::Result<Option<bool>> {
     let settings: omc_config::types::AnalyticsConfigToml = host_settings(layers, "analytics")
         .try_into()

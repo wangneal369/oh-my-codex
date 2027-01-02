@@ -64,7 +64,6 @@ use omc_http_client::HttpClient;
 use omc_http_client::HttpClientBuilder;
 use omc_http_client::HttpClientFactory;
 use omc_http_client::OutboundProxyPolicy;
-use omc_otel::auth_storage::AuthStorageOriginator;
 use omc_protocol::auth::AuthMode;
 use omc_utils_template::Template;
 use serde_json::Value as JsonValue;
@@ -394,7 +393,7 @@ pub fn run_login_server(opts: ServerOptions) -> io::Result<LoginServer> {
             server.unblock();
             result
         };
-        tokio::spawn(AuthStorageOriginator::current().scope(task))
+        tokio::spawn(task)
     };
 
     Ok(LoginServer {
@@ -958,50 +957,44 @@ pub(crate) async fn persist_tokens_async(
         issuer: opts.issuer.clone(),
         client_id: opts.client_id.clone(),
     };
-    // Blocking tasks don't inherit task-local context.
-    // Preserve the initiating client for credential-storage metrics.
-    let originator = AuthStorageOriginator::current();
-
     let persist_task = tokio::task::spawn_blocking(move || {
-        originator.sync_scope(|| {
-            let mut tokens = TokenData {
-                id_token: parse_chatgpt_jwt_claims(&id_token).map_err(io::Error::other)?,
-                access_token,
-                refresh_token,
-                oauth_provenance: Some(provenance),
-                login_owner_id: Some(generate_state()),
-                account_id: None,
-            };
-            if let Some(acc) = jwt_auth_claims(&id_token)
-                .get("chatgpt_account_id")
-                .and_then(|v| v.as_str())
-            {
-                tokens.account_id = Some(acc.to_string());
-            }
-            let auth = AuthDotJson {
-                auth_mode: Some(AuthMode::Chatgpt),
-                openai_api_key: api_key,
-                tokens: Some(tokens),
-                last_refresh: Some(Utc::now()),
-                agent_identity: None,
-                personal_access_token: None,
-                bedrock_api_key: None,
-                bedrock_access_keys: None,
-            };
-            if let Some(login) = add_account_login {
-                return login.save(auth, workspaces);
-            }
-            if let Some(login) = workspace_login {
-                return login.save(auth);
-            }
-            save_auth_with_policy(
-                &codex_home,
-                &auth,
-                auth_credentials_store_mode,
-                keyring_backend_kind,
-                saved_accounts,
-            )
-        })
+        let mut tokens = TokenData {
+            id_token: parse_chatgpt_jwt_claims(&id_token).map_err(io::Error::other)?,
+            access_token,
+            refresh_token,
+            oauth_provenance: Some(provenance),
+            login_owner_id: Some(generate_state()),
+            account_id: None,
+        };
+        if let Some(acc) = jwt_auth_claims(&id_token)
+            .get("chatgpt_account_id")
+            .and_then(|v| v.as_str())
+        {
+            tokens.account_id = Some(acc.to_string());
+        }
+        let auth = AuthDotJson {
+            auth_mode: Some(AuthMode::Chatgpt),
+            openai_api_key: api_key,
+            tokens: Some(tokens),
+            last_refresh: Some(Utc::now()),
+            agent_identity: None,
+            personal_access_token: None,
+            bedrock_api_key: None,
+            bedrock_access_keys: None,
+        };
+        if let Some(login) = add_account_login {
+            return login.save(auth, workspaces);
+        }
+        if let Some(login) = workspace_login {
+            return login.save(auth);
+        }
+        save_auth_with_policy(
+            &codex_home,
+            &auth,
+            auth_credentials_store_mode,
+            keyring_backend_kind,
+            saved_accounts,
+        )
     });
 
     persist_task

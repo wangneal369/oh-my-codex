@@ -422,8 +422,6 @@ impl App {
         initial_backends: super::backend_sessions::InitialBackendSessions,
         mut config: Config,
         local_settings: crate::local_settings::LocalSettings,
-        statusline_metrics: crate::statusline_metrics::StatuslineMetrics,
-        log_user_prompt: bool,
         launch_cwd: PathBuf,
         backend_preference_context: backend_selection::BackendPreferenceContext,
         cli_kv_overrides: Vec<(String, TomlValue)>,
@@ -835,31 +833,13 @@ impl App {
         let feedback_audience = bootstrap.feedback_audience;
         let auth_mode = bootstrap.auth_mode;
         let has_chatgpt_account = bootstrap.has_chatgpt_account;
-        let has_codex_backend_auth = matches!(auth_mode, Some(TelemetryAuthMode::Chatgpt));
+        let has_codex_backend_auth = matches!(
+            auth_mode,
+            Some(omc_app_server_protocol::AuthMode::Chatgpt)
+        );
         let requires_openai_auth = bootstrap.requires_openai_auth;
         let status_account_display = bootstrap.status_account_display.clone();
         let initial_plan_type = bootstrap.plan_type;
-        let session_telemetry = SessionTelemetry::new(
-            ThreadId::new(),
-            model.as_deref().unwrap_or_default(),
-            model.as_deref().unwrap_or_default(),
-            /*account_id*/ None,
-            bootstrap.account_email.clone(),
-            auth_mode,
-            omc_login::default_client::originator().value,
-            log_user_prompt,
-            user_agent(),
-            serde_json::from_value(serde_json::json!("cli"))
-                .unwrap_or_else(|err| panic!("cli session source should deserialize: {err}")),
-        );
-        if local_settings
-            .tui
-            .status_line
-            .as_ref()
-            .is_some_and(|cmd| !cmd.is_empty())
-        {
-            session_telemetry.counter("codex.status_line", /*inc*/ 1, &[]);
-        }
 
         let status_line_invalid_items_warned = Arc::new(AtomicBool::new(false));
         let terminal_title_invalid_items_warned = Arc::new(AtomicBool::new(false));
@@ -974,7 +954,6 @@ impl App {
                     status_line_invalid_items_warned: status_line_invalid_items_warned.clone(),
                     terminal_title_invalid_items_warned: terminal_title_invalid_items_warned
                         .clone(),
-                    session_telemetry: session_telemetry.clone(),
                 };
                 let mut chat_widget = ChatWidget::new_with_app_event(init);
                 chat_widget.set_queue_submissions_until_session_configured(
@@ -1154,7 +1133,6 @@ impl App {
                     status_line_invalid_items_warned: status_line_invalid_items_warned.clone(),
                     terminal_title_invalid_items_warned: terminal_title_invalid_items_warned
                         .clone(),
-                    session_telemetry: session_telemetry.clone(),
                 };
                 (ChatWidget::new_with_app_event(init), resumed)
             }
@@ -1196,11 +1174,6 @@ impl App {
                         )
                     ))
                 };
-                session_telemetry.counter(
-                    "codex.thread.fork",
-                    /*inc*/ 1,
-                    &[("source", "cli_subcommand")],
-                );
                 let forked = match startup_draft
                     .run_until(
                         tui,
@@ -1279,7 +1252,6 @@ impl App {
                     status_line_invalid_items_warned: status_line_invalid_items_warned.clone(),
                     terminal_title_invalid_items_warned: terminal_title_invalid_items_warned
                         .clone(),
-                    session_telemetry: session_telemetry.clone(),
                 };
                 (ChatWidget::new_with_app_event(init), forked)
             }
@@ -1349,15 +1321,12 @@ See the Codex keymap documentation for supported actions and examples."
             agents_overview::AgentsOverviewState::new(local_settings.tui.agents_overview_grouping);
         let mut app = Self {
             statusline_picker: None,
-            statusline_metrics,
             provider_writes,
             feature_write_lock: Arc::default(),
             voice_settings_pending: false,
             config_notification_test_generation: 0,
             config_notification_test_pending: None,
             model_catalog,
-            session_telemetry: session_telemetry.clone(),
-            terminal_size_tags: tui.terminal_size_tags.clone(),
             backend_event_generations: HashMap::from([(
                 app_server.backend_id(),
                 initial_generation,
@@ -1635,9 +1604,6 @@ See the Codex keymap documentation for supported actions and examples."
             );
         }
 
-        let mut last_screen_size = tui.terminal.last_known_screen_size;
-        let mut settled_size_tags = crate::terminal_size_telemetry::tags(last_screen_size);
-        let mut pending_resize: Option<(ratatui::layout::Size, Instant)> = None;
         let mut cloud_inventory_poll = tokio::time::interval(Duration::from_secs(/*secs*/ 10));
         cloud_inventory_poll.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
         let mut cloud_inventory_owner = None;
@@ -1956,17 +1922,6 @@ See the Codex keymap documentation for supported actions and examples."
                         .await;
                     tui.frame_requester().schedule_frame();
                 }
-                // The screen cache is physical geometry, not the inline viewport. This also
-                // notices the final size after returning from a standalone nested screen.
-                let size = tui.terminal.last_known_screen_size;
-                if app.terminal_size_tags.labels.is_empty() {
-                    pending_resize = None;
-                    settled_size_tags = crate::terminal_size_telemetry::tags(size);
-                } else if size != last_screen_size {
-                    pending_resize =
-                        Some((size, Instant::now() + Duration::from_secs(/*secs*/ 15)));
-                }
-                last_screen_size = size;
                 let rate_limit_poll_deadline = app.rate_limit_poll_deadline();
                 let cloud_owner = app
                     .visible_cloud_inventory_owner()
@@ -2358,22 +2313,6 @@ See the Codex keymap documentation for supported actions and examples."
                                 }
                                 app.reconnect_failed();
                                 app.thread_ledger.current_mut().chat_widget.add_error_message(error.to_string());
-                            }
-                        }
-                        AppRunControl::Continue
-                    }
-                    Some(_) = deadline(pending_resize.map(|(_, at)| at)) => {
-                        if let Some((expected, _)) = pending_resize.take()
-                        {
-                            let actual = crate::terminal_size_telemetry::read_size();
-                            if actual != expected {
-                                pending_resize = Some((actual, Instant::now() + Duration::from_secs(/*secs*/ 15)));
-                            } else {
-                                let tags = crate::terminal_size_telemetry::tags(actual);
-                                if tags != settled_size_tags {
-                                    crate::terminal_size_telemetry::record(&app.terminal_size_tags, "resize", actual);
-                                }
-                                settled_size_tags = tags;
                             }
                         }
                         AppRunControl::Continue

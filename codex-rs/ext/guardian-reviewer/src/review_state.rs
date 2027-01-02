@@ -5,7 +5,7 @@
 use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
 
-use omc_analytics::GuardianReviewSessionKind;
+use crate::GuardianReviewSessionKind;
 use omc_guardian_context::TranscriptCursor;
 use omc_guardian_context::TranscriptMode;
 use omc_history::InitialHistory;

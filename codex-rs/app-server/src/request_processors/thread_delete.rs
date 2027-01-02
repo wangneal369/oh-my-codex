@@ -4,15 +4,6 @@ use super::thread_processor::unsupported_thread_store_operation;
 use super::*;
 use omc_protocol::protocol::ThreadSource;
 
-fn record_delete_metrics(started: Instant, tags: &[(&str, &str)]) {
-    let _ = omc_otel::record_global_operation(
-        "codex.app_server.thread_delete",
-        "codex.app_server.thread_delete.duration",
-        started.elapsed(),
-        tags,
-    );
-}
-
 impl ThreadRequestProcessor {
     pub(crate) async fn thread_delete(
         &self,
@@ -20,16 +11,11 @@ impl ThreadRequestProcessor {
         params: ThreadDeleteParams,
     ) -> Result<Option<ClientResponsePayload>, JSONRPCErrorError> {
         let mut deleted_thread_ids = Vec::new();
-        let started = Instant::now();
         let result = {
             let _thread_list_state_permit = self.acquire_thread_list_state_permit().await?;
             self.thread_delete_response(params, &mut deleted_thread_ids)
                 .await
         };
-        if self.thread_store.as_any().is::<LocalThreadStore>() {
-            let outcome = if result.is_ok() { "success" } else { "error" };
-            record_delete_metrics(started, &[("phase", "request"), ("outcome", outcome)]);
-        }
         match result {
             Ok(response) => {
                 self.outgoing

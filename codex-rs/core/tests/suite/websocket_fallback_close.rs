@@ -93,9 +93,7 @@ async fn retry_transport(
         }
     });
 
-    let mut builder = test_codex()
-        .with_thread_extension(super::fallback_metrics())
-        .with_config(move |config| {
+    let mut builder = test_codex().with_config(move |config| {
             config.model_provider.base_url = Some(base_url);
             config.model_provider.supports_websockets = true;
             config.model_provider.stream_max_retries = Some(
@@ -131,9 +129,6 @@ async fn retry_transport(
         generations.lock().expect("requests").len(),
         expected_ws_generations
     );
-    if expected_posts == 1 && rejection != Rejection::Restart {
-        super::assert_fallback_metric(&test, "websocket_message_too_large", "none");
-    }
     if matches!(
         rejection,
         Rejection::Oversized | Rejection::OversizedCompaction | Rejection::Restart

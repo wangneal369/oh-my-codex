@@ -176,8 +176,6 @@ impl App {
         if !self.thread_ledger.current_mut().chat_widget.custom_statusline_enabled() {
             return;
         }
-        self.statusline_metrics
-            .record("codex.statusline.picker_opened", &[]);
         let selected = self
             .thread_ledger.current_mut().chat_widget
             .configured_statusline_provider()

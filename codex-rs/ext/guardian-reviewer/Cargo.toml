@@ -15,7 +15,6 @@ workspace = true
 [dependencies]
 omc-thread-context-ids = { workspace = true }
 anyhow = { workspace = true }
-omc-analytics = { workspace = true }
 omc-context-fragments = { workspace = true }
 omc-extension-api = { workspace = true }
 omc-features = { workspace = true }
@@ -23,7 +22,6 @@ omc-file-system = { workspace = true }
 omc-guardian-context = { workspace = true }
 omc-history = { workspace = true }
 omc-mcp = { workspace = true }
-omc-otel = { workspace = true }
 omc-prompts = { workspace = true }
 omc-protocol = { workspace = true }
 omc-rmcp-client = { workspace = true }

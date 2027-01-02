@@ -1,10 +1,10 @@
 use std::sync::Mutex;
 
 use omc_extension_api::ExtensionMetrics;
-use omc_otel::THREAD_SKILLS_DESCRIPTION_TRUNCATED_CHARS_METRIC;
-use omc_otel::THREAD_SKILLS_ENABLED_TOTAL_METRIC;
-use omc_otel::THREAD_SKILLS_KEPT_TOTAL_METRIC;
-use omc_otel::THREAD_SKILLS_TRUNCATED_METRIC;
+use crate::render_observability::THREAD_SKILLS_DESCRIPTION_TRUNCATED_CHARS_METRIC;
+use crate::render_observability::THREAD_SKILLS_ENABLED_TOTAL_METRIC;
+use crate::render_observability::THREAD_SKILLS_KEPT_TOTAL_METRIC;
+use crate::render_observability::THREAD_SKILLS_TRUNCATED_METRIC;
 use pretty_assertions::assert_eq;
 
 use super::*;

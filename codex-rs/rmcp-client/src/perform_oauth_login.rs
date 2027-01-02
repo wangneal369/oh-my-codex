@@ -16,7 +16,6 @@ use omc_config::McpServerOAuthConfig;
 use omc_exec_server::ExecServerError;
 use omc_exec_server::HttpClient;
 use omc_http_client::NetworkPolicyDenied;
-use omc_otel::auth_storage::AuthStorageOriginator;
 use http::StatusCode;
 use rmcp::transport::AuthorizationManager;
 use rmcp::transport::AuthorizationSession;
@@ -963,7 +962,7 @@ impl OauthLoginFlow {
 
             let _ = tx.send(result);
         };
-        tokio::spawn(AuthStorageOriginator::current().scope(task));
+        tokio::spawn(task);
 
         rx
     }

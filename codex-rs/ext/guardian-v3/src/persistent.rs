@@ -11,7 +11,7 @@ use std::sync::PoisonError;
 use crate::inbox::InboxPost;
 use crate::retrieval_tools::NAMESPACE;
 use anyhow::Context;
-use omc_analytics::GuardianReviewSessionKind;
+use omc_guardian_reviewer::GuardianReviewSessionKind;
 use omc_core::CodexThread;
 use omc_core::guardian_review::GuardianReviewSession;
 use omc_core::guardian_review::OptionalReviewInputs;

@@ -10,8 +10,6 @@ use super::owned_transcript::tests::buffer_text;
 use super::*;
 use crate::chatwidget::tests::make_chatwidget_manual_with_sender;
 use crate::test_support::boxed_future;
-use omc_models_manager::test_support::construct_model_info_offline_for_tests;
-use omc_models_manager::test_support::get_model_offline_for_tests;
 
 pub(crate) use super::cloud_switch_wait::ClipboardHandoff;
 pub(crate) use super::cloud_switch_wait::wait_for_cloud_switch;
@@ -156,20 +154,15 @@ pub(crate) async fn make_test_app() -> Box<App> {
     let test_codex_home = chat_widget.test_codex_home.take();
     let config = chat_widget.config_ref().clone();
     let file_search = FileSearchManager::new(config.cwd.to_path_buf(), app_event_tx.clone());
-    let model = get_model_offline_for_tests(config.model.as_deref());
-    let session_telemetry = test_session_telemetry(&config, model.as_str());
 
     Box::new(App {
         statusline_picker: None,
-        statusline_metrics: Default::default(),
         provider_writes: HashMap::new(),
         feature_write_lock: Arc::default(),
         voice_settings_pending: false,
         config_notification_test_generation: 0,
         config_notification_test_pending: None,
         model_catalog: chat_widget.model_catalog(),
-        session_telemetry,
-        terminal_size_tags: Default::default(),
         backend_event_generations: HashMap::new(),
         backend_registry: Default::default(),
         local_settings: chat_widget.local_settings.clone(),
@@ -242,24 +235,6 @@ pub(crate) async fn make_test_app() -> Box<App> {
         pending_toggles: Default::default(),
         _test_codex_home: test_codex_home,
     })
-}
-
-fn test_session_telemetry(config: &Config, model: &str) -> SessionTelemetry {
-    let model_info =
-        construct_model_info_offline_for_tests(model, &config.to_models_manager_config());
-    SessionTelemetry::new(
-        ThreadId::new(),
-        model,
-        model_info.slug.as_str(),
-        /*account_id*/ None,
-        /*account_email*/ None,
-        /*auth_mode*/ None,
-        "test_originator".to_string(),
-        /*log_user_prompts*/ false,
-        "test".to_string(),
-        serde_json::from_value(serde_json::json!("cli"))
-            .expect("cli session source should deserialize"),
-    )
 }
 
 pub(super) fn app_enabled_in_effective_config(config: &Config, app_id: &str) -> Option<bool> {

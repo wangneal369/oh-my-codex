@@ -66,7 +66,6 @@ use omc_config::CloudConfigBundleLoader;
 use omc_config::LoaderOverrides;
 use omc_config::NoopThreadConfigLoader;
 use omc_core::config::Config;
-pub use omc_core::otel_init::build_provider as build_otel_provider;
 pub use omc_exec_server::EnvironmentManager;
 pub use omc_exec_server::ExecServerRuntimeOptions;
 use omc_features::Feature;

@@ -5,8 +5,6 @@
 
 use super::*;
 use crate::McpRefreshReason;
-use omc_otel::current_span_w3c_trace_context;
-use omc_otel::set_parent_from_w3c_trace_context;
 use omc_protocol::protocol::W3cTraceContext;
 use tracing::Instrument;
 
@@ -42,7 +40,7 @@ impl Session {
         let shutdown = self.mcp_prewarm_shutdown.clone();
         let worker = self.services.runtime_handle.spawn(async move {
             loop {
-                let (auth_changed, parent_trace) = tokio::select! {
+                let (auth_changed, _parent_trace) = tokio::select! {
                     biased;
                     _ = shutdown.cancelled() => break,
                     request = requests.recv() => {
@@ -65,9 +63,6 @@ impl Session {
                     session.mark_mcp_runtime_dirty(McpRefreshReason::AuthChangeNotification);
                 }
                 let span = tracing::info_span!("mcp.runtime.prewarm", auth_changed);
-                if let Some(parent_trace) = parent_trace {
-                    set_parent_from_w3c_trace_context(&span, &parent_trace);
-                }
                 tokio::select! {
                     biased;
                     _ = shutdown.cancelled() => break,
@@ -82,9 +77,7 @@ impl Session {
     }
 
     pub(super) fn schedule_mcp_prewarm(&self) {
-        let _ = self
-            .mcp_prewarm_tx
-            .try_send(current_span_w3c_trace_context());
+        let _ = self.mcp_prewarm_tx.try_send(None);
     }
 
     pub(super) async fn stop_mcp_prewarm_worker(&self) {

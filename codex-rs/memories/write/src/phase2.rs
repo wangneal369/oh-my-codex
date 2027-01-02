@@ -1,5 +1,4 @@
 use crate::MemoryWorkspaceLock;
-use crate::metrics::MEMORY_PHASE_TWO_E2E_MS;
 use crate::metrics::MEMORY_PHASE_TWO_INPUT;
 use crate::metrics::MEMORY_PHASE_TWO_JOBS;
 use crate::metrics::MEMORY_PHASE_TWO_TOKEN_USAGE;
@@ -52,8 +51,6 @@ pub async fn run(
     config: Arc<Config>,
     parent_permission_profile: PermissionProfile,
 ) {
-    let phase_two_e2e_timer = context.start_timer(MEMORY_PHASE_TWO_E2E_MS);
-
     let Some(db) = context.memory_store().await else {
         // This should not happen.
         return;
@@ -160,7 +157,6 @@ pub async fn run(
         )
         .await
         {
-            drop(phase_two_e2e_timer);
             context.record_storage_size(&root).await;
         }
         return;
@@ -197,7 +193,6 @@ pub async fn run(
         config.memories.version,
         agent,
         workspace_lock,
-        phase_two_e2e_timer,
     );
 
     // 10. Emit dispatch metrics.
@@ -393,7 +388,6 @@ mod agent {
         version: MemoryVersion,
         agent: SpawnedConsolidationAgent,
         workspace_lock: Arc<MemoryWorkspaceLock>,
-        phase_two_e2e_timer: Option<omc_otel::Timer>,
     ) {
         tokio::spawn(async move {
             let _workspace_lock = workspace_lock;
@@ -484,7 +478,6 @@ mod agent {
                             "failed marking global memory consolidation job succeeded after resetting workspace baseline"
                         );
                     } else {
-                        drop(phase_two_e2e_timer);
                         context.record_storage_size(&memory_root).await;
                     }
                 }

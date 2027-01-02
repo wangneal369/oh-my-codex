@@ -22,7 +22,6 @@ use omc_mcp::McpBinding;
 use omc_model_provider_info::AMAZON_BEDROCK_PROVIDER_ID;
 use omc_model_provider_info::AMAZON_BEDROCK_RUNTIME_PROVIDER_ID;
 use omc_model_provider_info::GCP_PROVIDER_ID;
-use omc_otel::SessionTelemetry;
 use omc_plugin::ExecutorPluginHookSource;
 use omc_prompts::EffectiveInstructionCapabilities;
 use omc_prompts::ResolvedModelMessages;
@@ -72,8 +71,6 @@ pub(crate) struct StepContext {
     pub(crate) active_collaboration_mode: Option<ModeKind>,
     /// Frozen turn preferences resolved against this step's captured model.
     pub(crate) token_budget: Option<TokenBudgetConfig>,
-    /// Telemetry context tagged with this sampling request's model.
-    pub(crate) session_telemetry: SessionTelemetry,
     pub(crate) environments: TurnEnvironmentSnapshot,
     /// Lookup retained by yielded cells. Parent names come first, then child-only names.
     /// Use the corresponding snapshot to check which environments are selected.
