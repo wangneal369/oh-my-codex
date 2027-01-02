@@ -1,7 +1,6 @@
 //! Project winning invocation and profile choices before building thread request overrides.
 //! Other layers can shadow launch choices but must never supply request defaults.
 
-use super::ThreadParamsMode;
 use super::web_search;
 use omc_config::ConfigLayerSource;
 use omc_config::ConfigLayerStack;
@@ -38,7 +37,6 @@ impl LaunchOverrides {
     pub(super) fn capture(
         layers: &ConfigLayerStack,
         features: &Features,
-        thread_params_mode: ThreadParamsMode,
         bypass_hook_trust: bool,
     ) -> Self {
         let mut session_config = toml::Value::Table(toml::Table::new());
@@ -74,13 +72,7 @@ impl LaunchOverrides {
         // Only winning launch choices may replace server defaults or saved thread settings.
         let origins = layers.origins();
         let effective = layers.effective_config();
-        web_search::apply_launch_override(
-            features,
-            thread_params_mode,
-            &effective,
-            &origins,
-            &mut overrides,
-        );
+        web_search::apply_launch_override(features, &effective, &origins, &mut overrides);
         let is_launch = |key: &str| {
             origins
                 .get(key)
@@ -129,11 +121,10 @@ impl LaunchOverrides {
     pub(super) fn for_launch(
         layers: &ConfigLayerStack,
         features: &Features,
-        mode: ThreadParamsMode,
         bypass_hook_trust: bool,
         choices: &super::StartupLaunchChoices,
     ) -> Self {
-        let mut launch = Self::capture(layers, features, mode, bypass_hook_trust);
+        let mut launch = Self::capture(layers, features, bypass_hook_trust);
         // Keep path-bearing rules from the normalized session layer. Selector flags
         // come from the invocation. The server resolves precedence with managed settings.
         launch.overrides.remove("default_permissions");
@@ -161,20 +152,14 @@ impl LaunchOverrides {
 
     // Lifecycle adapter for directory-specific launch layers and deliberate session settings.
     // Fresh starts and cold resumes select model and effort independently before serialization.
-    pub(crate) fn for_session(
-        config: &crate::legacy_core::config::Config,
-        mode: ThreadParamsMode,
-    ) -> Self {
+    pub(crate) fn for_session(config: &crate::legacy_core::config::Config) -> Self {
         let mut launch = Self::capture(
             &config.config_layer_stack,
             config.features.get(),
-            mode,
             config.bypass_hook_trust,
         );
         launch.service_tier = config.service_tier.clone().map(Some);
-        if mode.settings_owner() == super::ThreadSettingsOwner::Client {
-            launch.model = config.model.clone();
-        }
+        launch.model = config.model.clone();
         launch.effort = config
             .model_reasoning_effort
             .as_ref()

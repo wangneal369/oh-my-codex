@@ -247,7 +247,6 @@ async fn daybreak_refusal_offers_enable_for_the_next_turn() {
     chat.open_feedback_consent(
         /*share*/ None,
         crate::app_event::FeedbackCategory::SafetyCheck,
-        crate::ThreadParamsMode::Embedded,
     );
     assert!(render_bottom_popup(&chat, /*width*/ 80).contains("Include logs and session history?"));
     chat.handle_key_event(KeyCode::Esc.into());
@@ -612,12 +611,6 @@ async fn stale_status_line_git_summary_update_is_ignored() {
     settings.thread_settings.sandbox_policy = omc_app_server_protocol::SandboxPolicy::ReadOnly {
         network_access: true,
     };
-    chat.remote_connection = Some(crate::status::remote_connection::RemoteConnectionStatus {
-        address: "local".into(),
-        version: None,
-        is_local_daemon: true,
-        is_managed_daemon: false,
-    });
     chat.local_settings.tui.status_line = Some(vec!["pull-request-number".into()]);
     chat.on_thread_settings_updated(settings.clone());
     let (task, summary) = loop {

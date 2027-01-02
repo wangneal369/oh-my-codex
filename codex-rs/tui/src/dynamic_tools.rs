@@ -314,54 +314,16 @@ pub(crate) async fn execute(
     status_updates: broadcast::Receiver<ThreadStatusChangedNotification>,
     origin: Option<ToolOrigin<'_>>,
 ) -> DynamicToolCallResponse {
-    let mut cloud_read = None;
-    if params.tool == "read_thread"
-        && let Some(ToolOrigin::AppServer(sender) | ToolOrigin::Mcp(sender, _)) = origin
-        && sender
-            .cloud_task_routing
-            .load(std::sync::atomic::Ordering::Relaxed)
-        && let Some(backend) = sender.backend_id
-        && let Ok(source) = ThreadId::from_string(&params.thread_id)
-        && let Some(target) = params.arguments.get("threadId").and_then(Value::as_str)
-        && let Ok(target) = ThreadId::from_string(target)
-    {
-        let (reply, route) = tokio::sync::oneshot::channel();
-        sender.send(AppEvent::ResolveCloudTaskRead {
-            caller: backend.thread(source),
-            target,
-            cloud_epoch: None,
-            reply,
-        });
-        // A modal can suspend the app loop. Without an affirmative route only
-        // the caller's original same-host tool is available.
-        if let Ok(Ok(route)) = tokio::time::timeout(Duration::from_secs(/*secs*/ 5), route).await {
-            match route {
-                Ok(target) => cloud_read = target,
-                Err(reason) => return failure_response(reason),
-            }
-        }
-    }
-    let (target, login) = cloud_read.unzip();
-    let call = execute_inner(
-        target.map_or_else(|| caller.clone(), |cloud| cloud.0),
+    let result = execute_inner(
+        caller.clone(),
         &caller,
         params,
         thread_start_params,
         features,
         status_updates,
         origin,
-    );
-    let result = if let Some(login) = login {
-        let result = tokio::time::timeout(Duration::from_secs(/*secs*/ 30), call)
-            .await
-            .unwrap_or_else(|_| Err("Timed out reading this Cloud chat.".into()));
-        if login.strong_count() == 0 {
-            return failure_response("Cloud sign-in changed. Reopen Cloud and try again.");
-        }
-        result
-    } else {
-        call.await
-    };
+    )
+    .await;
     match result.and_then(success_response) {
         Ok(response) => response,
         Err(error) => failure_response(error),

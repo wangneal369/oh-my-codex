@@ -89,8 +89,6 @@ fn complete_token_occurrences_before(textarea: &TextArea, token: &str, before: u
 
 #[derive(Default)]
 pub(super) struct PopupState {
-    pub(super) refresh_cloud_plugins: bool,
-    pub(super) active_plugin_query: Option<char>,
     pub(super) active: ActivePopup,
     pub(super) model_command_description: Option<String>,
     pub(super) daybreak_command_description: Option<&'static str>,

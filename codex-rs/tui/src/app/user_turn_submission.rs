@@ -21,33 +21,15 @@ pub(super) async fn try_submit_user_turn(
         cloud_submission,
         daybreak_paused,
         client_user_message_id,
-        selected_cloud_threads,
         ..
     } = op
     else {
         return Ok(false);
     };
-    let is_user_prompt = *turn_trigger == "user"
-        && matches!(
-            cloud_submission,
-            CloudSubmissionIntent::StartOrSteer | CloudSubmissionIntent::StartIfIdle
-        );
     let intent = if *turn_trigger == "user" {
-        match (*cloud_submission, app_server.thread_params_mode()) {
-            (
-                CloudSubmissionIntent::QuestionAnswer { during_turn },
-                crate::ThreadParamsMode::Cloud,
-            ) => {
-                if during_turn {
-                    CloudSubmissionIntent::StartOrSteer
-                } else {
-                    CloudSubmissionIntent::StartIfIdle
-                }
-            }
-            (CloudSubmissionIntent::QuestionAnswer { .. }, _) => {
-                CloudSubmissionIntent::UseKnownTurn
-            }
-            (intent, _) => intent,
+        match *cloud_submission {
+            CloudSubmissionIntent::QuestionAnswer { .. } => CloudSubmissionIntent::UseKnownTurn,
+            intent => intent,
         }
     } else {
         CloudSubmissionIntent::UseKnownTurn
@@ -85,39 +67,11 @@ pub(super) async fn try_submit_user_turn(
             }
         }
     }
-    let has_selection = is_user_prompt
-        && !selected_cloud_threads.is_empty()
-        && app_server.thread_params_mode() == crate::ThreadParamsMode::Embedded;
-    if (has_selection || active != original_active)
+    if active != original_active
         && let Some(channel) = app.thread_ledger.channels.get(&thread_id)
     {
         let mut store = channel.store.lock().await;
-        if has_selection {
-            let receipts = app.cloud_task_receipts(thread_id);
-            match &result {
-                Ok((
-                    UserMessageAdmission::StartResponse(id) | UserMessageAdmission::Steered(id),
-                    _,
-                )) => {
-                    store.cloud_reads.record(
-                        client_user_message_id,
-                        selected_cloud_threads,
-                        Some(id),
-                        receipts,
-                    );
-                }
-                Err(UserMessageSubmissionFailure::Unconfirmed { .. }) => {
-                    store.cloud_reads.record(
-                        client_user_message_id,
-                        selected_cloud_threads,
-                        /*turn_id*/ None,
-                        receipts,
-                    );
-                }
-                _ => {}
-            }
-        }
-        if active != original_active && store.active_turn_id() == original_active.as_deref() {
+        if store.active_turn_id() == original_active.as_deref() {
             if let Some(active) = active {
                 store.set_active_turn_id(active);
             } else {
@@ -154,30 +108,8 @@ pub(super) async fn try_submit_user_turn(
                     &text,
                     fork_name,
                 );
-            } else if is_user_prompt
-                && app_server.thread_params_mode() == crate::ThreadParamsMode::Cloud
-                && matches!(
-                    admission,
-                    UserMessageAdmission::Started(_) | UserMessageAdmission::StartResponse(_)
-                )
-                && app.thread_ledger.current_mut().chat_widget.thread_name().is_none()
-                && !app.thread_ledger.side_threads.contains_key(&thread_id)
-                && !app_server.side_chat_fork_names.contains_key(&thread_id)
-                && let Some(text) = super::thread_title::user_message_text(items)
-            {
-                // The user item may arrive only after the user has switched tasks.
-                app.generate_thread_title(
-                    app_server,
-                    thread_id,
-                    ThreadTitleDestination::Automatic,
-                    &text,
-                    /*expected_name*/ None,
-                );
             }
             if let Some(selection) = selection {
-                if selection.model.is_some() {
-                    app.thread_ledger.current_mut().chat_widget.cloud_picker_selection = selection.model;
-                }
                 let service_tier = selection
                     .service_tier
                     .or_else(|| app.thread_ledger.current_mut().chat_widget.configured_service_tier());
@@ -203,25 +135,6 @@ pub(super) async fn try_submit_user_turn(
                 .restore_rejected_user_message(client_user_message_id, message);
         }
         Err(UserMessageSubmissionFailure::Rejected(error)) => {
-            if app
-                .thread_ledger.current_mut().chat_widget
-                .is_pending_startup_prompt(client_user_message_id)
-                && app_server.thread_params_mode() == crate::ThreadParamsMode::Cloud
-                && matches!(error.downcast_ref::<omc_app_server_client::TypedRequestError>(),
-                    Some(omc_app_server_client::TypedRequestError::Server { source, .. })
-                        if source.data.as_ref().and_then(serde_json::Value::as_str) == Some("missingReplyAttachment"))
-            {
-                app.drain_ready_cloud_events(app_server).await;
-                let recovering = app.reconnect.cloud_resume.as_ref().is_some_and(|attempt| {
-                    attempt.thread_id == thread_id && attempt.backend_id == app_server.backend_id()
-                });
-                if app
-                    .thread_ledger.current_mut().chat_widget
-                    .requeue_startup_prompt(client_user_message_id, op, recovering)
-                {
-                    return Ok(true);
-                }
-            }
             if error
                 .downcast_ref::<UnsupportedLegacyPermissionProfile>()
                 .is_some()
@@ -232,18 +145,11 @@ pub(super) async fn try_submit_user_turn(
             app.thread_ledger.current_mut().chat_widget
                 .restore_rejected_user_message(client_user_message_id, format!("{error:#}"));
         }
-        Err(UserMessageSubmissionFailure::Unconfirmed { error, reconnect }) => {
+        Err(UserMessageSubmissionFailure::Unconfirmed { error, .. }) => {
             app.thread_ledger.current_mut().chat_widget
                 .hold_unconfirmed_user_message(client_user_message_id);
-            if !reconnect || !app.recover_transport_error(&error) {
-                let label = if reconnect {
-                    "Submission"
-                } else {
-                    "Cloud submission"
-                };
-                app.thread_ledger.current_mut().chat_widget
-                    .add_error_message(format!("{label} could not be confirmed: {error}"));
-            }
+            app.thread_ledger.current_mut().chat_widget
+                .add_error_message(format!("Submission could not be confirmed: {error}"));
         }
         Err(UserMessageSubmissionFailure::Unhandled(_)) => unreachable!("returned above"),
     }
@@ -310,13 +216,6 @@ fn turn_start_settings(
                 && *reviewer == config.approvals_reviewer
         });
         (policy, reviewer.or(*approvals_reviewer).map(Into::into))
-    } else if app.app_server_target.thread_params_mode()
-        == crate::app_server_session::ThreadParamsMode::Remote
-    {
-        (
-            Some(config.permissions.approval_policy.value().into()),
-            approvals_reviewer.map(Into::into),
-        )
     } else {
         (Some(*approval_policy), approvals_reviewer.map(Into::into))
     };

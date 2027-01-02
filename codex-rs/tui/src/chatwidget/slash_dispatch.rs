@@ -123,46 +123,10 @@ impl ChatWidget {
         self.bottom_pane.record_pending_slash_command_history();
     }
 
-    /// Re-anchor the local daemon's sandbox at the session cwd. A profile ID
-    /// cannot carry extra runtime roots or permissions from a remote executor.
     pub(super) fn local_workspace_permissions(
         &self,
     ) -> Option<&crate::legacy_core::config::Permissions> {
-        if !self.remote_connection.as_ref()?.is_local_daemon {
-            return None;
-        }
-        let matches_workspace = match &self.default_environment_cwd {
-            // History and inferred sessions can borrow another thread's settings.
-            Some(only) => {
-                self.thread_settings_confirmed
-                    && !self.read_only_history
-                    && only.is_server_local
-                    && only.cwd_is_only_root
-                    && only.path.to_path_buf() == self.session_cwd().to_path_buf()
-            }
-            // Before thread creation, the TUI only has the startup workspace.
-            None => {
-                self.thread_id().is_none()
-                    && self.session_workspace_roots() == std::slice::from_ref(self.session_cwd())
-            }
-        };
-        // command/exec can reload a profile by ID, but cannot replay the
-        // permission definitions that thread/start received from CLI flags.
-        if !matches_workspace
-            || self
-                .config
-                .config_layer_stack
-                .layers_high_to_low()
-                .any(|layer| {
-                    matches!(layer.name, omc_config::ConfigLayerSource::SessionFlags)
-                        && ["permissions", "sandbox_workspace_write", "network"]
-                            .iter()
-                            .any(|key| layer.config.get(*key).is_some())
-                })
-        {
-            return None;
-        }
-        Some(&self.config.permissions)
+        None
     }
 
     pub(crate) fn diff_permission_profile(&self) -> Option<String> {
@@ -727,15 +691,7 @@ impl ChatWidget {
                 self.add_connectors_output();
             }
             SlashCommand::Plugins => {
-                if self.thread_params_mode == crate::ThreadParamsMode::Cloud
-                    && self.config.features.enabled(Feature::Plugins)
-                {
-                    self.open_cloud_plugins_popup();
-                    self.defer_input_until_settings_applied();
-                    self.app_event_tx.send(AppEvent::RefreshPluginMentions);
-                } else {
-                    self.add_plugins_output();
-                }
+                self.add_plugins_output();
             }
             SlashCommand::Rollout => {
                 if let Some(path) = self.rollout_path() {

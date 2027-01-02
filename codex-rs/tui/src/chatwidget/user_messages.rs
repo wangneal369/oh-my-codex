@@ -197,7 +197,6 @@ pub(super) enum QueueDrain {
 pub(super) struct ThreadComposerState {
     pub(super) text: String,
     pub(super) command_prefix: CommandPrefixHandling,
-    pub(super) disconnected_command: Option<crate::bottom_pane::DisconnectedCommandState>,
     pub(super) local_images: Vec<LocalImageAttachment>,
     pub(super) remote_image_urls: Vec<Arc<str>>,
     pub(super) text_elements: Vec<TextElement>,
@@ -1062,16 +1061,7 @@ pub(super) struct PendingSteerCompareKey {
 
 impl ChatWidget {
     pub(crate) fn mention_projection(&self) -> MentionProjection {
-        if self.thread_params_mode == crate::ThreadParamsMode::Cloud {
-            MentionProjection::Cloud {
-                plugins_enabled: self
-                    .config
-                    .features
-                    .enabled(omc_features::Feature::Plugins),
-            }
-        } else {
-            MentionProjection::Unchanged
-        }
+        MentionProjection::Unchanged
     }
 
     pub(super) fn user_message_display_from_parts(

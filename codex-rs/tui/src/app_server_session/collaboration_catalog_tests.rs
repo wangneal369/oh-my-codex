@@ -33,7 +33,7 @@ async fn collaboration_catalog_is_optional_and_refetched_on_bootstrap() -> Resul
             .await?;
         config.model = Some("task-model".into());
         let (client, mut commands, _events) =
-            omc_app_server_client::InProcessAppServerClient::channel(/*capacity*/ 8);
+            omc_app_server_client::AppServerClient::channel(/*capacity*/ 8);
         let server = tokio::spawn(async move {
             let mut catalog_requests = 0;
             let mut provider = "first";
@@ -93,11 +93,7 @@ async fn collaboration_catalog_is_optional_and_refetched_on_bootstrap() -> Resul
             }
             Ok::<_, color_eyre::Report>(catalog_requests)
         });
-        let mut session = AppServerSession::new(
-            crate::backend_id::BackendId::new(),
-            AppServerClient::InProcess(client),
-            ThreadParamsMode::Embedded,
-        );
+        let mut session = AppServerSession::new(crate::backend_id::BackendId::new(), client);
         session.model_provider_override = launch_provider.map(str::to_owned);
         session.prefetch_model_list(&config);
         let initial = session.bootstrap(&config).await?;

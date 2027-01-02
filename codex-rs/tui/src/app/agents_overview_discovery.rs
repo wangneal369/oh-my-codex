@@ -5,7 +5,6 @@
 use super::App;
 use crate::app_event::AppEvent;
 use crate::app_server_session::AppServerSession;
-use crate::app_server_session::discovery_originators;
 use crate::backend_id::BackendId;
 use omc_app_server_client::AppServerRequestHandle;
 use omc_app_server_client::TypedRequestError;
@@ -59,7 +58,7 @@ pub(crate) async fn list_pinned_threads(
                         current_account_only: true,
                         included_thread_ids: None,
                         excluded_thread_ids: None,
-                        originators: discovery_originators(handle),
+                        originators: None,
                         cursor: cursor.clone(),
                         limit: Some(100),
                         attached_to_thread_id: None,
@@ -120,17 +119,11 @@ pub(super) fn is_overview_root(thread: &Thread) -> bool {
         )
 }
 
-pub(super) fn supports_pinning(thread: &Thread, cloud: bool) -> bool {
+pub(super) fn supports_pinning(thread: &Thread) -> bool {
     if !is_overview_root(thread) {
         return false;
     }
     let source = &thread.source;
-    if cloud {
-        return !matches!(source, SessionSource::SubAgent(_))
-            && thread.originator.as_deref().is_some_and(|origin| {
-                crate::app_server_session::CLOUD_ORIGINATORS.contains(&origin)
-            });
-    }
     matches!(
         source,
         SessionSource::Cli | SessionSource::VsCode | SessionSource::Exec | SessionSource::AppServer
@@ -172,13 +165,8 @@ impl Default for SourcePage {
 #[derive(Clone, Debug, Default)]
 pub(crate) struct AgentsOverviewDiscovery {
     sources: [SourcePage; 2],
-    // Oldest row delivered by Cloud history discovery.
-    cloud_frontier: Option<(i64, String)>,
-    cloud_refresh: Option<SourcePage>,
     pub(super) listed_startup: Option<ThreadId>,
     pub(super) listed_local_tasks: Vec<ThreadId>,
-    pub(super) fresh_cloud_page_ids: Vec<ThreadId>,
-    pub(super) unavailable_cloud_pins: Vec<ThreadId>,
 }
 
 impl AgentsOverviewDiscovery {
@@ -229,110 +217,52 @@ impl AgentsOverviewDiscovery {
         (rows, left && right)
     }
 
-    pub(super) fn has_cloud_refresh_pending(&self) -> bool {
-        self.cloud_refresh.is_some()
-    }
-
-    pub(super) fn restart_cloud_refresh(&mut self) {
-        self.cloud_refresh = None;
-    }
-
     pub(super) async fn next_overview_page(
         &mut self,
         handle: &AppServerRequestHandle,
         limit: usize,
         refresh_recent: bool,
     ) -> (Vec<(Thread, bool)>, bool) {
-        if true {
-            if !refresh_recent {
-                let (mut rows, complete) =
-                    self.next_batch(handle, limit, /*search_sort*/ None).await;
-                let mut seen = HashSet::new();
-                rows.retain(|(thread, _)| {
-                    ThreadId::from_string(&thread.id).is_ok_and(|id| seen.insert(id))
-                });
-                return (rows, complete);
-            }
-            let mut recent = Self::default();
-            // Deliver both first pages, including new rows from the less active source.
-            let count = recent.sources.len() * PAGE_SIZE as usize;
-            let (rows, complete) = recent.next_batch(handle, count, /*search_sort*/ None).await;
-            for (saved, fresh) in self.sources.iter_mut().zip(recent.sources) {
-                if fresh.cursor.is_none() && !fresh.exhausted {
-                    continue; // This source failed. Keep its saved position.
-                }
-                // An unchanged continuation also handles ties in second-resolution timestamps.
-                let overlaps = saved.sort_key == fresh.sort_key
-                    && saved
-                        .first_page
-                        .as_ref()
-                        .zip(fresh.first_page.as_ref())
-                        .is_some_and(|(old, new)| {
-                            new.oldest < old.newest
-                                || (new.oldest == old.oldest
-                                    && new.continuation.is_some()
-                                    && new.continuation == old.continuation)
-                        });
-                if overlaps && !fresh.exhausted {
-                    saved
-                        .rows
-                        .retain(|(thread, _)| !rows.iter().any(|(row, _)| row.id == thread.id));
-                    saved.first_page = fresh.first_page;
-                } else {
-                    // Without overlap, the fresh cursor can reach tasks ahead of saved history.
-                    *saved = fresh;
-                }
-            }
+        if !refresh_recent {
+            let (mut rows, complete) =
+                self.next_batch(handle, limit, /*search_sort*/ None).await;
+            let mut seen = HashSet::new();
+            rows.retain(|(thread, _)| {
+                ThreadId::from_string(&thread.id).is_ok_and(|id| seen.insert(id))
+            });
             return (rows, complete);
         }
-        // Cloud has one source. Fetch only what we can show, even for a partial refill.
-        self.sources[1].exhausted = true;
-        let mut page = if refresh_recent {
-            self.cloud_refresh.take().unwrap_or_default()
-        } else {
-            self.sources[0].clone()
-        };
-        page.page_size = limit as u32;
-        page.sort_key = ThreadSortKey::UpdatedAt;
-        if !page.fill(handle, Vec::new()).await {
-            if refresh_recent {
-                self.cloud_refresh = Some(SourcePage::default());
+        let mut recent = Self::default();
+        // Deliver both first pages, including new rows from the less active source.
+        let count = recent.sources.len() * PAGE_SIZE as usize;
+        let (rows, complete) = recent.next_batch(handle, count, /*search_sort*/ None).await;
+        for (saved, fresh) in self.sources.iter_mut().zip(recent.sources) {
+            if fresh.cursor.is_none() && !fresh.exhausted {
+                continue; // This source failed. Keep its saved position.
             }
-            return (Vec::new(), false);
+            // An unchanged continuation also handles ties in second-resolution timestamps.
+            let overlaps = saved.sort_key == fresh.sort_key
+                && saved
+                    .first_page
+                    .as_ref()
+                    .zip(fresh.first_page.as_ref())
+                    .is_some_and(|(old, new)| {
+                        new.oldest < old.newest
+                            || (new.oldest == old.oldest
+                                && new.continuation.is_some()
+                                && new.continuation == old.continuation)
+                    });
+            if overlaps && !fresh.exhausted {
+                saved
+                    .rows
+                    .retain(|(thread, _)| !rows.iter().any(|(row, _)| row.id == thread.id));
+                saved.first_page = fresh.first_page;
+            } else {
+                // Without overlap, the fresh cursor can reach tasks ahead of saved history.
+                *saved = fresh;
+            }
         }
-
-        let mut rows: Vec<_> = page.rows.drain(..).collect();
-        if refresh_recent && let Some((oldest, id)) = &self.cloud_frontier {
-            // Stop at the last row reached by Show more. Its timestamp also
-            // bounds the pass if that row has moved up or been archived.
-            if !self.sources[0].exhausted {
-                let boundary = rows.iter().enumerate().find_map(|(index, (thread, _))| {
-                    if thread.updated_at < *oldest {
-                        Some(index)
-                    } else if thread.updated_at == *oldest && thread.id == *id {
-                        Some(index + 1)
-                    } else {
-                        None
-                    }
-                });
-                if let Some(end) = boundary {
-                    rows.truncate(end);
-                    page.exhausted = true;
-                }
-            }
-            if !page.exhausted {
-                self.cloud_refresh = Some(page);
-            }
-        } else if refresh_recent && rows.is_empty() && !page.exhausted {
-            self.cloud_refresh = Some(page);
-        } else {
-            // The first nonempty refresh of an empty list also seeds Show more.
-            if let Some((thread, _)) = rows.last() {
-                self.cloud_frontier = Some((thread.updated_at, thread.id.clone()));
-            }
-            self.sources[0] = page;
-        }
-        (rows, true)
+        (rows, complete)
     }
 }
 
@@ -355,7 +285,7 @@ impl SourcePage {
                         included_thread_ids: None,
                         excluded_thread_ids: None,
                         attached_to_thread_id: None,
-                        originators: discovery_originators(handle),
+                        originators: None,
                         cursor: self.cursor.clone(),
                         limit: Some(self.page_size),
                         sort_key: Some(self.sort_key),
@@ -631,8 +561,7 @@ impl App {
             self.threads.overview.archived_pins.clear();
             overview.search_id = search.id;
         }
-        cursor.include_archived =
-            app_server.thread_params_mode() != crate::app_server_session::ThreadParamsMode::Cloud;
+        cursor.include_archived = true;
         cursor.refresh_pins &= cursor.include_archived;
         let mut start = (first && limit > 0 && !cursor.refresh_pins).then(|| {
             let handle = handle.clone();

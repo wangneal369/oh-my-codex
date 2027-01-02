@@ -6,8 +6,6 @@ use super::HistoryHydrationScope;
 use super::ResumeClaim;
 use super::ResumeModelSettings;
 use super::ThreadHistorySupport;
-use super::ThreadParamsMode;
-use super::ThreadSettingsOwner;
 use super::bootstrap_request_error;
 use super::is_history_pagination_unsupported;
 use super::started_thread_from_resume_response;
@@ -25,7 +23,6 @@ use omc_app_server_protocol::ThreadStatus;
 use omc_app_server_protocol::ThreadTurnsListParams;
 use omc_app_server_protocol::TurnItemsView;
 use omc_app_server_protocol::TurnsPage;
-use omc_config::ConfigLayerSource;
 use omc_protocol::ThreadId;
 use omc_utils_absolute_path::AbsolutePathBuf;
 use omc_utils_path_uri::LegacyAppPathString;
@@ -72,9 +69,7 @@ impl AppServerSession {
             )
             .await
         {
-            if thread.history_mode == ThreadHistoryMode::Legacy
-                || self.thread_params_mode() == ThreadParamsMode::Cloud
-            {
+            if thread.history_mode == ThreadHistoryMode::Legacy {
                 return Err(error);
             }
             // Summary pages retain user messages and final replies without scanning
@@ -201,39 +196,6 @@ impl AppServerSession {
         })))
     }
 
-    #[allow(dead_code)]
-    async fn load_cloud_history(
-        mut history: Self,
-        mut response: ThreadResumeResponse,
-        config: Config,
-        local_settings: crate::local_settings::LocalSettings,
-        scope: HistoryHydrationScope<'static>,
-    ) -> Result<PreparedNavigation> {
-        history
-            .hydrate_initial_thread_history(
-                &mut response.thread,
-                response.turns_backwards_cursor.clone(),
-                response.items_backwards_cursor.clone(),
-                Some(&config),
-                Some(&local_settings),
-                scope,
-            )
-            .await?;
-        let started = started_thread_from_resume_response(
-            response,
-            &local_settings,
-            ThreadSettingsOwner::Server,
-            /*cwd_convention*/ None,
-        )
-        .await?;
-        Ok(PreparedNavigation::Cloud(Box::new(
-            PreparedCloudNavigation {
-                metadata: history.take_attachment_metadata(started.session.thread_id),
-                started,
-            },
-        )))
-    }
-
     pub(crate) async fn commit_cloud_navigation(
         &mut self,
         candidate: PreparedCloudNavigation,
@@ -266,12 +228,10 @@ impl AppServerSession {
         model_settings: ResumeModelSettings,
         permission_overrides: crate::resume_permissions::ResumePermissions,
     ) -> Result<AppServerStartedThread> {
-        if self.thread_params_mode().settings_owner() == ThreadSettingsOwner::Client {
-            self.thread_tool_transport()
-                .check_namespace(&self.request_handle, &config.cwd)
-                .await?;
-        }
-        let mut launch = super::LaunchOverrides::for_session(&config, self.thread_params_mode());
+        self.thread_tool_transport()
+            .check_namespace(&self.request_handle, &config.cwd)
+            .await?;
+        let mut launch = super::LaunchOverrides::for_session(&config);
         let model = match &model_settings {
             ResumeModelSettings::Launch { model, .. } => model.as_deref(),
             ResumeModelSettings::RestoreFromThread
@@ -289,14 +249,10 @@ impl AppServerSession {
             launch,
             config.clone(),
             thread_id,
-            self.thread_params_mode(),
-            self.remote_cwd_override.as_deref(),
             model_settings.clone(),
             permission_overrides,
         );
-        if self.thread_params_mode().settings_owner() == ThreadSettingsOwner::Client
-            && matches!(model_settings, ResumeModelSettings::Launch { .. })
-        {
+        if matches!(model_settings, ResumeModelSettings::Launch { .. }) {
             params.model_provider = self.explicit_model_provider(&config);
         }
         let expected_provider = if self.has_daemon_provider_override() {
@@ -304,10 +260,8 @@ impl AppServerSession {
         } else {
             None
         };
-        if self.thread_params_mode().settings_owner() == ThreadSettingsOwner::Client {
-            self.thread_tool_transport()
-                .configure_mcp(&mut params.config, Some(thread_id));
-        }
+        self.thread_tool_transport()
+            .configure_mcp(&mut params.config, Some(thread_id));
         let paginated = self.history_support == ThreadHistorySupport::Paginated;
         let cached_legacy = paginated
             && self
@@ -315,7 +269,7 @@ impl AppServerSession {
                 .get(&thread_id)
                 .is_some_and(|state| state.history_mode == ThreadHistoryMode::Legacy);
         // Hold the maintenance lock through a full legacy resume to prevent migration.
-        let mut rollout_maintenance_guard = if cached_legacy && self.uses_embedded_app_server() {
+        let mut rollout_maintenance_guard = if cached_legacy {
             omc_rollout::try_acquire_rollout_maintenance_lock(config.codex_home.as_path())
                 .ok()
                 .flatten()
@@ -327,28 +281,6 @@ impl AppServerSession {
         let metadata = Box::pin(self.thread_read(thread_id, /*include_turns*/ false))
             .await
             .ok();
-        // Launch search is absent from the saved thread. Restore it on cold
-        // reconnects and side-chat reopens, leaving other attachments untouched.
-        if matches!(
-            model_settings,
-            ResumeModelSettings::Reconnect | ResumeModelSettings::PreserveSideConversation
-        ) && self.thread_params_mode() == ThreadParamsMode::Embedded
-            && !self.uses_embedded_app_server()
-            && metadata
-                .as_ref()
-                .is_some_and(|thread| thread.status == ThreadStatus::NotLoaded)
-            && let Some(layer) = config
-                .config_layer_stack
-                .layers_high_to_low()
-                .find(|layer| layer.config.get("web_search").is_some())
-            && layer.name == ConfigLayerSource::SessionFlags
-            && layer.config["web_search"].as_str() == Some("live")
-        {
-            params
-                .config
-                .get_or_insert_default()
-                .insert("web_search".into(), "live".into());
-        }
         // A fresh load applies managed rules. A loaded thread's sandbox summary
         // cannot confirm its proxy rules or filesystem restrictions.
         if permission_overrides.confirm_preset
@@ -375,10 +307,8 @@ impl AppServerSession {
             }
         }
         let known_legacy = cached_legacy
-            && (!self.uses_embedded_app_server()
-                || (rollout_maintenance_guard.is_some()
-                    && metadata
-                        .is_some_and(|thread| thread.history_mode == ThreadHistoryMode::Legacy)));
+            && rollout_maintenance_guard.is_some()
+            && metadata.is_some_and(|thread| thread.history_mode == ThreadHistoryMode::Legacy);
         params.exclude_turns = paginated && !known_legacy;
         if params.exclude_turns {
             rollout_maintenance_guard = None;
@@ -427,22 +357,6 @@ impl AppServerSession {
             *subscribed = true;
         }
         Self::validate_thread_response(&response.thread, thread_id)?;
-        if model_settings == ResumeModelSettings::Navigate
-            && self.thread_params_mode() == ThreadParamsMode::Remote
-            && let Some(path) = self.remote_cwd_override()
-        {
-            let path = path.to_string_lossy().into_owned();
-            let requested =
-                crate::config_update::resolve_remote_cwd(&self.request_handle, path).await?;
-            let saved = super::decode_thread_cwd(&response.cwd, self.path_convention())?;
-            if crate::config_update::directory_spelling(requested)
-                != crate::config_update::directory_spelling(saved)
-            {
-                color_eyre::eyre::bail!(
-                    "The resumed conversation is outside the requested directory."
-                );
-            }
-        }
         // A shared daemon may already have a subscriber on this thread and ignore
         // resume overrides. Check before changing its permissions or releasing a prompt.
         let check_provider = |response: &ThreadResumeResponse| -> Result<()> {
@@ -522,11 +436,9 @@ impl AppServerSession {
         let fork_parent_title = self
             .fork_parent_title_from_app_server(response.thread.forked_from_id.as_deref())
             .await;
-        let owner = self.thread_params_mode().settings_owner();
         let convention = self.path_convention();
         let mut started =
-            started_thread_from_resume_response(response, local_settings, owner, convention)
-                .await?;
+            started_thread_from_resume_response(response, local_settings, convention).await?;
         started.session.fork_parent_title = fork_parent_title;
         if self.task_tools_available(thread_id) {
             self.remember_task_tool_thread(thread_id);

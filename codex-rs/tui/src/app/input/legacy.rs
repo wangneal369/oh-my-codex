@@ -43,9 +43,7 @@ impl App {
                         return;
                     }
                     if let Err(error) = app_server.thread_unarchive(thread_id).await {
-                        if app_server.thread_params_mode() != crate::ThreadParamsMode::Cloud
-                            && crate::app_server_session::is_active_writer_error(&error)
-                        {
+                        if crate::app_server_session::is_active_writer_error(&error) {
                             archived_thread::resume_displayed_thread(
                                 self, tui, app_server, thread_id,
                             )

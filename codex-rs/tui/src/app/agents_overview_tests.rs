@@ -12,7 +12,6 @@ use super::super::agents_overview_view::AgentsOverviewGrouping;
 use super::*;
 use crate::app::owned_transcript::tests::attach_thread;
 use crate::app::tests::make_test_app_with_channels;
-use crate::app_server_session::ThreadParamsMode;
 use crate::backend_id::BackendId;
 use crate::chatwidget::tests::helpers::normalize_agent_center_snapshot;
 use omc_config::types::AgentsOverviewGrouping as PersistedAgentsOverviewGrouping;
@@ -34,10 +33,6 @@ async fn overview_worktree_creation_busy_state() {
         .lock()
         .unwrap()
         .creating_worktree = true;
-    {
-        let mut state = app.agents_overview.view_state.lock().unwrap();
-        state.server_version_notice = Some("Older server".into());
-    }
     let mut view = app.agents_overview_view(Vec::new(), /*selected_thread_id*/ None);
     for key in ['n', 'w', 'o', 'r', 'x', 'h', 'a'] {
         view.handle_key_event(KeyCode::Char(key).into());
@@ -790,7 +785,6 @@ async fn shared_overview_seeds_once_and_retains_locally_resumed_history() -> Res
         omc_protocol::protocol::SessionSource::Cli,
     )
     .expect("materialize unindexed session");
-    app.app_server_target = AppServerTarget::Embedded;
     let (event_tx, mut event_rx) = tokio::sync::mpsc::unbounded_channel();
     app.app_event_tx = crate::app_event_sender::AppEventSender::new(event_tx);
     app.backend_registry.connect(&app_server);
@@ -878,7 +872,6 @@ async fn shared_overview_seeds_once_and_retains_locally_resumed_history() -> Res
     // A fresh TUI/server has no in-memory additions; read-only resumes did not promote history.
     let mut restarted = make_test_app().await;
     crate::app::test_support::use_modal_agents_overview(&mut restarted);
-    restarted.app_server_target = app.app_server_target.clone();
     let app_server = Box::pin(crate::start_embedded_app_server_for_picker(&config)).await?;
     let (event_tx, mut event_rx) = tokio::sync::mpsc::unbounded_channel();
     restarted.app_event_tx = crate::app_event_sender::AppEventSender::new(event_tx);
@@ -2512,7 +2505,7 @@ async fn root_switch_loads_local_preferences_from_disk() -> Result<()> {
 
     app.bind_test_backend(app_server.backend_id());
     let mut backends =
-        crate::app::backend_sessions::BackendSessions::from_initial(app_server, Vec::new());
+        crate::app::backend_sessions::BackendSessions::from_initial(app_server);
     app.release_abandoned_startup(&mut backends).await;
     let server = backends.session_at_mut(backends.registered_slot(app.selected_backend_id()));
     let thread = server.thread_read(startup, /*include_turns*/ false).await?;
@@ -3589,12 +3582,6 @@ async fn command_center_attach_conflict_opens_read_only_and_retries() -> Result<
         .await?;
     let mut server = Box::pin(crate::start_embedded_app_server_for_picker(&app.config)).await?;
     app.bind_test_backend(server.backend_id());
-    app.app_server_target = AppServerTarget::Embedded;
-    app.thread_ledger.current_mut().chat_widget.remote_connection =
-        crate::status::remote_connection::remote_connection_status_value(
-            &app.app_server_target,
-            /*server_version*/ None,
-        );
     app.threads
         .overview
         .threads
@@ -4076,7 +4063,6 @@ async fn overview_fork_keeps_idle_source_input_queued() -> Result<()> {
             app.open_agents_overview(&server);
         }
         // Failed reattachment can leave the source displayed as a saved replay.
-        app.app_server_target = AppServerTarget::Embedded;
         app.ensure_thread_channel(source).mark_replay_only();
         let RequestId::Integer(request) = server.next_request_id() else {
             panic!("integer request ID")
@@ -4091,7 +4077,6 @@ async fn overview_fork_keeps_idle_source_input_queued() -> Result<()> {
         assert_eq!(server.next_request_id(), RequestId::Integer(request + 1));
         assert!(!app.thread_ledger.current_mut().chat_widget.fork_in_progress);
         assert_eq!(app.workspace_center_owns_input(), cached_primary);
-        app.app_server_target = AppServerTarget::Embedded;
         Box::pin(app.handle_event(&mut tui, &mut server, ready.expect("fork continuation")))
             .await?;
         assert_eq!(app.agents_overview.workspace.is_open(), cached_primary);

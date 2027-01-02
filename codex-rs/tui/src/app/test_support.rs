@@ -11,9 +11,6 @@ use super::*;
 use crate::chatwidget::tests::make_chatwidget_manual_with_sender;
 use crate::test_support::boxed_future;
 
-pub(crate) use super::cloud_switch_wait::ClipboardHandoff;
-pub(crate) use super::cloud_switch_wait::wait_for_cloud_switch;
-
 impl App {
     pub(super) fn handle_consolidate_agent_message(
         &mut self,
@@ -91,7 +88,6 @@ impl App {
             environment: None,
         }
         .target();
-        let path = path.into();
         boxed_future!(self.open_resolved_document(
             tui, server, source, original, path, target, /*focus*/ true,
         ))
@@ -170,10 +166,6 @@ pub(crate) async fn make_test_app() -> Box<App> {
         model_offers: Default::default(),
         thread_ledger: ThreadLedger::new(Default::default(), chat_widget),
         workspace_command_runner: None,
-        backend_preference_context: backend_selection::BackendPreferenceContext::new(
-            &config,
-            Some(config.cwd.to_path_buf()),
-        ),
         launch_cwd: config.cwd.to_path_buf(),
         runtime_working_directory_override: None,
         config,
@@ -199,7 +191,6 @@ pub(crate) async fn make_test_app() -> Box<App> {
         tui_log_dir: Default::default(),
         feedback_audience: FeedbackAudience::External,
         environment_manager: Arc::new(EnvironmentManager::default_for_tests()),
-        app_server_target: crate::AppServerTarget::Embedded,
         pending_right_click_paste: None,
         right_click_paste_environment: super::right_click_paste::PasteEnvironment {
             platform_default: true,
@@ -207,7 +198,6 @@ pub(crate) async fn make_test_app() -> Box<App> {
             wsl: false,
             owner: crate::terminal_capabilities::PasteOwner::Application,
         },
-        reconnect: Default::default(),
         pending_update_action: None,
         pending_shutdown_exit_thread_id: None,
         windows_sandbox: WindowsSandboxState::default(),

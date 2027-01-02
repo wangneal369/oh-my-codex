@@ -218,7 +218,7 @@ impl ChatWidget {
             }
             return;
         }
-        self.dispatch_initial_user_message(self.cloud_connection_pending());
+        self.dispatch_initial_user_message(/*queue*/ false);
     }
 
     pub(crate) fn dispatch_initial_user_message(&mut self, queue: bool) {
@@ -434,11 +434,6 @@ impl ChatWidget {
     /// When there are queued user messages, restore them into the composer
     /// separated by newlines rather than auto-submitting the next one.
     pub(super) fn on_interrupted_server_turn(&mut self, reason: TurnAbortReason, turn_id: &str) {
-        if self.cloud_connection_pending() && self.thread_usage.replaying_turn_completion {
-            self.finalize_turn();
-            self.show_interrupt(reason, Some(turn_id), /*steer_notice*/ None);
-            return;
-        }
         let queue = &mut self.input_queue;
         // Recovery for the interrupted turn must leave other admitted steers and
         // unresolved submissions alone until their own events arrive.
@@ -575,14 +570,6 @@ impl ChatWidget {
                     || !questions.prune_settled_answers(&mut steer.user_message.text)
             });
         }
-        if !retry && self.protects_cloud_draft() {
-            while let Some(steer) = self.input_queue.pending_steers.back() {
-                let id = steer.client_id.clone();
-                self.hold_unconfirmed_user_message(&id);
-            }
-            self.input_queue.recovered_queue |= self.has_queued_follow_up_messages();
-            return;
-        }
         if self.thread_stream_disconnected {
             // A live interruption in the catch-up stream only settles steers for its
             // turn. Leave outage-queued follow-ups for the reconnect marker.
@@ -598,8 +585,7 @@ impl ChatWidget {
                 self.restore_user_message_to_composer(merge_user_messages(interrupted));
             }
         } else if retry {
-            let defer_retry = self.cloud_connection_pending()
-                || self.input_queue.resume_handoff.strong_count() > 0
+            let defer_retry = self.input_queue.resume_handoff.strong_count() > 0
                 || !self.app_event_tx.view_focused()
                 || matches!(
                     self.pending_cloud_status,
@@ -703,34 +689,10 @@ impl ChatWidget {
                 message.delivery = MessageDelivery::Unconfirmed(Some(client_id.clone()));
             }
         }
-        // A legacy echo cannot distinguish a recovered steer from a fresh copy.
-        // Keep both IDs out of Esc retries. Distinct fresh input can still match by content.
-        while receipt.is_none()
-            && self.thread_params_mode == crate::ThreadParamsMode::Cloud
-            && let Some(pending) = self.input_queue.pending_steers.iter().rfind(|pending| {
-                pending.admitted_turn_id.as_deref() == Some(turn)
-                    && (pending.needs_confirmation
-                        || self.input_queue.queued_user_messages.iter().any(|held| {
-                            held.legacy_steer_turn.as_deref() == Some(turn)
-                                && held.user_message.text == pending.user_message.text
-                        }))
-            })
-        {
-            let id = pending.client_id.clone();
-            self.hold_unconfirmed_user_message(&id);
-            if let Some(held) = self.input_queue.queued_user_messages.front_mut() {
-                held.legacy_steer_turn = Some(turn.to_owned());
-            }
-        }
     }
 
     /// Preserve normal interrupt behavior if history supplies the terminal event.
     pub(crate) fn record_cloud_interrupt(&mut self, turn_id: &str) {
-        if self.cloud_connection_pending() {
-            // Only steers marked by the original interrupt may retry after replay.
-            self.input_queue.submit_pending_steers_after_interrupt = false;
-            self.input_queue.recovered_queue |= !self.input_queue.rejected_steers_queue.is_empty();
-        }
         let retry = self.input_queue.submit_pending_steers_after_interrupt;
         if retry {
             for steer in &mut self.input_queue.pending_steers {
@@ -779,7 +741,6 @@ impl ChatWidget {
         &mut self,
         turns: impl IntoIterator<Item = &'a omc_app_server_protocol::Turn> + Clone,
     ) {
-        let pending = self.cloud_connection_pending();
         let restore = |message: &QueuedUserMessage| {
             let MessageDelivery::RestoreIfInterrupted(ids) = &message.delivery else {
                 return false;
@@ -789,25 +750,11 @@ impl ChatWidget {
                     && ids.iter().any(|id| turn.id == id.as_ref())
             })
         };
-        if (!pending || self.composer_is_empty())
-            && self.input_queue.queued_user_messages.iter().any(restore)
+        if self.input_queue.queued_user_messages.iter().any(restore)
             && let Some(combined) = self.drain_queued_messages_for_restore(Vec::new(), restore)
         {
             self.restore_composer_state(combined);
             self.refresh_pending_input_preview();
-        }
-        if pending {
-            // A live draft or unknown outcome means the user needs to review the queue.
-            use omc_app_server_protocol::TurnStatus::Completed;
-            use omc_app_server_protocol::TurnStatus::Failed;
-            let settled = |id: &Arc<str>| {
-                let mut history = turns.clone().into_iter();
-                history.any(|t| t.id == id.as_ref() && matches!(t.status, Completed | Failed))
-            };
-            let queue = &mut self.input_queue;
-            queue.recovered_queue |= queue.queued_user_messages.iter().any(|m|
-                restore(m) || matches!(&m.delivery, MessageDelivery::RestoreIfInterrupted(ids) if !ids.iter().all(settled))
-            );
         }
     }
 
@@ -980,7 +927,6 @@ impl ChatWidget {
         let ThreadComposerState {
             text,
             command_prefix,
-            disconnected_command,
             local_images,
             remote_image_urls,
             text_elements,
@@ -997,9 +943,6 @@ impl ChatWidget {
             command_prefix,
         );
         self.bottom_pane.set_composer_pending_pastes(pending_pastes);
-        if let Some(command) = disconnected_command {
-            self.bottom_pane.restore_disconnected_command(command);
-        }
     }
 
     fn composer_state_from_user_message(
@@ -1016,7 +959,6 @@ impl ChatWidget {
         ThreadComposerState {
             text,
             command_prefix: CommandPrefixHandling::default(),
-            disconnected_command: None,
             local_images,
             remote_image_urls,
             text_elements,
@@ -1030,7 +972,6 @@ impl ChatWidget {
         let draft = self.bottom_pane.composer_recovery_snapshot();
         let composer = ThreadComposerState {
             text: draft.text,
-            disconnected_command: self.bottom_pane.disconnected_command_state(),
             // A disabled shell composer also treats a leading bang literally.
             command_prefix: draft
                 .command_prefix
@@ -1049,10 +990,7 @@ impl ChatWidget {
             questions: self.capture_questions(),
             pending_thread_settings: None,
             initial_user_message: self.initial_user_message.clone(),
-            // Task confirmations belong to the resident editor and its login only.
-            startup_submission: queue
-                .startup_submission
-                .filter(|_| !self.has_cloud_task_submission()),
+            startup_submission: queue.startup_submission,
             composer: composer.has_content().then_some(composer),
             safety_buffering_prompt: prompt,
             safety_buffering_source: self.safety_buffering_source,
@@ -1078,7 +1016,7 @@ impl ChatWidget {
             status_surface_overrides: self.status_surface_overrides.clone(),
             task_running: self.bottom_pane.is_task_running(),
             agent_turn_running: self.turn_lifecycle.agent_turn_running,
-            input_turn_id: self.cloud_input_turn().map(str::to_owned),
+            input_turn_id: None,
         })
     }
 
@@ -1108,10 +1046,6 @@ impl ChatWidget {
         let provider_error = input_state
             .as_ref()
             .and_then(|state| state.provider_error.clone());
-        let queued = self
-            .has_cloud_task_submission()
-            .then(|| self.input_queue.startup_submission.take())
-            .flatten();
         let preserve_in_flight_turn = restore_mode.preserve_in_flight_turn;
         let restored_task_running = preserve_in_flight_turn
             && (self.bottom_pane.is_task_running()
@@ -1147,10 +1081,7 @@ impl ChatWidget {
                 preserve_in_flight_turn && input_state.submit_pending_steers_after_interrupt;
             self.update_collaboration_mode_indicator();
             self.refresh_model_dependent_surfaces();
-            // Restore saved input on first mount. Reconciliation must leave a live caret alone.
-            if !self.cloud_connection_pending() || self.thread_id.is_none() {
-                self.restore_composer_state(input_state.composer.unwrap_or_default());
-            }
+            self.restore_composer_state(input_state.composer.unwrap_or_default());
             let pending_steers = input_state.pending_steers;
             let mut queued_user_messages = input_state.queued_user_messages;
             for message in &mut queued_user_messages {
@@ -1244,15 +1175,163 @@ impl ChatWidget {
             self.bottom_pane.set_task_running(/*running*/ true);
             self.refresh_status_surfaces();
         }
-        if let Some(queued) = queued {
-            self.input_queue.startup_submission = Some(queued);
-            self.show_startup_submission_hint();
-        }
         if let Some(error) = provider_error {
             self.show_provider_error(error, /*rejected_message_id*/ None);
         }
         self.refresh_pending_input_preview();
         self.request_redraw();
+    }
+
+    pub(super) fn block_recovered_recall(&mut self) -> bool {
+        if !self.composer_is_empty()
+            && (self.input_queue.recovered_queue
+                || self
+                    .input_queue
+                    .queued_user_messages
+                    .iter()
+                    .any(|message| message.protect_draft_on_recall))
+        {
+            self.add_warning_message(
+                "Save or clear your draft before editing a recovered message.".to_string(),
+            );
+            return true;
+        }
+        false
+    }
+
+    /// Restore local input only after replay, which can otherwise move interrupted queues into the draft.
+    pub(crate) fn restore_reconnected_input(
+        &mut self,
+        input: Option<ThreadInputState>,
+        confirmed_message_ids: &[String],
+    ) {
+        let running = self.turn_lifecycle.agent_turn_running;
+        let reconnect_pending = input.as_ref().is_some_and(|input| input.reconnect_pending);
+        if let Some(mut input) = input {
+            // Navigation can continue an unresolved recovery while new steers are in flight.
+            input.reconnect_pending |= input.has_unconfirmed_messages();
+            // Pending compact/review requests have no message receipt to reconcile.
+            input.recovered_queue |=
+                input.user_turn_pending_start && input.safety_buffering_prompt.is_none();
+            // Only an exact submission ID confirms receipt; missing or legacy history
+            // must never cause us to retry an already submitted message automatically.
+            if input.user_turn_pending_start
+                && let Some(prompt) = input.safety_buffering_prompt.take()
+            {
+                input.queued_user_messages.push_front(QueuedUserMessage {
+                    source: input.safety_buffering_source,
+                    delivery: if input.reconnect_pending {
+                        MessageDelivery::Unconfirmed(input.pending_user_message_client_id.take())
+                    } else {
+                        MessageDelivery::Unsent
+                    },
+                    ..QueuedUserMessage::from(prompt)
+                });
+                input
+                    .queued_user_message_history_records
+                    .push_front(UserMessageHistoryRecord::UserMessageText);
+                input.recovered_queue |= !input.reconnect_pending;
+            }
+            self.update_input_collaboration_mode(&mut input, /*has_resumed_mode*/ false);
+            self.restore_thread_input_state(
+                Some(input),
+                ThreadInputStateRestoreMode {
+                    preserve_in_flight_turn: false,
+                },
+            );
+        }
+        if reconnect_pending || self.input_queue.has_unconfirmed_messages() {
+            self.reconcile_recovered_messages(confirmed_message_ids);
+        }
+        self.warn_unconfirmed_input(reconnect_pending);
+        self.turn_lifecycle.restore_running(running, Instant::now());
+        self.update_task_running_state();
+    }
+
+    pub(crate) fn warn_unconfirmed_input(&mut self, reconnect_pending: bool) {
+        if reconnect_pending
+            && let Some(message) = self
+                .input_queue
+                .queued_user_messages
+                .iter()
+                .find(|message| {
+                    matches!(
+                        message.delivery,
+                        MessageDelivery::Unconfirmed(_) | MessageDelivery::HeldSteer { .. }
+                    )
+                })
+        {
+            let preview = user_message_preview_text(message, /*history_record*/ None);
+            let preview = if preview.trim().is_empty() {
+                "message with attachments".into()
+            } else {
+                crate::text_formatting::truncate_text(&preview, /*max_graphemes*/ 80)
+            };
+            let notice =
+                format!("Couldn't confirm whether “{preview}” was sent. It hasn't been resent.");
+            self.add_info_message(notice, /*hint*/ None);
+        }
+    }
+
+    pub(crate) fn reconcile_recovered_messages(&mut self, confirmed_message_ids: &[String]) {
+        super::user_messages::remove_confirmed_queued_messages(
+            &mut self.input_queue.queued_user_messages,
+            &mut self.input_queue.queued_user_message_history_records,
+            confirmed_message_ids,
+        );
+        self.refresh_pending_input_preview();
+    }
+
+    pub(crate) fn pause_unavailable_thread(&mut self) {
+        self.read_only_history = true;
+        // Displaced calls can still block native scrollback, including the disconnect error.
+        for call in self.transcript.mcp_calls.values() {
+            if let Some(group) = &call.group {
+                group.freeze_snapshot();
+            }
+        }
+        self.sync_context_window_visibility();
+        self.refresh_status_line();
+        if let Some(questions) = &mut self.bottom_pane.questions {
+            questions.delivery_enabled = false;
+        }
+        self.turn_lifecycle
+            .restore_running(/*running*/ false, Instant::now());
+        // Cached activity must not keep recovery commands blocked on an unavailable thread.
+        self.review.is_review_mode = false;
+        self.mcp_startup_status = None;
+        self.input_queue.recovered_queue |= !self.thread_stream_disconnected
+            || self.is_read_only_view()
+            || self.has_queued_question_answer()
+            || (self.input_queue.user_turn_pending_start && self.safety_buffering_prompt.is_none());
+        if self.input_queue.user_turn_pending_start
+            && let Some(prompt) = self.safety_buffering_prompt.take()
+        {
+            self.input_queue
+                .queued_user_messages
+                .push_front(QueuedUserMessage {
+                    source: self.safety_buffering_source,
+                    delivery: MessageDelivery::Unconfirmed(
+                        self.input_queue.pending_user_message_client_id.clone(),
+                    ),
+                    ..QueuedUserMessage::from(prompt)
+                });
+            self.input_queue
+                .queued_user_message_history_records
+                .push_front(UserMessageHistoryRecord::UserMessageText);
+        }
+        self.input_queue.user_turn_pending_start = false;
+        if self.thread_stream_disconnected {
+            for message in &mut self.input_queue.queued_user_messages {
+                message.protect_draft_on_recall = true;
+            }
+            for steer in &mut self.input_queue.pending_steers {
+                steer.needs_confirmation = true;
+            }
+            self.flush_answer_stream_with_separator();
+        }
+        self.update_task_running_state();
+        self.refresh_pending_input_preview();
     }
 
     pub(crate) fn pause_input_for_resume_handoff(&mut self) -> std::sync::Arc<()> {

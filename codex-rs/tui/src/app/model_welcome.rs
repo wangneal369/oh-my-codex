@@ -130,7 +130,6 @@ impl App {
             || (!automatic && !self.local_settings.tui.show_tooltips)
             || self.active_thread_id() != Some(id)
             || widget.thread_id() != Some(id)
-            || widget.thread_params_mode == crate::ThreadParamsMode::Cloud
             || widget.is_user_turn_pending_or_running()
             || store.try_lock().ok()?.active_turn_id().is_some()
             || self.thread_unavailable(id)
@@ -141,7 +140,6 @@ impl App {
             || widget.has_pending_protected_request()
             || permissions.contains_key(&id)
             || widget.initial_user_message.is_some()
-            || self.reconnect.offline
             || self.workspace_center_owns_input()
             || self.thread_ledger.current().transcript_view.has_active_interaction()
             || selection.borrow().view.has_active_interaction()

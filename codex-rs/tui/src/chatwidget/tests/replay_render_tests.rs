@@ -91,11 +91,7 @@ async fn hidden_cloud_reply_preserves_only_this_turns_committed_notification() {
                 intelligent_ui: None,
             },
         ));
-    local.replay_backend_thread_turns(
-        vec![turn],
-        ReplayKind::ThreadSnapshot,
-        &crate::AppServerTarget::Embedded,
-    );
+    local.replay_backend_thread_turns(vec![turn], ReplayKind::ThreadSnapshot);
     assert_eq!(notification(&mut local), "Legacy answer");
 
     let (mut chat, _, _, _) = make_chatwidget_manual_with_sender().await;

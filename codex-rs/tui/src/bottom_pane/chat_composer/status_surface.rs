@@ -74,7 +74,7 @@ impl ChatComposer {
             || self
                 .popups
                 .restricted_input_mode
-                .is_some_and(|mode| mode == RestrictedInputMode::Disconnected || mode.is_handoff())
+                .is_some_and(RestrictedInputMode::is_handoff)
         {
             if let Some((context, cycle)) = without_stop.rsplit_once(" · ")
                 && cycle.ends_with(" to cycle")

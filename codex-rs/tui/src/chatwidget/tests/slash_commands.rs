@@ -213,7 +213,7 @@ async fn queued_and_offline_dispatches_rank_the_next_slash_menu() {
         .set_composer_text("/config".into(), vec![], vec![]);
     chat.handle_restricted_key(
         KeyCode::Enter.into(),
-        crate::bottom_pane::RestrictedInputMode::Disconnected,
+        crate::bottom_pane::RestrictedInputMode::UnavailableThread,
     );
     chat.handle_key_event(KeyCode::Esc.into());
     let select = |chat: &mut ChatWidget, input: &str| {

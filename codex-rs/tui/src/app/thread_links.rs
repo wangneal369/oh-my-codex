@@ -87,22 +87,8 @@ pub(super) async fn open_thread(
         app.thread_ledger.linked_child = Arc::downgrade(child);
     }
     if app.thread_ledger.current_mut().root_thread_id() != Some(root) || thread_id == root {
-        // Keep the requested child on this stack until its cloud root has attached.
-        let control = if thread_id != root
-            && app.backend_registry.owner(root) == Some(app_server.backend_id())
-            && app_server.thread_params_mode() == crate::app_server_session::ThreadParamsMode::Cloud
-            && !app.thread_ledger.current_mut().chat_widget.fork_in_progress
-        {
-            app.apply_resume_picker_selection(
-                tui,
-                app_server,
-                SessionSelection::Resume(root_session),
-            )
-            .await?
-        } else {
-            app.select_agents_overview_thread(tui, app_server, root)
-                .await?
-        };
+        let _ = &root_session;
+        let control = app.select_agents_overview_thread(tui, app_server, root).await?;
         if !matches!(control, AppRunControl::Continue) {
             return Ok(control);
         }

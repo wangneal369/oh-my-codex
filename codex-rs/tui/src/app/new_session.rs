@@ -181,13 +181,6 @@ impl App {
             &self.loader_overrides,
             &config.config_layer_stack,
         );
-        if server.thread_params_mode() == crate::ThreadParamsMode::Cloud
-            && self.loader_overrides.user_config_profile.is_some()
-            && !self.has_model_flag()
-        {
-            // On a switch from Local, validate profile defaults against the Cloud catalog too.
-            choices.model = None;
-        }
         let managed = server.managed_new_thread_defaults();
         choices.apply_model_defaults(managed);
         choices.apply_tier_defaults(managed, defaults);
@@ -333,14 +326,9 @@ impl App {
             .unwrap_or(provider);
         let message = match warning {
             ModelListWarning::SourceChanged => {
-                let restart = match &self.thread_ledger.current().chat_widget.remote_connection {
-                    Some(connection) if connection.is_managed_daemon => {
-                        "Use /daemon → Restart background server to refresh /model."
-                    }
-                    Some(_) => "Restart the app server to refresh /model.",
-                    None => "Restart Codex to refresh /model.",
-                };
-                format!("{name} settings changed. The model list may be out of date. {restart}")
+                format!(
+                    "{name} settings changed. The model list may be out of date. Restart Codex to refresh /model."
+                )
             }
             ModelListWarning::Unavailable if switched => {
                 let model = self.thread_ledger.current().chat_widget.current_model();
@@ -366,7 +354,6 @@ impl App {
         if self.harness_overrides.model.is_none()
             && !server.model_upgrades_blocked
             && response.is_some_and(super::ModelWelcome::can_promote)
-            && server.thread_params_mode() == crate::ThreadParamsMode::Embedded
             && self.loader_overrides.user_config_profile.is_none()
             && server.backend_id() == self.selected_backend_id()
             && widget.has_chatgpt_account()
@@ -422,9 +409,8 @@ impl App {
     ) -> Result<(Config, LocalSettings, StartupLaunchChoices)> {
         let settings = self.backend_settings();
         let cwd = self.thread_ledger.current_mut().chat_widget.config_ref().cwd.to_path_buf();
-        self.load_new_session_config_from(app_server, &settings, cwd, /*cloud_switch*/ None)
-            .await?
-            .ok_or_else(|| color_eyre::eyre::eyre!("Only a Cloud switch can be canceled"))
+        self.load_new_session_config_from(app_server, &settings, cwd)
+            .await
     }
 
     pub(super) async fn load_new_session_config_from(
@@ -432,46 +418,17 @@ impl App {
         app_server: &AppServerSession,
         settings: &BackendSettings,
         cwd: PathBuf,
-        cloud_switch: Option<&mut tui::Tui>,
-    ) -> Result<Option<(Config, LocalSettings, StartupLaunchChoices)>> {
+    ) -> Result<(Config, LocalSettings, StartupLaunchChoices)> {
         self.ensure_provider_save_complete(app_server)?;
-        let defaults_cwd = match app_server.thread_params_mode() {
-            crate::app_server_session::ThreadParamsMode::Embedded => cwd.as_path(),
-            crate::app_server_session::ThreadParamsMode::Remote
-            | crate::app_server_session::ThreadParamsMode::Cloud => {
-                app_server.remote_cwd_override().unwrap_or(Path::new("."))
-            }
-        };
-        let refresh = self.rebuild_config_for_cwd_from(
-            &settings.config,
-            &settings.local_settings,
-            &settings.target,
-            cwd.clone(),
-        );
-        let load = async {
-            let defaults = crate::config_update::read_effective_config_if_supported(
-                app_server.request_handle(),
-                defaults_cwd,
-            )
-            .await?;
-            Ok::<_, color_eyre::eyre::Report>((defaults, refresh.await))
-        };
-        let Some((defaults, refreshed_config)) = if let Some(tui) = cloud_switch {
-            let events = tui.event_stream();
-            super::cloud_switch_wait::wait_for_cloud_switch(
-                self,
-                tui,
-                load,
-                events,
-                super::cloud_switch_wait::ClipboardHandoff::ContinueEditing,
-            )
-            .await
-        } else {
-            load.await.map(Some)
-        }?
-        else {
-            return Ok(None);
-        };
+        let defaults_cwd = cwd.as_path();
+        let refresh =
+            self.rebuild_config_for_cwd_from(&settings.config, &settings.local_settings, cwd.clone());
+        let defaults = crate::config_update::read_effective_config_if_supported(
+            app_server.request_handle(),
+            defaults_cwd,
+        )
+        .await?;
+        let refreshed_config = refresh.await;
         // Stage local preferences and permission carryover without changing the active task.
         let (mut config, local_settings) = match refreshed_config {
             Ok(config) => {
@@ -500,7 +457,7 @@ impl App {
             .new_session_execution(&mut config, app_server, &local_settings, defaults.as_ref())
             .await?;
         apply_new_session_permissions(&mut choices, projectless, &settings.runtime);
-        Ok(Some((config, local_settings, choices)))
+        Ok((config, local_settings, choices))
     }
 }
 

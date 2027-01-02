@@ -51,18 +51,8 @@ impl App {
         }
     }
 
-    pub(super) fn recover_voice_transport_error(
-        &mut self,
-        thread: ThreadId,
-        error: &color_eyre::Report,
-    ) -> bool {
-        self.backend_registry.owner(thread) == Some(self.selected_backend_id())
-            && self.recover_transport_error(error)
-    }
-
     pub(super) fn handle_realtime_start_result(&mut self, thread_id: ThreadId, result: Result<()>) {
         if let Err(error) = result
-            && !self.recover_voice_transport_error(thread_id, &error)
             && let Some(owner) = self.voice_widget_for_thread(thread_id)
         {
             owner.on_realtime_error(
@@ -153,7 +143,6 @@ impl App {
                 VoiceControl::Mute => owner.toggle_realtime_microphone(),
             }
         } else if matches!(control, VoiceControl::Toggle)
-            && !self.reconnect.offline
             && !self.archive_blocks_chat()
             && self.ensure_voice_account().await
         {
@@ -244,11 +233,6 @@ impl App {
     ) {
         app_server.task_search.cancel();
         let owner = app_server.backend_id();
-        if self.reconnect.cloud_resume.as_ref().is_some_and(|resume| {
-            resume.backend_id == owner && Some(owner.thread(resume.thread_id)) != destination
-        }) {
-            self.reconnect.cloud_resume = None;
-        }
         let thread_ids: Vec<_> = self
             .thread_ledger
             .channels
@@ -277,7 +261,6 @@ impl App {
             {
                 continue;
             }
-            self.cancel_cloud_inventory_refresh(app_server).await;
             let detached = if destination.is_some() {
                 self.unsubscribe_idle_thread(app_server, thread_id).await
             } else {

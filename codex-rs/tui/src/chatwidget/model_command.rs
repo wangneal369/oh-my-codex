@@ -151,12 +151,10 @@ impl ChatWidget {
     }
 
     pub(super) fn persistent_models(&self) -> impl Iterator<Item = &ModelPreset> {
-        self.model_catalog.models().iter().filter(move |model| {
-            crate::model_catalog::supports_persistent(model)
-                && (self.thread_params_mode != crate::ThreadParamsMode::Cloud
-                    || model.model_specialty.as_deref()
-                        != Some(omc_protocol::openai_models::MODEL_SPECIALTY_CYBER))
-        })
+        self.model_catalog
+            .models()
+            .iter()
+            .filter(|model| crate::model_catalog::supports_persistent(model))
     }
 
     pub(super) fn persistent_command_description(&self) -> Option<&'static str> {

@@ -400,11 +400,7 @@ async fn dot_reply_history_404_rechecks_room_access_before_revoking() -> Result<
         let mut app = make_test_app().await;
         app.config.chatgpt_base_url = http.uri();
         let token = seed_dot_login(&app);
-        let (mut server, rpc) = connect_with_stable_fixture_login(
-            token,
-            crate::app_server_session::ThreadParamsMode::Remote,
-        )
-        .await?;
+        let (mut server, rpc) = connect_with_stable_fixture_login(token).await?;
         let client = Client::connect(&app.config, &server.request_handle())
             .await
             .expect("connect with fixture login");
@@ -918,29 +914,6 @@ fn dot_header_sanitizes_display_and_copy_text() {
         "● Juniper room"
     );
 }
-#[tokio::test]
-async fn dot_reconnect_targets_parked_coding_thread() -> Result<()> {
-    let (mut app, mut events, _) = crate::app::tests::make_test_app_with_channels().await;
-    let coding_thread = ThreadId::new();
-    app.thread_ledger.current_mut().chat_widget.dot_room = Some("room".into());
-    assert_eq!(app.reconnect_thread_id(), None);
-    app.app_server_target = AppServerTarget::Cloud;
-    let mut tui = crate::tui::test_support::make_test_tui()?;
-    let mut server = crate::start_embedded_app_server_for_picker(&app.config).await?;
-    app.begin_reconnect();
-    app.reconnect_failed();
-    app.handle_tui_event(&mut tui, &mut server, TuiEvent::Key(KeyCode::Enter.into()))
-        .await?;
-    while let Ok(event) = events.try_recv() {
-        app.handle_event(&mut tui, &mut server, event).await?;
-    }
-    assert!(app.is_offline() && !app.reconnect.failed);
-
-    app.threads.dots.origin = Some(coding_thread);
-    assert_eq!(app.reconnect_thread_id(), Some(coding_thread));
-    assert_eq!(app.current_displayed_thread_id(), None);
-    Ok(())
-}
 
 #[tokio::test]
 async fn ctrl_slash_cycles_through_docked_agents_and_recovers_from_dot_open_failure() -> Result<()>
@@ -1081,12 +1054,11 @@ pub(super) async fn finish_dot_open(
 
 pub(crate) async fn connect_with_stable_fixture_login(
     token: String,
-    mode: crate::app_server_session::ThreadParamsMode,
 ) -> Result<(AppServerSession, AbortOnDropHandle<Result<()>>)> {
     use omc_app_server_protocol::GetAuthStatusResponse;
 
     let (client, mut commands, _events) =
-        omc_app_server_client::InProcessAppServerClient::channel(/*capacity*/ 8);
+        omc_app_server_client::AppServerClient::channel(/*capacity*/ 8);
     // Tests of room interactions need a stable login. Auth transitions are covered separately.
     let rpc = AbortOnDropHandle::new(tokio::spawn(async move {
         while let Some(command) = commands.recv().await {
@@ -1118,11 +1090,7 @@ pub(crate) async fn connect_with_stable_fixture_login(
         }
         Ok::<(), color_eyre::eyre::Report>(())
     }));
-    let server = AppServerSession::new(
-        crate::backend_id::BackendId::new(),
-        omc_app_server_client::AppServerClient::InProcess(client),
-        mode,
-    );
+    let server = AppServerSession::new(crate::backend_id::BackendId::new(), client);
     Ok((server, rpc))
 }
 
@@ -1176,11 +1144,7 @@ async fn deleted_dot_message_on_an_older_page_does_not_survive_reopening() -> Re
     app.config.chatgpt_base_url = http.uri();
     app.config.features.enable(Feature::TuiDots)?;
     let token = seed_dot_login(&app);
-    let (mut server, rpc) = connect_with_stable_fixture_login(
-        token,
-        crate::app_server_session::ThreadParamsMode::Remote,
-    )
-    .await?;
+    let (mut server, rpc) = connect_with_stable_fixture_login(token).await?;
     let client = Client::connect(&app.config, &server.request_handle())
         .await
         .expect("connect with fixture login");
@@ -2711,7 +2675,6 @@ async fn dot_status_stays_by_the_draft_and_background_updates_stay_out_of_histor
     assert_eq!(app.thread_ledger.current_mut().chat_widget.capture_thread_input_state(), input);
     assert_eq!(app.thread_ledger.current_mut().root_thread_id(), None);
     assert_eq!(app.threads.dots.origin, None);
-    assert_eq!(app.reconnect_thread_id(), None);
     let generation = app.threads.dots.room.as_ref().unwrap().generation;
 
     let batch = Batch {
@@ -3294,11 +3257,7 @@ async fn reconnect_retains_the_publication_identity_of_a_replaced_image() -> Res
     }
     app.config.chatgpt_base_url = http.uri();
     let token = seed_dot_login(&app);
-    let (mut server, rpc) = connect_with_stable_fixture_login(
-        token,
-        crate::app_server_session::ThreadParamsMode::Embedded,
-    )
-    .await?;
+    let (mut server, rpc) = connect_with_stable_fixture_login(token).await?;
     let client = Client::connect(&app.config, &server.request_handle())
         .await
         .expect("connect with fixture login");

@@ -122,10 +122,6 @@ impl App {
         }
         let owner = session.backend_id();
 
-        // Parked agents need their root's acknowledgment. Defer this sweep to ordinary navigation.
-        if self.agents_overview.cloud_rows.switching.strong_count() > 0 {
-            return;
-        }
         // Keep the newest idle root and its agents warm. Never evict active work.
         let mut idle = Vec::new();
         let mut agents = Vec::new();
@@ -138,7 +134,6 @@ impl App {
         };
         for (&key, parked) in &self.thread_ledger.parked_stores {
             if key == destination
-                || self.agents_overview.cloud_rows.contains(key)
                 || key.backend_id != owner
                 || self.thread_ledger.current_key() == Some(key)
                 || self
@@ -253,7 +248,6 @@ pub(super) struct BackendThreads {
     /// In-flight remote selections; confirmed settings live in each task's server snapshot.
     pub(super) pending_server_profiles: HashMap<ThreadId, PermissionProfileSelection>,
     pub(super) rename_errors: HashMap<ThreadKey, String>,
-    pub(super) pending_feedback: HashMap<ThreadKey, Vec<Box<dyn HistoryCell>>>,
     pub(super) renames:
         HashMap<ThreadKey, (super::RenameOrigin, crate::reactive::edits::Edits<String>)>,
     pub(super) sidebars: HashMap<Option<ThreadId>, sidebar::SidebarPane>,
@@ -293,13 +287,12 @@ impl App {
     ) {
         use super::app_server_event_targets::ServerNotificationThreadTarget;
         use super::app_server_event_targets::server_notification_thread_target;
-        self.observe_cloud_row(owner, event);
         if self.thread_ledger.parked_stores.is_empty() {
             return;
         }
         let notification = match event {
             AppServerEvent::ServerNotification(n) => n.as_ref(),
-            AppServerEvent::Lagged { .. } | AppServerEvent::Disconnected { .. } => {
+            AppServerEvent::Lagged { .. } => {
                 self.thread_ledger
                     .forget_parked_stores(owner, &mut self.threads.agents);
                 self.invalidate_parked_views(owner);
@@ -348,13 +341,10 @@ impl App {
                 notification,
                 ServerNotification::ThreadArchived(_) | ServerNotification::ThreadDeleted(_)
             );
-        let mut live = std::borrow::Cow::Borrowed(notification);
+        let live = std::borrow::Cow::Borrowed(notification);
         if affects_stream && let Some(parked) = self.thread_ledger.parked_stores.get(&key) {
             let store = parked.store.lock().await;
             if store.replays_discarded_fragment(notification) {
-                return;
-            }
-            if store.preloaded && store.repeats_cloud_history(live.to_mut()) {
                 return;
             }
         }

@@ -38,7 +38,7 @@ async fn remote_windows_agent_permission_uses_server_selection() {
 }
 
 #[tokio::test]
-async fn diff_profile_requires_a_matching_local_daemon_workspace() {
+async fn diff_profile_is_none_for_embedded_sessions() {
     use crate::branch_summary::PullRequestLookup;
 
     let (mut chat, _rx, _ops) = make_chatwidget_manual(/*model_override*/ None).await;
@@ -48,70 +48,14 @@ async fn diff_profile_requires_a_matching_local_daemon_workspace() {
     ))
     .unwrap();
     let cwd = chat.session_cwd().clone();
-    let mut environments = [omc_app_server_protocol::ThreadEnvironment {
+    let environments = [omc_app_server_protocol::ThreadEnvironment {
         environment_id: omc_exec_server::LOCAL_ENVIRONMENT_ID.into(),
         cwd: cwd.clone().into(),
-        runtime_workspace_roots: vec![cwd.clone().into()],
+        runtime_workspace_roots: vec![cwd.into()],
     }];
     chat.default_environment_cwd = crate::session_state::default_environment_cwd(&environments);
     assert_eq!(chat.diff_permission_profile(), None);
-
-    chat.remote_connection = Some(crate::status::remote_connection::RemoteConnectionStatus {
-        address: "local".into(),
-        version: None,
-        is_local_daemon: true,
-        is_managed_daemon: false,
-    });
-    chat.thread_settings_confirmed = false;
-    assert_eq!(chat.diff_permission_profile(), None);
-    chat.thread_settings_confirmed = true;
-    assert_eq!(chat.diff_permission_profile().as_deref(), Some("project"));
-    assert_eq!(
-        chat.pull_request_lookup(),
-        PullRequestLookup::Profile("project".into())
-    );
-
-    environments[0]
-        .runtime_workspace_roots
-        .push(cwd.join("nested").unwrap().into());
-    chat.default_environment_cwd = crate::session_state::default_environment_cwd(&environments);
-    assert_eq!(chat.diff_permission_profile(), None);
-
-    environments[0].runtime_workspace_roots.pop();
-    environments[0].environment_id = "remote".into();
-    chat.default_environment_cwd = crate::session_state::default_environment_cwd(&environments);
-    assert_eq!(chat.diff_permission_profile(), None);
     assert_eq!(chat.pull_request_lookup(), PullRequestLookup::DaemonDefault);
-    environments[0].environment_id = omc_exec_server::LOCAL_ENVIRONMENT_ID.into();
-    chat.default_environment_cwd = crate::session_state::default_environment_cwd(&environments);
-    chat.config.config_layer_stack = omc_config::ConfigLayerStack::new(
-        vec![omc_config::ConfigLayerEntry::new(
-            omc_config::ConfigLayerSource::SessionFlags,
-            toml::from_str(
-                r#"[permissions.project.filesystem]
-":root" = "read""#,
-            )
-            .unwrap(),
-        )],
-        Default::default(),
-        Default::default(),
-    )
-    .unwrap();
-    assert_eq!(chat.diff_permission_profile(), None);
-    assert_eq!(chat.pull_request_lookup(), PullRequestLookup::DaemonDefault);
-
-    chat.config.config_layer_stack = requirements_stack(Default::default());
-    chat.set_permission_profile_from_session_snapshot(PermissionProfileSnapshot::legacy(
-        PermissionProfile::Disabled,
-    ))
-    .unwrap();
-    assert_eq!(
-        chat.pull_request_lookup(),
-        PullRequestLookup::Profile(":danger-full-access".into())
-    );
-    chat.config.config_layer_stack =
-        requirements_stack(toml::from_str("[application.network]\nenabled = true").unwrap());
-    assert_eq!(chat.pull_request_lookup(), PullRequestLookup::Skip);
 }
 
 #[tokio::test]

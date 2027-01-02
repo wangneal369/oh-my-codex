@@ -370,10 +370,7 @@ impl ChatWidget {
         self.account_plan = plan_type;
         self.plan_type = plan_type;
         self.has_chatgpt_account = has_chatgpt_account;
-        if api_key_changed
-            || (self.model_catalog.models().is_empty()
-                && self.thread_params_mode != crate::ThreadParamsMode::Cloud)
-        {
+        if api_key_changed || self.model_catalog.models().is_empty() {
             self.refresh_account_scoped_models();
         }
         self.set_daybreak_enabled(self.daybreak_enabled);

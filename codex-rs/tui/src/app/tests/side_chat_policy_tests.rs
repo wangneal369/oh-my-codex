@@ -396,8 +396,7 @@ async fn fork_saved_chat(
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_parked_side_chat_finishes_on_its_original_backend() -> Result<()> {
-    check_background_side_chat(SideDeparture::Parent).await?;
-    check_background_side_chat(SideDeparture::ParkedFork).await
+    check_background_side_chat(SideDeparture::Parent).await
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -406,28 +405,19 @@ async fn a_lagged_side_chat_buffers_updates_without_changing_the_detached_editor
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn a_side_history_page_survives_another_backends_reconnect() -> Result<()> {
-    check_background_side_chat(SideDeparture::Reconnected).await
-}
-
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn leaving_a_selected_side_for_another_root_preserves_its_editor() -> Result<()> {
     check_background_side_chat(SideDeparture::Child).await
 }
 
 enum SideDeparture {
-    ParkedFork,
     Parent,
     Child,
     Lagged,
-    Reconnected,
 }
 
 async fn check_background_side_chat(departure: SideDeparture) -> Result<()> {
     use crate::app::backend_sessions::BackendSessions;
 
-    let parked = matches!(departure, SideDeparture::ParkedFork);
-    let reconnected = matches!(departure, SideDeparture::Reconnected);
     let lagged = matches!(departure, SideDeparture::Lagged);
     let (mut app, mut events, _ops) = make_test_app_with_channels().await;
     let mut tui = crate::tui::test_support::make_test_tui()?;
@@ -446,10 +436,6 @@ async fn check_background_side_chat(departure: SideDeparture) -> Result<()> {
     app.enqueue_primary_thread_session(started.session, started.turns)
         .await?;
     enable_side_retention(&mut app)?;
-    if reconnected {
-        // Fork in inline mode for a temporary child with no persisted history.
-        tui.set_owned_screen(/*owned*/ false)?;
-    }
     Box::pin(app.handle_start_side(
         &mut tui,
         &mut source,
@@ -462,36 +448,12 @@ async fn check_background_side_chat(departure: SideDeparture) -> Result<()> {
         let event = time::timeout(Duration::from_secs(5), events.recv())
             .await?
             .expect("side creation");
-        if parked && matches!(event, AppEvent::SideCreated { .. }) {
-            app.bind_test_backend(other_owner);
-            let mut old = source.request_view();
-            app.install_reconnected_session(&mut old, source, /*archived_thread*/ None)
-                .await;
-            source = old;
-            app.bind_test_backend(owner);
-            app.recover_parked_fork(parent).await;
-            boxed_future!(app.handle_event(&mut tui, &mut source, event)).await?;
-            let child = app.side_thread_for_parent(parent).expect("recovered side");
-            assert_eq!(app.active_thread_id(), Some(parent));
-            assert!(app.should_attach_live_thread_for_selection(child));
-            app.step_sidebar_tab(&mut tui, &mut source, /*step*/ 1)
-                .await?;
-            assert!(!app.should_attach_live_thread_for_selection(child));
-            break;
-        }
         boxed_future!(app.handle_event(&mut tui, &mut source, event)).await?;
     }
     let child = app.side_thread_for_parent(parent).unwrap();
     drain_app_events(&mut app, &mut tui, &mut source, &mut events).await?;
     app.thread_ledger.current_mut().chat_widget.insert_str("side draft");
     let original = app.thread_ledger.current_mut().chat_widget.event_sender().clone();
-    if reconnected {
-        assert_eq!(
-            app.thread_ledger.side_threads[&child].storage,
-            SideChatStorage::Temporary
-        );
-        tui.set_owned_screen(/*owned*/ true)?;
-    }
     // Give the short side transcript an older cursor and hold its reply across the switch.
     let history = omc_app_server_protocol::ThreadRevertResponse {
         thread: source.thread_read(child, /*include_turns*/ false).await?,
@@ -536,30 +498,14 @@ async fn check_background_side_chat(departure: SideDeparture) -> Result<()> {
         cwd: None,
         history_mode: None,
     };
-    let mut backends = BackendSessions::from_initial(source, vec![other]);
+    let mut backends = BackendSessions::new(source);
+    backends.insert(other);
     backends
         .settings
         .insert(other_owner, app.backend_settings());
     app.resume_backend_session(&mut tui, &mut backends, target(other_owner, destination))
         .await?;
     assert_eq!(app.current_displayed_thread_id(), Some(destination));
-    let callback = |text: &str| {
-        original.send(AppEvent::InsertHistoryCell(Box::new(
-            crate::history_cell::PlainHistoryCell::new(vec![text.to_owned().into()]),
-        )));
-    };
-    if reconnected {
-        callback("Queued side callback");
-        app.rotate_event_receiver(&mut events);
-        let view = app.thread_ledger.get(owner.thread(child)).unwrap();
-        assert!(view.chat_widget.is_agent_turn_running());
-        app.thread_ledger.channels[&child]
-            .store
-            .lock()
-            .await
-            .capacity = 1;
-        callback("Late side callback");
-    }
     let slot = backends.slot(owner).unwrap();
     let source = backends.session_at(slot);
     let gap = lagged.then_some(AppServerEvent::Lagged { skipped: 1 });
@@ -584,9 +530,7 @@ async fn check_background_side_chat(departure: SideDeparture) -> Result<()> {
         .await;
     }
     let source = backends.session_at_mut(slot);
-    app.reconnect.offline = reconnected;
     Box::pin(app.handle_event(&mut tui, source, page)).await?;
-    app.reconnect.offline = false;
     assert!(source.pending_older_history_cursor(child).is_none());
     if lagged {
         assert!(source.take_deferred_history_page(child).is_none());
@@ -633,16 +577,6 @@ async fn check_background_side_chat(departure: SideDeparture) -> Result<()> {
     assert_eq!(app.current_displayed_thread_id(), Some(child));
     assert_eq!(answers(app.thread_ledger.current(), "Side answer"), 1);
     assert_eq!(app.thread_ledger.current_mut().chat_widget.view_id(), original.view_id());
-    if reconnected {
-        let callbacks = app
-            .thread_ledger.current_mut().transcript_cells
-            .iter()
-            .flat_map(|cell| cell.raw_lines())
-            .map(|line| line.to_string())
-            .filter(|line| line.contains("side callback"))
-            .collect::<Vec<_>>();
-        assert_eq!(callbacks, ["Queued side callback", "Late side callback"]);
-    }
     assert_eq!(answers(app.thread_ledger.current(), "Earlier side reply"), 1);
     assert!(!source.has_older_history(child));
     assert_eq!(app.thread_ledger.current_mut().chat_widget.composer_text_with_pending(), "side draft");

@@ -42,41 +42,27 @@ fn error_notification(
 
 #[tokio::test]
 async fn misalignment_continuation_requires_current_review_and_submits_once() -> Result<()> {
-    for (reject, preserve, daybreak, rollout_enabled, has_chatgpt_account, server_owned) in [
-        (false, false, false, true, true, false),
-        (false, true, true, true, true, false),
-        (true, false, false, true, true, false),
-        (false, false, false, false, true, false),
-        (false, true, true, false, true, false),
+    for (reject, preserve, daybreak, rollout_enabled, has_chatgpt_account) in [
+        (false, false, false, true, true),
+        (false, true, true, true, true),
+        (true, false, false, true, true),
+        (false, false, false, false, true),
+        (false, true, true, false, true),
         // Continuations submit directly rather than via the normal turn-start path.
-        (false, false, false, true, false, false),
-        (false, true, true, true, false, false),
-        // Server-owned continuations preserve the acknowledgement without local overrides.
-        (false, false, false, true, true, true),
+        (false, false, false, true, false),
+        (false, true, true, true, false),
     ] {
         let (mut app, mut rx, _) = make_test_app_with_channels().await;
         app.thread_ledger.current_mut().chat_widget
             .set_feature_enabled(Feature::CliDaybreak, rollout_enabled);
         app.thread_ledger.current_mut().chat_widget
             .set_feature_enabled(Feature::ApiKeyCyberAccessPrograms, !has_chatgpt_account);
-        let (mut server, requests, proxy) = if server_owned {
-            start_recording_app_server_with_history(
-                &app.config,
-                HistoryCapabilities::Current,
-                /*blocked_thread_list*/ None,
-                /*failed_thread_name*/ None,
-                crate::app_server_session::ThreadParamsMode::Cloud,
-                omc_config::LoaderOverrides::without_managed_config_for_tests(),
-            )
-            .await?
-        } else {
-            start_recording_app_server(
-                &app.config,
-                /*blocked_thread_list*/ None,
-                /*failed_thread_name*/ None,
-            )
-            .await?
-        };
+        let (mut server, requests, proxy) = start_recording_app_server(
+            &app.config,
+            /*blocked_thread_list*/ None,
+            /*failed_thread_name*/ None,
+        )
+        .await?;
         let mut session = if reject {
             test_thread_session(ThreadId::new(), app.config.cwd.to_path_buf())
         } else {
@@ -254,9 +240,9 @@ async fn misalignment_continuation_requires_current_review_and_submits_once() ->
             params,
             omc_app_server_protocol::TurnStartParams {
                 thread_id: thread_id.to_string(),
-                approval_policy: (!server_owned).then_some(AskForApproval::OnRequest),
+                approval_policy: Some(AskForApproval::OnRequest),
                 approvals_reviewer: None,
-                sandbox_policy: (!server_owned && !preserve).then(|| config
+                sandbox_policy: (!preserve).then(|| config
                     .permissions
                     .effective_permission_profile()
                     .to_legacy_sandbox_policy(config.cwd.as_path())

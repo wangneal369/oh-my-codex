@@ -695,7 +695,6 @@ async fn live_center_columns() {
     let current = ThreadId::from_u128(/*value*/ 42);
     app.bind_task_root(current);
     let cloud = crate::backend_id::BackendId::new();
-    app.backend_registry = crate::app::backend_registry::BackendRegistry::new([cloud].into());
     assert!(app.backend_registry.observe(cloud, current));
     assert!(
         app.backend_registry
@@ -764,11 +763,11 @@ async fn live_center_columns() {
         .insert(ThreadId::from_u128(/*value*/ 47));
     let mut view = app.agents_overview_view(threads, Some(current));
     let narrow = screen(&view, /*width*/ 50, /*height*/ 24);
-    assert!(narrow.contains("● Error: ☁️  Failed task"));
+    assert!(narrow.contains("● Error: Failed task"));
     assert!(
         narrow
             .lines()
-            .any(|line| { line.contains("☁️  A longer task title") && line.contains('…') })
+            .any(|line| { line.contains("A longer task title") && line.contains('…') })
     );
     insta::assert_snapshot!(screen(&view, /*width*/ 160, /*height*/ 22));
     view.pinned_thread_ranks.clear();
@@ -1498,21 +1497,11 @@ async fn live_center_fixed_shortcuts_yield_to_configured_actions() {
             assert!(!screen(&view, /*width*/ 100, /*height*/ 24).contains("enter open"));
             view.handle_key_event(KeyCode::Char('?').into());
             assert!(!screen(&view, /*width*/ 100, /*height*/ 24).contains("enter open"));
-            app.agents_overview
-                .view_state
-                .lock()
-                .unwrap()
-                .server_version_notice = Some("Version notice".into());
             assert!(screen(&view, /*width*/ 100, /*height*/ 24).contains("f9 back"));
             view.handle_key_event(KeyCode::Esc.into());
             assert!(screen(&view, /*width*/ 100, /*height*/ 24).contains("Task shortcuts"));
             view.handle_key_event(KeyCode::F(9).into());
             assert!(!screen(&view, /*width*/ 100, /*height*/ 24).contains("Task shortcuts"));
-            app.agents_overview
-                .view_state
-                .lock()
-                .unwrap()
-                .server_version_notice = None;
             view.handle_key_event(KeyCode::Char('/').into());
             assert!(!screen(&view, /*width*/ 100, /*height*/ 24).contains("enter open"));
             assert_matches!(rx.try_recv(), Ok(AppEvent::SearchAgentsOverview(..)));

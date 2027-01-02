@@ -15,8 +15,7 @@ impl ChatWidget {
     // A fresh Cloud thread has no replay history, but each reply can still
     // refer to a different computer. Never reuse another item's controller.
     pub(super) fn uses_cloud_stream_keys(&self) -> bool {
-        self.thread_params_mode == crate::ThreadParamsMode::Cloud
-            || self.transcript.replayed_cloud_text.is_some()
+        self.transcript.replayed_cloud_text.is_some()
     }
 
     fn on_keyed_agent_message_delta(&mut self, key: (String, String), delta: String) {
@@ -38,7 +37,6 @@ impl ChatWidget {
     pub(crate) fn apply_parked_notification(&mut self, notification: ServerNotification) -> bool {
         // A parked stream retains rendered rows while another backend owns the screen.
         let links = crate::markdown_render::preferences::DocumentLinks::for_session(
-            self.thread_params_mode,
             self.local_settings.workspace_enabled(&self.config),
         );
         crate::markdown_render::preferences::with_document_links(links, || {
@@ -790,13 +788,7 @@ impl ChatWidget {
                     return;
                 }
                 let key = (notification.turn_id, id);
-                if self.thread_params_mode == crate::ThreadParamsMode::Cloud
-                    && let Some(environment) = file_environment
-                {
-                    self.transcript
-                        .file_environment(key.clone())
-                        .get_or_init(|| environment);
-                }
+                let _ = file_environment;
                 if text.is_empty() {
                     return;
                 }

@@ -2,7 +2,6 @@
 //! Exercise gateway sign-in over the app-server protocol and snapshot the device prompt.
 
 use crate::app_server_session::AppServerSession;
-use crate::app_server_session::ThreadParamsMode;
 use crate::backend_id::BackendId;
 use crate::resume_picker::SessionSelection;
 use crate::resume_picker::SessionTarget;
@@ -199,7 +198,7 @@ async fn gateway_session(
     let messages = Arc::new(Mutex::new(Vec::new()));
     let recorded = Arc::clone(&messages);
     let (client, mut commands, events_tx) =
-        omc_app_server_client::InProcessAppServerClient::channel(/*capacity*/ 8);
+        omc_app_server_client::AppServerClient::channel(/*capacity*/ 8);
     tokio::spawn(async move {
         while let Some(command) = commands.recv().await {
             match command {
@@ -276,11 +275,7 @@ async fn gateway_session(
         }
     });
     Ok((
-        AppServerSession::new(
-            BackendId::new(),
-            omc_app_server_client::AppServerClient::InProcess(client),
-            ThreadParamsMode::Embedded,
-        ),
+        AppServerSession::new(BackendId::new(), client),
         ScriptedGateway { messages },
     ))
 }

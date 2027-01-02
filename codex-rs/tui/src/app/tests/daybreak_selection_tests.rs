@@ -89,7 +89,6 @@ async fn daybreak_command_persists_and_confirms_each_selection() -> Result<()> {
         server.request_handle(),
         &app.local_settings,
         enabled_config.clone(),
-        crate::app_server_session::ThreadParamsMode::Embedded,
         /*remote_cwd_override*/ None,
         server.thread_tool_transport(),
         crate::app_server_session::StartupLaunchChoices::default(),

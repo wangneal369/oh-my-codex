@@ -378,9 +378,7 @@ impl App {
         let side_threads = &self.thread_ledger.side_threads;
         let parked_stores = &self.thread_ledger.parked_stores;
         self.thread_ledger.views.retain(|key, view| {
-            if *key == selected
-                || (keep_subscribed_views && view.chat_widget.cloud_connection_pending())
-            {
+            if *key == selected {
                 return true;
             }
             if keep_subscribed_views

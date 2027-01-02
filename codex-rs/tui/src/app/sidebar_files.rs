@@ -2,7 +2,6 @@
 
 use super::thread_events::ThreadBufferedEvent;
 use super::*;
-use crate::app_server_session::ThreadParamsMode;
 use crate::markdown_render::FileLink;
 use crate::sidebar_chooser::FileRow;
 use crate::terminal_hyperlinks::ReaderLink;
@@ -315,8 +314,7 @@ impl App {
         parent: ThreadId,
     ) {
         // Until replay finishes, the rendered cells can still belong to the previous thread.
-        if server.thread_params_mode() == ThreadParamsMode::Cloud
-            || self.pending_thread_switch_resets != 0
+        if self.pending_thread_switch_resets != 0
             || self.current_displayed_thread_id() != Some(parent)
         {
             return;
@@ -335,8 +333,7 @@ impl App {
                 .as_ref()
                 .filter(|environment| environment.is_server_local)
                 .and_then(|environment| environment.path.to_inferred_path_uri());
-            let inspect_local_paths =
-                server.thread_params_mode() == ThreadParamsMode::Embedded && cwd.is_some();
+            let inspect_local_paths = cwd.is_some();
             for event in store.buffer.iter().rev() {
                 if let ThreadBufferedEvent::Notification(event) = event
                     && let ServerNotification::ItemCompleted(item) = event.as_ref()

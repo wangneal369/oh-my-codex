@@ -155,10 +155,6 @@ pub(crate) async fn handle_event_during_device_login(
         };
     }
     match event {
-        AppServerEvent::Disconnected { message } => Err(io::Error::new(
-            io::ErrorKind::ConnectionAborted,
-            color_eyre::eyre::eyre!(message).wrap_err(crate::onboarding::SETUP_CONNECTION_LOST),
-        )),
         AppServerEvent::Lagged { .. } => Err(io::Error::other(
             "Lost the gateway sign-in result. Restart Codex to check the connection.",
         )),

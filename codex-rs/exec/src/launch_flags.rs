@@ -47,9 +47,7 @@ impl Cli {
             .and_then(|options| options.web_search.as_ref())
             .or(self.prompt_options.web_search.as_ref())
             .cloned();
-        if self.cloud.enabled
-            || matches!(self.command, Some(Command::Review(_)))
-        {
+        if matches!(self.command, Some(Command::Review(_))) {
             anyhow::ensure!(
                 web_search.is_none(),
                 "--web-search requires a local exec prompt, resume, or fork"
@@ -76,7 +74,7 @@ impl Cli {
     pub(crate) fn apply_launch_flags(&mut self) -> anyhow::Result<()> {
         self.apply_prompt_options()?;
         let requested = self.launch_flags.subagents || self.launch_flags.no_subagents;
-        if self.command.is_some() || self.cloud.enabled {
+        if self.command.is_some() {
             anyhow::ensure!(
                 !requested,
                 "--subagents and --no-subagents require a fresh local exec prompt"

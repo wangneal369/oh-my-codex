@@ -184,16 +184,8 @@ impl App {
         if let AppEvent::InsertHistoryCell(cell) = &mut *event {
             if key.backend_id == server.backend_id() {
                 self.prepare_collab_history(server, cell.as_mut());
-                self.link_viewed_image(cell.as_mut(), self.app_server_target.thread_params_mode());
-            } else if let Some(view) = self.thread_ledger.get(key)
-                && let Some(parked) = &view.parked
-            {
-                let origin = match parked {
-                    ParkedView::Root(root) => root.target().thread_params_mode(),
-                    ParkedView::Agent => view.chat_widget.thread_params_mode,
-                };
-                self.link_viewed_image(cell.as_mut(), origin);
             }
+            self.link_viewed_image(cell.as_mut());
         }
         self.thread_ledger
             .get_including_voice_mut(key, &mut self.background_voice)?
@@ -280,7 +272,6 @@ impl ThreadView {
             }
             AppEvent::ConsolidateAgentMessage { .. }
             | AppEvent::ConsolidateProposedPlan(_)
-            | AppEvent::DiscardCloudFragment { .. }
             | AppEvent::CorrectFlushedAgentMessage { .. } => {
                 let cwd = self.chat_widget.config_ref().cwd.clone();
                 if self.apply_stream_event(&mut output, event, &cwd).finalizes {
@@ -429,8 +420,6 @@ impl ThreadView {
             | AppEvent::FetchModels { .. }
             | AppEvent::ModelsLoaded { .. }
             | AppEvent::ApiKeyCompatModelsLoaded { .. }
-            | AppEvent::RefreshCloudSkillPicker
-            | AppEvent::RefreshCloudPluginPicker
             | AppEvent::RefreshPluginMentions
             | AppEvent::PluginMentionsLoaded { .. }
             | AppEvent::FetchInstalledConnectorMentions { .. }

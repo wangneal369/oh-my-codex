@@ -7,7 +7,6 @@ use crate::chatwidget::ChatWidget;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum RealtimeFailureCause {
-    AppServerDisconnect,
     AppServerRequest,
     AudioControls,
     AudioDevices,

@@ -29,12 +29,8 @@ use omc_utils_path_uri::PathUri;
 use color_eyre::eyre::Result;
 use color_eyre::eyre::WrapErr;
 use serde::de::DeserializeOwned;
-use serde_json::json;
 use tokio::io::AsyncReadExt;
 use uuid::Uuid;
-
-mod cloud_preview;
-pub(crate) use cloud_preview::ResolvedDocument;
 
 // The socket client accepts 128 MiB messages. Reserve 1 KiB for the JSON-RPC
 // envelope, then allow three source bytes per four base64 characters.
@@ -205,7 +201,6 @@ impl AppServerSession {
                     request_id,
                     params: FsGetMetadataParams { path },
                 },
-                || json!({ "path": path.as_str() }),
             )
             .await;
         // Older servers may lack the method or omit sizeBytes.
@@ -324,9 +319,7 @@ impl AppServerSession {
     }
 
     pub(crate) fn supports_document_previews(&self) -> bool {
-        self.thread_params_mode() != super::ThreadParamsMode::Cloud
-            && self.app_server_platform_family() != Some("windows")
-            && (self.uses_remote_workspace() || !cfg!(windows))
+        self.app_server_platform_family() != Some("windows") && !cfg!(windows)
     }
 
     pub(crate) fn preview_text(bytes: Vec<u8>) -> Result<String> {
@@ -375,7 +368,6 @@ impl AppServerFileSystem {
                     recursive: Some(true),
                 },
             },
-            || json!({ "path": path.as_str(), "recursive": true }),
         )
         .await
         .map(drop)
@@ -397,7 +389,6 @@ impl AppServerFileSystem {
                     data_base64: data_base64.clone(),
                 },
             },
-            || json!({ "path": path.as_str(), "dataBase64": data_base64 }),
         )
         .await
         .map(drop)
@@ -412,7 +403,6 @@ impl AppServerFileSystem {
                     request_id,
                     params: FsReadFileParams { path },
                 },
-                || json!({ "path": path.as_str() }),
             )
             .await?;
         STANDARD
@@ -432,7 +422,6 @@ impl AppServerFileSystem {
                     force: None,
                 },
             },
-            || json!({ "path": path.as_str() }),
         )
         .await
         .map(drop)
@@ -472,11 +461,8 @@ impl AppServerFileSystem {
         method: &str,
         path: &AppServerPath,
         local_request: impl FnOnce(RequestId, AbsolutePathBuf) -> ClientRequest,
-        remote_params: impl FnOnce() -> serde_json::Value,
     ) -> Result<T> {
         let request_id = RequestId::String(format!("tui-fs-{}", Uuid::new_v4()));
-        let _ = remote_params;
-        let AppServerRequestHandle::InProcess(_) = &self.request_handle;
         let path = AbsolutePathBuf::from_absolute_path_checked(path.as_str())
             .wrap_err_with(|| format!("invalid local app-server fs path {path}"))?;
         self.request_handle

@@ -203,26 +203,7 @@ impl AppServerSession {
             included_thread_ids: None,
             excluded_thread_ids: None,
         };
-        if matches!(self.request_handle, AppServerRequestHandle::InProcess(_)) {
-            return Ok(Some(query));
-        }
-        // Older local daemons can silently ignore unknown fields. Require the
-        // validation error for these incompatible filters before using them.
-        let probe = ThreadListParams {
-            parent_thread_id: query.attached_to_thread_id.clone(),
-            limit: Some(1),
-            ..query.clone()
-        };
-        let Err(err) = self.thread_list(probe).await else {
-            return Ok(None);
-        };
-        let Some(TypedRequestError::Server { source, .. }) = err.downcast_ref() else {
-            return Err(err);
-        };
-        Ok((source.code == JSONRPC_INVALID_REQUEST
-            && source.message
-                == "attachedToThreadId cannot be combined with parentThreadId or ancestorThreadId")
-            .then_some(query))
+        Ok(Some(query))
     }
 
     pub(crate) async fn list_saved_side_chats(

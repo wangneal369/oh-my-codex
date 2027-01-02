@@ -89,16 +89,7 @@ impl ChatWidget {
     }
 
     pub(crate) fn keymap_contexts(&self) -> crate::keymap::KeymapContextSet {
-        let mut contexts = self.bottom_pane.keymap_contexts();
-        if let Some((cycle, choose_environment)) = self.visible_new_backend_control() {
-            if cycle.is_some() {
-                contexts = contexts.with_backend_cycling();
-            }
-            if choose_environment.is_some() {
-                contexts = contexts.with_cloud_environment_selection();
-            }
-        }
-        contexts
+        self.bottom_pane.keymap_contexts()
     }
 
     pub(crate) fn set_key_chord_pending(&mut self, pending: bool) {
@@ -160,41 +151,88 @@ impl ChatWidget {
         self.handle_key_event_with_activation_key(key_event, /*activation_key*/ None)
     }
 
-    pub(crate) fn set_new_backend_control(
+    pub(crate) fn set_composer_restricted_input_mode(
         &mut self,
-        label: Option<String>,
-        cloud_environment_name: Option<String>,
+        mode: Option<crate::bottom_pane::RestrictedInputMode>,
     ) {
-        if self.new_backend_label != label || self.cloud_environment_name != cloud_environment_name
-        {
-            self.new_backend_label = label;
-            self.cloud_environment_name = cloud_environment_name;
-            self.request_redraw();
+        self.bottom_pane.set_composer_restricted_input_mode(mode);
+    }
+
+    pub(crate) fn handle_restricted_key(
+        &mut self,
+        key: KeyEvent,
+        mode: crate::bottom_pane::RestrictedInputMode,
+    ) -> KeyEventAction {
+        if self.is_read_only_view() {
+            return KeyEventAction::None;
         }
-    }
-
-    pub(crate) fn can_choose_new_backend(&self) -> bool {
-        !self.blocks_direct_input
-            && !self.is_user_turn_pending_or_running()
-            && self.last_turn_id().is_none()
-            && !self.input_queue.has_queued_follow_up_messages()
-            && self.input_queue.startup_submission.is_none()
-            && self.initial_user_message.is_none()
-    }
-
-    pub(super) fn visible_new_backend_control(&self) -> Option<(Option<&str>, Option<&str>)> {
-        let cycle = self.new_backend_label.as_deref();
-        let environment = self.cloud_environment_name.as_deref();
-        ((cycle.is_some() || environment.is_some())
-            && self.can_choose_new_backend()
-            && self.bottom_pane.no_modal_or_popup_active()
-            && !self.fork_in_progress
-            && !self.shortcut_overlay_visible()
-            && !self.quick_dial_menu
-            && self.safety_recourse.is_none()
-            && !self.has_provider_error()
-            && matches!(self.external_editor_state, ExternalEditorState::Closed))
-        .then_some((cycle, environment))
+        if mode.is_handoff() {
+            // Buffered typing also belongs to the draft. Queue the usual quit only when
+            // Ctrl+D has no draft or active input surface to edit.
+            if Self::is_ctrl_d_press(key)
+                && self.composer_is_empty()
+                && self.bottom_pane.no_modal_or_popup_active()
+                && self.on_ctrl_d()
+            {
+                return KeyEventAction::None;
+            }
+            let protected = self.startup_submission_has_protected_input()
+                || self.blocks_direct_input
+                || !self.bottom_pane.composer_input_enabled();
+            let composer = &self.bottom_pane.keymap().composer;
+            if protected && (composer.undo.is_pressed(key) || composer.redo.is_pressed(key)) {
+                return KeyEventAction::None;
+            }
+            let context = ClipboardPasteContext::DraftHandoff;
+            if !protected
+                && let Some(action) = self.image_paste_key_action(key, context)
+            {
+                return action;
+            }
+            self.bottom_pane.handle_draft_handoff_key(key);
+            self.refresh_startup_recovery();
+            return KeyEventAction::None;
+        }
+        let had_startup_submission = self.input_queue.startup_submission.is_some();
+        let startup_key_handled = had_startup_submission
+            && !self.startup_submission_has_protected_input()
+            && (key.code == KeyCode::Null || self.handle_startup_submission_key(key));
+        if startup_key_handled {
+            return KeyEventAction::None;
+        }
+        if self.input_queue.startup_submission.is_some()
+            && !self.startup_submission_has_protected_input()
+        {
+            // Cursor movement must preserve the confirmed draft's paste provenance.
+            let result = self.bottom_pane.handle_key_event(key);
+            self.handle_composer_input_result(result, /*had_modal_or_popup*/ false);
+            return KeyEventAction::None;
+        }
+        if self.handle_question_key(key) {
+            return KeyEventAction::None;
+        }
+        if key.kind == KeyEventKind::Press && self.chat_keymap.edit_queued_message.is_pressed(key) {
+            if self.block_recovered_recall() {
+                return KeyEventAction::None;
+            }
+            if let Some(composer) = self.pop_latest_queued_composer_state() {
+                self.restore_composer_state(composer);
+            } else if let Some(steer) = self.input_queue.pending_steers.pop_back() {
+                self.restore_user_message_to_composer(user_message_for_restore(
+                    steer.user_message,
+                    &steer.history_record,
+                ));
+                self.input_queue.recovered_queue &= !self.input_queue.pending_steers.is_empty();
+            }
+            self.bottom_pane
+                .handle_restricted_key(KeyEvent::new(KeyCode::Null, KeyModifiers::NONE), mode);
+            self.refresh_pending_input_preview();
+            self.request_redraw();
+        } else {
+            let result = self.bottom_pane.handle_restricted_key(key, mode);
+            self.handle_composer_input_result(result, /*had_modal_or_popup*/ false);
+        }
+        KeyEventAction::None
     }
 
     pub(crate) fn interrupts_acknowledged_steer(&self, key: KeyEvent) -> bool {
@@ -229,10 +267,6 @@ impl ChatWidget {
         key_event: KeyEvent,
         activation_key: Option<crate::key_hint::KeyBinding>,
     ) -> KeyEventAction {
-        if self.cloud_connection_pending() && !self.bottom_pane.has_active_view() {
-            let mode = crate::bottom_pane::RestrictedInputMode::DraftHandoff;
-            return self.handle_restricted_key(key_event, mode);
-        }
         if self.handle_quick_dial_menu(key_event) {
             return KeyEventAction::None;
         }
@@ -268,21 +302,6 @@ impl ChatWidget {
                 self.on_modal_or_popup_closed();
             }
             return KeyEventAction::None;
-        }
-
-        let keymap = self.bottom_pane.keymap();
-        if let Some((cycle, choose_environment)) = self.visible_new_backend_control() {
-            if cycle.is_some() && keymap.app.change_host.is_pressed(key_event) {
-                self.app_event_tx
-                    .send(AppEvent::CycleNewConversationBackend);
-                return KeyEventAction::None;
-            }
-            if choose_environment.is_some()
-                && keymap.app.choose_cloud_environment.is_pressed(key_event)
-            {
-                self.app_event_tx.send(AppEvent::ChooseCloudEnvironment);
-                return KeyEventAction::None;
-            }
         }
 
         if self.shortcut_overlay_visible() && key_hint::plain(KeyCode::Esc).is_press(key_event) {

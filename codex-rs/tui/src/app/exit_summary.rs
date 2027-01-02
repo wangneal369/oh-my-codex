@@ -27,9 +27,7 @@ impl App {
         &self,
     ) -> Option<(tokio::sync::MappedMutexGuard<'_, ThreadSessionState>, bool)> {
         let id = self.sidebar_parent()?;
-        if self.app_server_target.uses_remote_workspace()
-            || self.is_offline()
-            || self.should_attach_live_thread_for_selection(id)
+        if self.should_attach_live_thread_for_selection(id)
             || self.agents().is_parent_owned(id)
             || self.thread_ledger.current().chat_widget.thread_id() != self.current_displayed_thread_id()
             || (self.thread_ledger.current().chat_widget.thread_id() == Some(id) && self.thread_ledger.current().chat_widget.is_read_only_view())
@@ -94,9 +92,7 @@ impl App {
         let displayed_thread_id = self.thread_ledger.current().chat_widget.thread_id();
         let displayed = displayed_thread_id.or(self.thread_ledger.current().root_thread_id());
         let (thread_id, thread_name, rollout_path) =
-            if matches!(self.app_server_target, AppServerTarget::Embedded)
-                && displayed.is_some_and(|id| self.agents().is_parent_owned(id))
-            {
+            if displayed.is_some_and(|id| self.agents().is_parent_owned(id)) {
                 let root = self
                     .root_session()
                     .await

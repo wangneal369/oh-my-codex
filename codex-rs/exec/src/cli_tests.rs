@@ -155,16 +155,8 @@ fn worktree_flag_is_accepted_before_fork_subcommand() {
 #[test]
 fn prompt_options_require_a_local_exec_prompt_resume_or_fork() {
     let message = |flag, value| {
-        let [cloud, review] = [
-            vec!["--cloud", flag, value, "hello"],
-            vec![flag, value, "review", "--uncommitted"],
-        ]
-        .map(|args| {
-            let mut cli = Cli::parse_from(std::iter::once("codex-exec").chain(args));
-            cli.apply_launch_flags().unwrap_err().to_string()
-        });
-        assert_eq!(review, cloud);
-        cloud
+        let mut cli = Cli::parse_from(["codex-exec", flag, value, "review", "--uncommitted"]);
+        cli.apply_launch_flags().unwrap_err().to_string()
     };
     insta::assert_snapshot!(message("--approvals-reviewer", "user"), @"--approvals-reviewer requires a local exec prompt, resume, or fork");
     insta::assert_snapshot!(message("--web-search", "disabled"), @"--web-search requires a local exec prompt, resume, or fork");
@@ -208,7 +200,6 @@ fn subagent_flags_require_a_fresh_local_exec_prompt() {
         vec!["--subagents", "review", "--uncommitted"],
         vec!["--no-subagents", "resume", "--last"],
         vec!["--subagents", "fork", "id"],
-        vec!["--cloud", "--no-subagents", "hello"],
     ] {
         let mut cli = Cli::try_parse_from(std::iter::once("codex-exec").chain(args)).unwrap();
         assert!(cli.apply_launch_flags().is_err());

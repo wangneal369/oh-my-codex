@@ -1,12 +1,9 @@
 //! Folder consent for startup and task navigation.
-//! Local daemon resumes recheck folders changed during consent. Remote checks
-//! retain their existing explicit-cwd scope until authoritative roots are available.
 
 use super::OnboardingResult;
 use super::OnboardingScreen;
 use super::Step;
 use super::run_onboarding_screen;
-use crate::AppServerTarget;
 use crate::app_server_session::AppServerSession;
 use crate::config_update::ProjectTrustHost;
 use crate::config_update::read_remote_project_trust;
@@ -34,17 +31,15 @@ pub(crate) async fn check_directory_trust(
     tui: &mut Tui,
     app_server: &AppServerSession,
     config: &Config,
-    target: &AppServerTarget,
     cwd: &Path,
     options: DirectoryTrustOptions<'_>,
     mut startup_draft: Option<&mut StartupDraftPump>,
 ) -> Result<OnboardingResult> {
     let DirectoryTrustOptions {
-        resumed_thread,
+        resumed_thread: _,
         cancel,
         defer_resume,
     } = options;
-    let connected = !matches!(target, AppServerTarget::Embedded);
     let mut consent = OnboardingResult::default();
     // Another client can load the saved task while consent is pending. Check both folders.
     let saved_cwd: Option<&Path> = None;
@@ -59,12 +54,8 @@ pub(crate) async fn check_directory_trust(
         }
         checked_cwds.push(cwd.clone());
         let cwd = cwd.as_path();
-        let host = if !target.uses_remote_workspace() {
-            ProjectTrustHost::Local
-        } else {
-            ProjectTrustHost::Remote
-        };
-        let lookup = read_remote_project_trust(app_server.request_handle(), cwd, host);
+        let lookup =
+            read_remote_project_trust(app_server.request_handle(), cwd, ProjectTrustHost::Local);
         let project = if let Some(draft) = startup_draft.as_deref_mut() {
             draft.run_until(tui, lookup).await??
         } else {
@@ -74,10 +65,6 @@ pub(crate) async fn check_directory_trust(
         let Some(project) = project else {
             continue;
         };
-        // Remote connections retain the existing behavior for saved untrusted folders.
-        if target.uses_remote_workspace() && project.trust_level == Some(TrustLevel::Untrusted) {
-            continue;
-        }
         if cancel == Some(TrustCancelAction::CurrentTask)
             && project.trust_level == Some(TrustLevel::Untrusted)
             && !config.active_project.is_untrusted()
@@ -90,7 +77,7 @@ pub(crate) async fn check_directory_trust(
             consent.should_exit = true;
             return Ok(consent);
         }
-        let remote_trust_key = (connected || project.trust_target != Path::new(&project.trust_key))
+        let remote_trust_key = (project.trust_target != Path::new(&project.trust_key))
             .then_some(project.trust_key);
         if let Some(draft) = startup_draft.as_deref_mut() {
             draft.flush_pending_events(tui).await?;
@@ -99,7 +86,7 @@ pub(crate) async fn check_directory_trust(
             request_frame: tui.frame_requester(),
             steps: vec![Step::TrustDirectory(TrustDirectoryWidget {
                 restricted: project.trust_level == Some(TrustLevel::Untrusted),
-                existing_task: connected && resumed_thread.is_some(),
+                existing_task: false,
                 cancel: cancel.unwrap_or(TrustCancelAction::AgentsOverview),
                 cwd: project.cwd,
                 trust_target: project.trust_target,

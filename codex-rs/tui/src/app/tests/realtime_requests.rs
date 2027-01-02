@@ -156,7 +156,6 @@ async fn remote_voice_start_routes_v3_offer_and_effective_preference() -> Result
             super::session_lifecycle_requests::HistoryCapabilities::ConfigReadFails,
             /*blocked_thread_list*/ None,
             /*failed_thread_name*/ None,
-            crate::app_server_session::ThreadParamsMode::Remote,
             RealtimeRequestBehavior::AcceptStart,
             omc_config::LoaderOverrides::default(),
         )
@@ -1783,8 +1782,6 @@ async fn switching_threads_retains_undelivered_voice_answer_after_replay_evictio
     let (side_widget, _, _, _) = make_chatwidget_manual_with_sender().await;
     app.bind_thread_view(Some(side));
     app.replace_chat_widget(side_widget);
-    app.app_server_target = AppServerTarget::Cloud;
-    assert!(app.begin_reconnect());
     assert_eq!(
         app.threads.pending_realtime_speech_replay[&original].len(),
         1
@@ -2285,7 +2282,6 @@ async fn microphone_channel_is_machine_local_across_project_and_remote_transitio
     .map_err(|error| color_eyre::eyre::eyre!(error.to_string()))?;
     app.cli_kv_overrides = vec![("default_permissions".into(), "work".into())];
     app.config = app.rebuild_config_for_cwd(project.path().into()).await?;
-    app.app_server_target = AppServerTarget::Embedded;
     app.configure_test_session_quiet(test_thread_session(
         ThreadId::new(),
         remote.path().to_path_buf(),

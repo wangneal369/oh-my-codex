@@ -11,7 +11,6 @@ async fn unavailable_thread_routes_local_and_recovery_commands() -> Result<()> {
     let id = ThreadId::new();
     app.bind_thread_view(Some(id));
     app.bind_task_root(id);
-    app.app_server_target = AppServerTarget::Embedded;
     app.configure_test_thread(id);
     app.ensure_thread_channel(id).mark_replay_only();
     app.thread_ledger.current_mut().chat_widget
@@ -111,27 +110,20 @@ async fn unavailable_thread_routes_local_and_recovery_commands() -> Result<()> {
     assert_eq!(app.thread_ledger.current_mut().chat_widget.capture_thread_input_state(), input);
     assert!(ops.try_recv().is_err());
 
-    for offline in [false, true] {
-        app.reconnect.offline = offline;
-        for draft in if offline {
-            vec!["/new", "/clear", "/status"]
-        } else {
-            vec!["keep my draft", "/review", "/rename changed"]
-        } {
-            app.handle_tui_event(
-                &mut tui,
-                &mut session,
-                TuiEvent::Key(KeyEvent::new(KeyCode::Char('u'), KeyModifiers::CONTROL)),
-            )
+    for draft in ["keep my draft", "/review", "/rename changed"] {
+        app.handle_tui_event(
+            &mut tui,
+            &mut session,
+            TuiEvent::Key(KeyEvent::new(KeyCode::Char('u'), KeyModifiers::CONTROL)),
+        )
+        .await?;
+        app.thread_ledger.current_mut().chat_widget
+            .restore_user_message_to_composer(draft.into());
+        app.handle_tui_event(&mut tui, &mut session, TuiEvent::Key(KeyCode::Enter.into()))
             .await?;
-            app.thread_ledger.current_mut().chat_widget
-                .restore_user_message_to_composer(draft.into());
-            app.handle_tui_event(&mut tui, &mut session, TuiEvent::Key(KeyCode::Enter.into()))
-                .await?;
-            assert_eq!(app.thread_ledger.current_mut().chat_widget.composer_text_with_pending(), draft);
-            assert!(events.try_recv().is_err());
-            assert!(ops.try_recv().is_err());
-        }
+        assert_eq!(app.thread_ledger.current_mut().chat_widget.composer_text_with_pending(), draft);
+        assert!(events.try_recv().is_err());
+        assert!(ops.try_recv().is_err());
     }
     session.shutdown().await?;
     Ok(())
@@ -147,7 +139,6 @@ async fn unavailable_thread_new_and_clear_start_a_writable_session() -> Result<(
         let id = ThreadId::new();
         app.bind_thread_view(Some(id));
         app.bind_task_root(id);
-        app.app_server_target = AppServerTarget::Embedded;
         app.configure_test_thread(id);
         app.ensure_thread_channel(id).mark_replay_only();
         match activity {
@@ -210,7 +201,6 @@ async fn argument_popup_tracks_thread_availability_before_the_next_key() -> Resu
     let id = ThreadId::new();
     app.bind_thread_view(Some(id));
     app.bind_task_root(id);
-    app.app_server_target = AppServerTarget::Embedded;
     app.configure_test_thread(id);
     app.ensure_thread_channel(id).mark_live();
     app.thread_ledger.current_mut().chat_widget
@@ -225,16 +215,6 @@ async fn argument_popup_tracks_thread_availability_before_the_next_key() -> Resu
     assert!(app.thread_ledger.current_mut().chat_widget.no_modal_or_popup_active());
 
     app.ensure_thread_channel(id).mark_live();
-    app.handle_draw_pre_render(&mut tui, size)?;
-    app.thread_ledger.current_mut().chat_widget.pre_draw_tick();
-    assert!(!app.thread_ledger.current_mut().chat_widget.no_modal_or_popup_active());
-
-    app.reconnect.offline = true;
-    app.handle_draw_pre_render(&mut tui, size)?;
-    app.thread_ledger.current_mut().chat_widget.pre_draw_tick();
-    assert!(app.thread_ledger.current_mut().chat_widget.no_modal_or_popup_active());
-
-    app.reconnect.offline = false;
     app.handle_draw_pre_render(&mut tui, size)?;
     app.thread_ledger.current_mut().chat_widget.pre_draw_tick();
     assert!(!app.thread_ledger.current_mut().chat_widget.no_modal_or_popup_active());

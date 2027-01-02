@@ -16,7 +16,6 @@ use crate::app_event::RateLimitReadError;
 use crate::app_event::RecapTrigger;
 use crate::app_event::ThreadTitleDestination;
 use crate::app_server_session::ForkGoalContinuation;
-use crate::app_server_session::ThreadSettingsOwner;
 use crate::app_server_session::UnsupportedLegacyPermissionProfile;
 use crate::app_server_session::turn_permissions_overrides;
 use crate::backend_id::ThreadKey;
@@ -78,10 +77,7 @@ impl App {
         // Opening a Dot constructs a chat widget. Poll it without the larger dispatcher frame.
         if let AppEvent::Dot(event) = event {
             return Box::pin(async move {
-                if !self.reconnect.offline || matches!(event, crate::dot::Event::PresentHistory(..))
-                {
-                    self.handle_dot(tui, app_server, event).await?;
-                }
+                self.handle_dot(tui, app_server, event).await?;
                 Ok(AppRunControl::Continue)
             });
         }
@@ -119,36 +115,6 @@ impl App {
         }
         if matches!(event, AppEvent::ForkCurrentSession { .. }) {
             self.thread_ledger.current_mut().chat_widget.fork_in_progress = false;
-        }
-        if self.reconnect.offline && matches!(event, AppEvent::Exit(ExitMode::ShutdownFirst)) {
-            return Ok(DispatchOutcome::Done(AppRunControl::Exit(ExitReason::UserRequested)));
-        }
-        if self.reconnect.offline && matches!(event, AppEvent::OpenFeedback) {
-            let thread = self.current_displayed_thread_id().map_or_else(
-                || "Thread ID unavailable.".to_string(),
-                |id| format!("Thread ID {id}"),
-            );
-            self.thread_ledger.current_mut().transcript_view.jump_to_latest();
-            self.thread_ledger.current_mut().chat_widget.add_info_message(
-                thread,
-                Some("Reconnect and retry /feedback.".into()),
-            );
-            return Ok(DispatchOutcome::Done(AppRunControl::Continue));
-        }
-        if self.reconnect.offline
-            && self.selected_backend_id() == app_server.backend_id()
-            && matches!(
-                &event,
-                AppEvent::DynamicToolThreadStarted { .. }
-                    | AppEvent::DynamicToolResumeFailed { .. }
-                    | AppEvent::ResolveCloudTaskRead { .. }
-                    | AppEvent::TaskToolsAvailable { .. }
-            )
-        {
-            return Ok(DispatchOutcome::Done(AppRunControl::Continue));
-        }
-        if self.reconnect.offline && !EventDispatcher::offline_allowed(&event) {
-            return Ok(DispatchOutcome::Done(AppRunControl::Continue));
         }
         let overview_action_thread = match &event {
             AppEvent::ForkAgentsOverviewThread { thread_id }
@@ -300,7 +266,7 @@ impl App {
                 self.confirm_agents_overview_action(thread_id, action);
             }
             AppEvent::DiscoverSidebarAgents(root) => {
-                if self.thread_ledger.current_mut().task_root == Some(root) && app_server.backend_id() == root.backend_id && !self.reconnect.offline {
+                if self.thread_ledger.current_mut().task_root == Some(root) && app_server.backend_id() == root.backend_id {
                     self.refresh_agent_picker_threads(app_server, root.thread_id);
                     tui.frame_requester().schedule_frame();
                 }
@@ -379,9 +345,7 @@ impl App {
                 return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
 
                 if self.current_displayed_thread_id() == Some(thread_id) {
-                    if let Err(err) = crate::boxed_future!(sidebar_close::execute(self, tui, app_server, thread_id, sidebar_close::Action::Archive)).await
-                        && !self.recover_transport_error(&err)
-                    {
+                    if let Err(err) = crate::boxed_future!(sidebar_close::execute(self, tui, app_server, thread_id, sidebar_close::Action::Archive)).await {
                         self.thread_ledger.current_mut().chat_widget.add_error_message(err.to_string());
                     }
                     self.thread_ledger.current_mut().chat_widget.suppress_current_view_key_until_release(
@@ -457,9 +421,6 @@ impl App {
             AppEvent::ForkAgentsOverviewThread { thread_id } => {
                 return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
 
-                if self.reconnect.offline {
-                    return Ok(AppRunControl::Continue);
-                }
                 if !self.thread_ledger.side_threads.is_empty()
                     && self.current_displayed_thread_id() != Some(thread_id)
                 {
@@ -767,16 +728,6 @@ impl App {
                 }
                 self.repaint_agents_overview();
             }
-            AppEvent::RetryReconnect => {
-                if self.can_retry_reconnect() {
-                    self.retry_reconnect();
-                }
-            }
-            AppEvent::ExitFromReconnect => {
-                if self.can_retry_reconnect() {
-                    self.confirm_reconnect_exit();
-                }
-            }
             AppEvent::FatalExitRequest(message) => {
                 return Ok(DispatchOutcome::Done(AppRunControl::Exit(ExitReason::Fatal(message))));
             }
@@ -799,8 +750,7 @@ impl App {
                 Ok(AppRunControl::Continue)
                 })));
             }
-            AppEvent::Exit(mode)
-                if matches!(self.app_server_target, AppServerTarget::Embedded) => {
+            AppEvent::Exit(mode) => {
                 return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
                     let has_running = self.threads.overview.threads.iter().any(|(id, thread)| {
                         (mode == ExitMode::Immediate
@@ -989,7 +939,7 @@ match app_server.logout_account().await {
                 );
             }
             AppEvent::OpenFeedbackConsent { category, share } => {
-                self.thread_ledger.current_mut().chat_widget.open_feedback_consent(share, category, app_server.thread_params_mode());
+                self.thread_ledger.current_mut().chat_widget.open_feedback_consent(share, category);
             }
             AppEvent::SubmitFeedback {
                 category,
@@ -1059,7 +1009,7 @@ self.thread_ledger.current_mut().open_warnings();
                 return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
 
                 let share = self.feedback_share_target(app_server).await;
-                self.thread_ledger.current_mut().chat_widget.open_feedback(app_server.thread_params_mode(), share);
+                self.thread_ledger.current_mut().chat_widget.open_feedback(share);
             
                 if let Some(model) = sparkle_model {
                     self.thread_ledger.current_mut().chat_widget.on_sparkle_model_selected_from_picker(&model);
@@ -1226,7 +1176,6 @@ self.thread_ledger.current_mut().open_warnings();
                 }
             }
             event @ (AppEvent::ConsolidateAgentMessage { .. }
-                | AppEvent::DiscardCloudFragment { .. }
                 | AppEvent::CorrectFlushedAgentMessage { .. }
                 | AppEvent::ConsolidateProposedPlan(_)) => self.apply_stream_event(tui, event)?,
             AppEvent::StartCommitAnimation => {
@@ -1450,21 +1399,8 @@ self.thread_ledger.current_mut().open_warnings();
             AppEvent::ApplyModelSelection { model, effort } => {
                 return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
 
-                if app_server.thread_params_mode().settings_owner()
-                    == ThreadSettingsOwner::Server
-                {
-                    self.select_session_model(
-                        app_server,
-                        model,
-                        effort,
-                        /*service_tier*/ None,
-                        ModelSelectionScope::CloudDefault,
-                    )
+                self.apply_default_model_selection(app_server, model, effort)
                     .await;
-                } else {
-                    self.apply_default_model_selection(app_server, model, effort)
-                        .await;
-                }
             
                 if let Some(model) = sparkle_model {
                     self.thread_ledger.current_mut().chat_widget.on_sparkle_model_selected_from_picker(&model);
@@ -1559,10 +1495,8 @@ self.thread_ledger.current_mut().open_warnings();
             AppEvent::YearRecap(action) => {
                 return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
 
-                if !crate::uses_remote_workspace_or_environment(
-                    &self.app_server_target,
-                    &self.environment_manager,
-                ) && self.overlay.is_none()
+                if !crate::uses_remote_environment(&self.environment_manager)
+                    && self.overlay.is_none()
                     && !self.has_queued_startup_protected_request()
                     && !self.thread_ledger.current_mut().chat_widget.has_pending_protected_request()
                 {
@@ -1610,8 +1544,7 @@ self.thread_ledger.current_mut().open_warnings();
         match event {
             AppEvent::SkillsListLoaded { .. } if self.thread_ledger.current_mut().skill_load_warnings.startup_complete => {}
             AppEvent::SkillsListLoaded { ref cwd, .. }
-                if app_server.thread_params_mode() == crate::ThreadParamsMode::Cloud
-                    || self.thread_ledger.current_mut().chat_widget.session_cwd() != cwd =>
+                if self.thread_ledger.current_mut().chat_widget.session_cwd() != cwd =>
             {
                 self.thread_ledger.current_mut().skill_load_warnings.startup_complete = true;
             }
@@ -2004,19 +1937,6 @@ self.thread_ledger.current_mut().open_warnings();
                     self.fetch_plugins_list(app_server, cwd);
                 }
             }
-            AppEvent::RefreshCloudSkillPicker => {
-                if app_server.thread_params_mode() == crate::ThreadParamsMode::Cloud {
-                    self.refresh_cloud_account_skills(app_server);
-                }
-            }
-            AppEvent::RefreshCloudPluginPicker => {
-                if app_server.thread_params_mode() == crate::ThreadParamsMode::Cloud
-                    && self.config.features.enabled(Feature::Plugins)
-                    && self.thread_ledger.current_mut().chat_widget.pending_plugin_mentions_refresh.is_none()
-                {
-                    self.refresh_plugin_mentions(app_server);
-                }
-            }
             AppEvent::RefreshPluginMentions => {
                 self.refresh_plugin_mentions(app_server);
             }
@@ -2025,58 +1945,7 @@ self.thread_ledger.current_mut().open_warnings();
                 if !self.config.features.enabled(Feature::Plugins) {
                     result = Ok(None);
                 }
-                if app_server.thread_params_mode() == crate::ThreadParamsMode::Cloud {
-                    self.thread_ledger.current_mut().chat_widget.on_cloud_plugin_mentions_loaded(result);
-                } else {
-                    self.thread_ledger.current_mut().chat_widget.on_plugin_mentions_loaded(result);
-                }
-            }
-            AppEvent::OpenCloudPluginDetail { thread_id, plugin_id } => {
-                if app_server.thread_params_mode() == crate::ThreadParamsMode::Cloud
-                    && self.thread_ledger.current_mut().chat_widget.thread_id() == Some(thread_id)
-                {
-                    self.thread_ledger.current_mut().chat_widget.open_cloud_plugin_detail(&plugin_id);
-                }
-            }
-            AppEvent::OpenCloudPluginsList { thread_id } => {
-                if app_server.thread_params_mode() == crate::ThreadParamsMode::Cloud
-                    && self.thread_ledger.current_mut().chat_widget.thread_id() == Some(thread_id)
-                {
-                    self.thread_ledger.current_mut().chat_widget.show_cached_cloud_plugins();
-                }
-            }
-            AppEvent::ToggleCloudServiceTier { thread_id, tier } => {
-                if self.active_thread_id() == Some(thread_id)
-                    && self.thread_ledger.current_mut().chat_widget.thread_id() == Some(thread_id)
-                    && app_server.thread_params_mode() == crate::ThreadParamsMode::Cloud
-                {
-                    if !self.thread_ledger.current_mut().chat_widget.current_model_service_tier_commands().iter()
-                        .any(|command| command.id == tier)
-                    {
-                        self.thread_ledger.current_mut().chat_widget.add_error_message(
-                            "The selected Cloud model does not support that speed.".into(),
-                        );
-                        return Ok(DispatchOutcome::Done(AppRunControl::Continue));
-                    }
-                    let current = self.thread_ledger.current_mut().chat_widget.config_ref().service_tier.as_deref();
-                    match app_server.toggle_cloud_service_tier(thread_id, current, tier) {
-                        Some(tier) => {
-                            let label = match tier.as_str() {
-                                omc_protocol::config_types::SERVICE_TIER_DEFAULT_REQUEST_VALUE => "standard",
-                                "priority" => "fast",
-                                tier => tier,
-                            };
-                            self.thread_ledger.current_mut().chat_widget.add_info_message(
-                                format!("Selected {label} speed for the next new turn in this conversation"),
-                                /*hint*/ None,
-                            );
-                        }
-                        None => self.thread_ledger.current_mut().chat_widget.add_error_message(
-                            "The Cloud account changed. Reopen the conversation before choosing a speed."
-                                .into(),
-                        ),
-                    }
-                }
+                self.thread_ledger.current_mut().chat_widget.on_plugin_mentions_loaded(result);
             }
             AppEvent::FetchExperimentalFeatures { thread_id, response_tx } => {
                 self.fetch_experimental_features(app_server, thread_id, response_tx);
@@ -2211,7 +2080,6 @@ self.thread_ledger.current_mut().open_warnings();
                 } else {
                     let resume_current_availability =
                         super::resume_config::resume_current_directory_availability(
-                            &self.app_server_target,
                             self.environment_manager.as_ref(),
                             self.runtime_working_directory_override
                                 .as_deref()
@@ -2268,8 +2136,7 @@ self.choose_statusline_provider(scan, id, key, app_server).await;
             AppEvent::CreateCustomStatusline { backend, thread_id, key } => {
                 return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
 
-                if app_server.thread_params_mode() != crate::ThreadParamsMode::Cloud
-                    && self.thread_ledger.current_mut().chat_widget.custom_statusline_enabled()
+                if self.thread_ledger.current_mut().chat_widget.custom_statusline_enabled()
                     && self.thread_ledger.current_mut().chat_widget.active_view_is(crate::bottom_pane::StatusLineSetupView::VIEW_ID)
                     && self.thread_ledger.current_mut().chat_widget.model_catalog().backend == backend
                     && backend.is_none_or(|id| id == app_server.backend_id())
@@ -2604,23 +2471,6 @@ self.choose_statusline_provider(scan, id, key, app_server).await;
                 return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
 
                 self.request_follow_transcript();
-                if app_server.thread_params_mode().settings_owner()
-                    == ThreadSettingsOwner::Server
-                {
-                    self.select_session_model(
-                        app_server,
-                        model,
-                        Some(effort),
-                        /*service_tier*/ None,
-                        ModelSelectionScope::CloudDefault,
-                    )
-                    .await;
-                    if let Some(model) = sparkle_model.as_ref() {
-                        self.thread_ledger.current_mut().chat_widget
-                            .on_sparkle_model_selected_from_picker(model);
-                    }
-                    return Ok(AppRunControl::Continue);
-                }
                 if self
                     .active_thread_model_setting_update_params(model.clone())
                     .is_some_and(|params| params.permissions.is_some())
@@ -2680,19 +2530,8 @@ self.choose_statusline_provider(scan, id, key, app_server).await;
             AppEvent::OpenPlanReasoningScopePrompt { model, effort } => {
                 return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
 
-                if app_server.thread_params_mode() == crate::ThreadParamsMode::Cloud {
-                    self.select_session_model(
-                        app_server,
-                        model,
-                        effort,
-                        /*service_tier*/ None,
-                        ModelSelectionScope::CloudDefault,
-                    )
-                    .await;
-                } else {
-                    self.thread_ledger.current_mut().chat_widget
-                        .open_plan_reasoning_scope_prompt(model, effort);
-                }
+                self.thread_ledger.current_mut().chat_widget
+                    .open_plan_reasoning_scope_prompt(model, effort);
             
                 if let Some(model) = sparkle_model {
                     self.thread_ledger.current_mut().chat_widget.on_sparkle_model_selected_from_picker(&model);
@@ -3817,12 +3656,9 @@ self.choose_statusline_provider(scan, id, key, app_server).await;
                         "Changing directories requires an idle primary session without queued input."
                             .to_string(),
                     );
-                } else if crate::uses_remote_workspace_or_environment(
-                    &self.app_server_target,
-                    self.environment_manager.as_ref(),
-                ) {
+                } else if crate::uses_remote_environment(self.environment_manager.as_ref()) {
                     self.thread_ledger.current_mut().chat_widget.add_error_message(
-                        "Changing directories is not supported for remote workspaces or remote execution environments."
+                        "Changing directories is not supported for remote execution environments."
                             .to_string(),
                     );
                 } else {
@@ -3849,15 +3685,7 @@ self.choose_statusline_provider(scan, id, key, app_server).await;
                     }
                 }
             }
-            AppEvent::ResolveCloudTaskRead { caller, target, cloud_epoch, reply } => {
-                self.resolve_cloud_task_read(app_server, caller, target, cloud_epoch, reply);
-            }
-            AppEvent::RetryCloudTask(key) => self.retry_cloud_task(key),
-            AppEvent::FocusCloudTask(_)
-            | AppEvent::ResumeBackendSession(_)
-            | AppEvent::CycleNewConversationBackend
-            | AppEvent::ChooseCloudEnvironment
-            | AppEvent::StartCloudConversation { .. } => {
+            AppEvent::ResumeBackendSession(_) => {
                 unreachable!("backend selection is handled by the session manager")
             }
             AppEvent::DiffResult { thread_id, cwd, text } => {
@@ -3878,22 +3706,10 @@ self.choose_statusline_provider(scan, id, key, app_server).await;
                 ));
                 tui.frame_requester().schedule_frame();
             }
-            AppEvent::CloudAccountLoginChecked { backend, check_id, current } => {
-                self.finish_cloud_login_check(backend, check_id, current);
-            }
-            AppEvent::CloudAccountAccessLost { backend } => {
-                self.cloud_account_access_lost(backend);
-            }
-            AppEvent::CloudAccountSkillsLoaded { backend, request_id, result } => {
-                self.finish_cloud_account_skills(backend, request_id, result);
-            }
             AppEvent::RealtimeSessionLockStopped { thread_id } => {
                 if let Some(owner) = self.voice_widget_for_thread(thread_id) {
                     owner.stop_if_session_locked();
                 }
-            }
-            AppEvent::CloudFeedbackReady(key, cell) => {
-                self.threads.pending_feedback.entry(key).or_default().push(cell);
             }
             AppEvent::OpenReviewCustomPrompt => {
                 self.thread_ledger.current_mut().chat_widget.show_review_custom_prompt();
@@ -4092,15 +3908,6 @@ self.choose_statusline_provider(scan, id, key, app_server).await;
                 tui.frame_requester().schedule_frame();
             }
             AppEvent::CodexOp(AppCommand::ListSkills { .. }) if self.active_thread_id().is_none() => {}
-            AppEvent::CodexOp(AppCommand::ListSkills { force_reload, .. })
-                if app_server.thread_params_mode() == crate::ThreadParamsMode::Cloud =>
-            {
-                if force_reload {
-                    self.refresh_cloud_account_skills(app_server);
-                } else {
-                    self.preload_cloud_account_skills(app_server);
-                }
-            }
             AppEvent::CodexOp(AppCommand::ListSkills { cwd, force_reload: true })
                 if self.awaiting_side_replay(tui)
                     && let Some(thread_id) = self.active_thread_id()
@@ -4242,17 +4049,10 @@ self.choose_statusline_provider(scan, id, key, app_server).await;
                 Ok(AppRunControl::Continue)
                 })));
             }
-            AppEvent::StartupThreadStarted { result, cloud_environment, .. } => {
+            AppEvent::StartupThreadStarted { result, .. } => {
                 return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
 
-                let thread_id = result.as_ref().ok().map(|started| started.session.thread_id);
                 self.handle_startup_thread_started(app_server, result).await?;
-                if let Some(thread_id) = thread_id
-                    && self.thread_ledger.current_key() == Some(app_server.backend_id().thread(thread_id))
-                    && let Some(environment) = cloud_environment
-                {
-                    self.threads.overview.draft_cloud_environments.insert(thread_id, (app_server.backend_id(), environment));
-                }
             
                 if let Some(model) = sparkle_model {
                     self.thread_ledger.current_mut().chat_widget.on_sparkle_model_selected_from_picker(&model);
@@ -4297,21 +4097,8 @@ self.choose_statusline_provider(scan, id, key, app_server).await;
                             "No saved chat found matching '{id_or_name}'."
                         ));
                     }
-                    Err(err)
-                        if app_server.thread_params_mode() == crate::ThreadParamsMode::Cloud
-                            && err
-                                .downcast_ref::<TypedRequestError>()
-                                .is_some_and(crate::app_server_session::is_detached_cloud_thread_read) =>
-                    {
-                        self.thread_ledger.current_mut().chat_widget.add_error_message(
-                            "Run /resume without an ID and select the Cloud chat from the picker."
-                                .to_string(),
-                        );
-                    }
                     Err(err) => {
-                        if !self.recover_transport_error(&err) {
-                            self.thread_ledger.current_mut().chat_widget.add_error_message(err.to_string());
-                        }
+                        self.thread_ledger.current_mut().chat_widget.add_error_message(err.to_string());
                     }
                 }
             
@@ -4356,7 +4143,6 @@ self.choose_statusline_provider(scan, id, key, app_server).await;
                             *backend != backend_id || !ThreadId::from_string(&task.source).is_ok_and(|id| archive.targets.contains(&id))
                         });
                         for thread_id in archive.targets {
-                            self.cancel_archived_cloud_send(backend_id.thread(thread_id));
                             self.thread_ledger.input_states.remove(&backend_id.thread(thread_id));
                             self.threads.overview.dispatched_requests.remove(&thread_id);
                             self.track_agents_overview_notification(&ServerNotification::ThreadArchived(
@@ -4390,7 +4176,7 @@ self.choose_statusline_provider(scan, id, key, app_server).await;
                         self.add_agents_overview_error(format!("Failed to archive thread {thread_id}: {error}"));
                     }
                     self.repaint_agents_overview();
-                    if !self.reconnect.offline && (backend_id == app_server.backend_id() || archive.restored.contains(&thread_id)) {
+                    if backend_id == app_server.backend_id() || archive.restored.contains(&thread_id) {
                         self.refresh_changed_agents_overview_threads(app_server);
                     }
                 }
@@ -4437,7 +4223,6 @@ self.choose_statusline_provider(scan, id, key, app_server).await;
                     fork_config.model_reasoning_effort =
                         self.thread_ledger.current_mut().chat_widget.current_reasoning_effort();
                     let selected_profile = self.selected_server_profile(thread_id);
-                    let cloud = app_server.thread_params_mode() == crate::ThreadParamsMode::Cloud;
                     let settings = self.local_settings.clone();
                     let permissions = self.thread_ledger.current_mut().chat_widget.fork_parent_permissions().filter(|_| !from_locked_thread);
                     let fork = crate::boxed_future!(app_server.fork_thread_at(
@@ -4449,25 +4234,18 @@ self.choose_statusline_provider(scan, id, key, app_server).await;
                         /*before_turn_id*/ None,
                         ForkGoalContinuation::StartIfIdle,
                         selected_profile.as_ref(),
-                    ));
-                    let Some(fork) = cloud_switch_wait::wait_for_fork(self, tui, fork).await else {
-                        self.thread_ledger.current_mut().chat_widget.fork_in_progress = false;
-                        return Ok(AppRunControl::Continue);
-                    };
+                    ))
+                    .await;
                     match self.accept_primary_session(app_server, fork).await {
                         Ok(mut forked) => {
                             let retained_input = from_locked_thread
                                 .then(|| self.thread_ledger.current_mut().chat_widget.capture_thread_input_state())
                                 .flatten();
                             let name_error = if let Some(name) = name {
-                                let rename = app_server.thread_set_name(forked.session.thread_id, name.clone());
-                                // A failed rename still opens the child, so settle any pending paste.
-                                let handoff = async { Ok::<_, std::convert::Infallible>(rename.await) };
-                                let Some(Ok(result)) = cloud_switch_wait::wait_for_fork(self, tui, handoff).await else {
-                                    self.thread_ledger.current_mut().chat_widget.fork_in_progress = false;
-                                    return Ok(AppRunControl::Continue);
-                                };
-                                match result {
+                                match app_server
+                                    .thread_set_name(forked.session.thread_id, name.clone())
+                                    .await
+                                {
                                     Ok(()) => {
                                         forked.session.thread_name = Some(name);
                                         None
@@ -4479,7 +4257,6 @@ self.choose_statusline_provider(scan, id, key, app_server).await;
                             } else {
                                 None
                             };
-                            let draft = cloud.then(|| self.thread_ledger.current_mut().chat_widget.composer_draft_snapshot());
                             self.retain_thread_subscriptions();
                             // Keep input with the original even if its turn finishes during the fork.
                             match self
@@ -4498,11 +4275,7 @@ self.choose_statusline_provider(scan, id, key, app_server).await;
                                         self.adopt_inherited_server_selection();
                                     }
                                     // Keep local input without replacing the fork's running state.
-                                    if let Some(draft) = draft {
-                                        self.thread_ledger.current_mut().chat_widget.restore_cloud_switch_draft(draft);
-                                    } else {
-                                        self.thread_ledger.current_mut().chat_widget.restore_reconnected_input(retained_input, &[]);
-                                    }
+                                    self.thread_ledger.current_mut().chat_widget.restore_reconnected_input(retained_input, &[]);
                                     if from_agents_overview && self.agents_overview.workspace.is_open() {
                                         self.focus_workspace_composer(tui);
                                         self.repaint_agents_overview();
@@ -4559,16 +4332,6 @@ self.choose_statusline_provider(scan, id, key, app_server).await;
                 return Ok(DispatchOutcome::Transition(crate::boxed_future!(async move {
 
                 if self.thread_ledger.current_mut().chat_widget.thread_id() != Some(thread_id) {
-                    return Ok(AppRunControl::Continue);
-                }
-                if self.app_server_target.uses_remote_workspace()
-                    && (!prompt.local_images.is_empty()
-                        || prompt.text.trim_start().starts_with(['/', '!']))
-                {
-                    self.thread_ledger.current_mut().chat_widget.add_error_message(
-                        "This remote prompt contains local image paths or command syntax that cannot be restored safely. Write a new message and reattach any images.".into(),
-                    );
-                    tui.frame_requester().schedule_frame();
                     return Ok(AppRunControl::Continue);
                 }
                 if self.threads.pending_server_profiles.contains_key(&thread_id) {
@@ -4838,11 +4601,6 @@ self.choose_statusline_provider(scan, id, key, app_server).await;
                         chat_widget.record_realtime_failure(
                             crate::chatwidget::RealtimeFailureCause::AppServerRequest,
                         );
-                    }
-                    if (voice_thread.is_none() || app_server.backend_id() == self.selected_backend_id())
-                        && self.recover_transport_error(&err)
-                    {
-                        return Ok(AppRunControl::Continue);
                     }
                     let chat_widget = self.submission_widget(voice_thread);
                     let unsupported_permissions = err
@@ -5293,19 +5051,10 @@ self.choose_statusline_provider(scan, id, key, app_server).await;
                                 .map(std::path::Path::to_path_buf)
                         })
                         .unwrap_or_else(|| self.config.cwd.to_path_buf());
-                    // Only a local TUI can read selected Cloud references. Never offer
-                    // local transcripts to hosted agents or to other app servers.
-                    let mut sources = vec![app_server.request_handle()];
-                    if app_server.thread_params_mode() == crate::ThreadParamsMode::Embedded
-                        && self.thread_ledger.current_mut().chat_widget.can_mention_cloud_from_local()
-                        && let Some(owner) = self.backend_registry.connected_cloud_owner()
-                        && let Some(handle) = self.backend_registry.request_handle(owner)
-                    {
-                        sources.push(handle);
-                    }
+                    let sources = vec![app_server.request_handle()];
                     app_server.task_search.spawn(
                         sources,
-                        Arc::downgrade(&self.backend_registry.cloud_task_epoch),
+                        std::sync::Weak::new(),
                         query,
                         thread_id,
                         cwd,
@@ -5436,30 +5185,6 @@ self.choose_statusline_provider(scan, id, key, app_server).await;
                     offer.handle.close();
                 }
             }
-            AppEvent::CloudRealtimeAttached {
-                thread_id,
-                attempt_id,
-                result,
-            } => {
-                if let Some(owner) = self.voice_widget_for_thread(thread_id)
-                    && owner.finish_cloud_attachment(thread_id, attempt_id)
-                {
-                    self.handle_realtime_start_result(thread_id, result);
-                }
-            }
-            AppEvent::CloudRealtimeStopFailed { thread_id, attempt_id, error } => {
-                if let Some(owner) = self.voice_widget_for_thread(thread_id)
-                    && owner.stopping_realtime_attempt(thread_id) == Some(attempt_id)
-                {
-                    owner.record_realtime_failure(crate::chatwidget::RealtimeFailureCause::AppServerRequest);
-                    if !self.recover_voice_transport_error(thread_id, &error)
-                        && let Some(owner) = self.voice_widget_for_thread(thread_id)
-                    {
-                        owner.reset_realtime_conversation();
-                        owner.add_realtime_error(format!("Voice conversation failed: {error:#}"));
-                    }
-                }
-            }
             AppEvent::RealtimeWebrtcConnected {
                 thread_id,
                 attempt_id,
@@ -5541,29 +5266,6 @@ self.choose_statusline_provider(scan, id, key, app_server).await;
                     && owner.is_starting_realtime_attempt(thread_id, attempt_id)
                 {
                     let result = match result {
-                        Ok(call)
-                            if app_server.thread_params_mode() == crate::ThreadParamsMode::Cloud =>
-                        {
-                            // ICE must start before Cloud can join the existing media call.
-                            owner.accept_realtime_call(
-                                call.answer_sdp,
-                                /*bootstrap*/ None,
-                            );
-                            let registration = owner.begin_cloud_realtime_attachment();
-                            let mut server = app_server.request_view();
-                            self.dispatch_cloud_voice_request(async move {
-                                let start = server.thread_realtime_start(
-                                    thread_id, call.call_id, call.voice_session_id,
-                                    /*is_live_ga*/ false,
-                                );
-                                let result = futures::future::Abortable::new(start, registration)
-                                    .await
-                                    .ok()?;
-                                Some(AppEvent::CloudRealtimeAttached { thread_id, attempt_id, result })
-                            })
-                            .await;
-                            Ok(())
-                        }
                         Ok(call) => {
                             let is_live_ga = call.live_call.is_some();
                             owner.accept_realtime_call(
@@ -5810,8 +5512,6 @@ self.choose_statusline_provider(scan, id, key, app_server).await;
         app_server: &mut AppServerSession,
         mode: ExitMode,
     ) -> AppRunControl {
-        self.reconnect.cloud_resume = None;
-        self.agents_overview.cloud_rows.reset();
         for (_, task) in std::mem::take(&mut self.threads.dynamic_tool_tasks) {
             let response = crate::dynamic_tools::failure_response(
                 "TUI disconnected while handling a dynamic tool call",

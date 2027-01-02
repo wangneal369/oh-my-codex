@@ -379,20 +379,6 @@ impl App {
     /// app-server RPC finishes. User-initiated skills refreshes still use the blocking app command path so
     /// callers that explicitly asked for fresh skill state do not race ahead of their own refresh.
     pub(super) fn refresh_startup_skills(&mut self, app_server: &AppServerSession) {
-        if app_server.thread_params_mode() == crate::ThreadParamsMode::Cloud {
-            self.thread_ledger.current_mut().skill_load_warnings.startup_complete = true;
-            if self.dispatcher.startup_thread_start {
-                self.refresh_cloud_account_skills(app_server);
-            }
-            return;
-        }
-        // A remote session refreshes its skills when thread/start supplies its cwd.
-        if app_server.thread_params_mode() == crate::ThreadParamsMode::Remote
-            && self.thread_ledger.current_mut().chat_widget.thread_id().is_none()
-        {
-            self.thread_ledger.current_mut().skill_load_warnings.startup_complete = true;
-            return;
-        }
         let request_handle = app_server.request_handle();
         let app_event_tx = self.thread_ledger.current_mut().chat_widget.event_sender().clone();
         let cwd = self.thread_ledger.current_mut().chat_widget.session_cwd().clone();
@@ -411,8 +397,6 @@ impl App {
             app_event_tx.send(AppEvent::SkillsListLoaded { cwd, result });
         });
     }
-
-    pub(super) fn refresh_cloud_account_skills(&mut self, _app_server: &AppServerSession) {}
 
     pub(super) fn fetch_connectors_list(
         &mut self,
@@ -676,7 +660,6 @@ impl App {
         let app_event_tx = self.thread_ledger.current_mut().chat_widget.event_sender().clone();
         let generation = self.thread_ledger.current_mut().chat_widget.plugin_account_generation;
         let backend = app_server.backend_id();
-        let mode = app_server.thread_params_mode();
         if !self.config.features.enabled(Feature::Plugins) {
             app_event_tx.send(AppEvent::PluginMentionsLoaded {
                 generation,
@@ -688,19 +671,10 @@ impl App {
             return;
         }
 
-        let account_tx = (mode == crate::ThreadParamsMode::Cloud)
-            .then(|| self.backend_completion_sender(backend));
         tokio::spawn(async move {
-            let result = fetch_plugin_mentions(request_handle, request_id, cwd.clone(), mode)
+            let result = fetch_plugin_mentions(request_handle, request_id, cwd.clone())
                 .await
                 .map(Some);
-            if let Some(tx) = account_tx
-                && result
-                    .as_ref()
-                    .is_err_and(ChatWidget::cloud_sign_in_changed)
-            {
-                tx.send(AppEvent::CloudAccountAccessLost { backend });
-            }
             app_event_tx.send(AppEvent::PluginMentionsLoaded {
                 generation,
                 backend,
@@ -723,7 +697,6 @@ impl App {
             || config.model_provider_id != omc_model_provider_info::OPENAI_PROVIDER_ID
             || !config.model_provider.supports_codex_backend_routes()
             || config.features.enabled(Feature::RuntimeAgentInstances)
-            || app_server.thread_params_mode() == crate::ThreadParamsMode::Cloud
         {
             return None;
         }
@@ -756,27 +729,14 @@ impl App {
         consent: FeedbackConsent,
         destination: FeedbackDestination,
     ) {
-        if destination == FeedbackDestination::LocalZip && app_server.uses_remote_workspace() {
-            self.thread_ledger.current_mut().chat_widget.add_info_message(
-                "Saving a feedback ZIP requires a local app server.".to_string(),
-                /*hint*/ None,
-            );
-            return;
-        }
         let origin_thread_id = self.thread_ledger.current_mut().chat_widget.thread_id();
-        let cloud = app_server.thread_params_mode() == crate::ThreadParamsMode::Cloud;
-        let mut consent_matches = match consent {
-            FeedbackConsent::CloudHistory(id) => {
-                cloud
-                    && origin_thread_id == Some(id)
-                    && self.thread_ledger.current_mut().chat_widget.config_ref().feedback_enabled
-            }
-            FeedbackConsent::SessionLogs | FeedbackConsent::NoteOnly => !cloud,
-        };
+        let mut consent_matches = matches!(
+            consent,
+            FeedbackConsent::SessionLogs | FeedbackConsent::NoteOnly
+        );
         let mut turn_id = turn_id;
         if let FeedbackDestination::OpenAi(Some(target)) = &destination {
-            consent_matches &= !cloud
-                && origin_thread_id == Some(target.thread_id)
+            consent_matches &= origin_thread_id == Some(target.thread_id)
                 && self.thread_ledger.current_mut().chat_widget.config_ref().feedback_enabled;
             turn_id = Some(target.turn_id.clone());
         }
@@ -798,32 +758,6 @@ impl App {
             &destination,
         );
         let include_logs = params.include_logs;
-        if let FeedbackConsent::CloudHistory(id) = consent {
-            // Cloud collects saved history itself. Never stage client diagnostics.
-            let key = app_server.backend_id().thread(id);
-            let audience = self.feedback_audience;
-            let tx = self.saved_openings.tx.clone();
-            tokio::spawn(async move {
-                let result = super::feedback_upload::upload_feedback(
-                    &request_handle,
-                    params,
-                    /*share*/ None,
-                )
-                .await;
-                let cell: Box<dyn HistoryCell> = match result {
-                    Ok(report) => Box::new(crate::bottom_pane::feedback_success_cell(
-                        category,
-                        include_logs,
-                        &id.to_string(),
-                        Some(&report),
-                        audience,
-                    )),
-                    Err(err) => Box::new(history_cell::new_error_event(format!("{err:#}"))),
-                };
-                tx.send(AppEvent::CloudFeedbackReady(key, cell));
-            });
-            return;
-        }
         let app_event_tx = self.app_event_tx.clone();
         let codex_home = app_server.codex_home_path(&self.config.codex_home);
         let tui_log_dir = self.tui_log_dir.clone();
@@ -844,28 +778,6 @@ impl App {
                 result,
             });
         });
-    }
-
-    /// Let queued navigation settle, then commit directly so retiring an editor
-    /// cannot discard an in-flight receipt or its history insertion.
-    pub(super) fn flush_cloud_feedback(
-        &mut self,
-        tui: &mut tui::Tui,
-        has_pending_app_events: bool,
-    ) {
-        if !self.threads.pending_feedback.is_empty()
-            && !has_pending_app_events
-            && self.pending_thread_switch_resets == 0
-            // A successful reconnect rebuilds the transcript. On failure the displayed
-            // thread stays readable even if its subscription has been detached.
-            && (self.reconnect.failed || (!self.reconnect.offline && self.active_thread_id().is_some()))
-            && let Some(key) = self.thread_ledger.current_key()
-            && let Some(cells) = self.threads.pending_feedback.remove(&key)
-        {
-            for cell in cells {
-                self.insert_history_cell(tui, cell);
-            }
-        }
     }
 }
 
@@ -1475,12 +1387,7 @@ pub(super) fn build_feedback_params(
     } else {
         None
     };
-    let tag = match consent {
-        FeedbackConsent::CloudHistory(_) => Some(("internal_safety_share_consent", "v1".into())),
-        FeedbackConsent::NoteOnly | FeedbackConsent::SessionLogs => {
-            turn_id.map(|id| ("turn_id", id))
-        }
-    };
+    let tag = turn_id.map(|id| ("turn_id", id));
     let tags = tag.map(|(key, value)| BTreeMap::from([(key.to_string(), value)]));
     FeedbackParams {
         classification: crate::bottom_pane::feedback_classification(category).to_string(),
@@ -1534,7 +1441,6 @@ mod tests {
         let app_server = crate::start_app_server_for_picker(
             crate::backend_id::BackendId::new(),
             &app.config,
-            &crate::AppServerTarget::Embedded,
             app.cli_kv_overrides.clone(),
             app.loader_overrides.clone(),
             app.environment_manager.clone(),

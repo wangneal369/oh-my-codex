@@ -151,33 +151,6 @@ async fn model_picker_restores_provider_models_and_ignores_late_replies() {
 }
 
 #[tokio::test]
-async fn first_remote_thread_checks_the_catalog_provider_not_the_local_default() {
-    for provider in [Some("remote"), None] {
-        let (mut chat, _events, _ops) = make_chatwidget_manual(Some("gpt-5.5")).await;
-        chat.thread_params_mode = crate::ThreadParamsMode::Remote;
-        chat.has_chatgpt_account = true;
-        let mut preset = get_available_model(&chat, "gpt-5.5");
-        chat.model_catalog = Arc::new(ModelCatalog::new(
-            vec![preset.clone()],
-            provider.map(str::to_owned),
-        ));
-        preset.description = "Updated model details".into();
-        chat.refresh_account_scoped_models();
-        let request = chat.model_popup_request_id.expect("startup refresh");
-        let mut session = configured_thread_session(ThreadId::new());
-        session.model_provider_id = provider
-            .unwrap_or(&chat.config.model_provider_id)
-            .to_owned();
-        chat.handle_thread_session(session);
-
-        assert_eq!(
-            chat.on_models_loaded(request, Ok(vec![preset])),
-            provider.is_some()
-        );
-    }
-}
-
-#[tokio::test]
 async fn switching_threads_restarts_a_pending_refresh_for_the_same_provider() {
     let (mut chat, _events, _ops) = make_chatwidget_manual(Some("gpt-5.5")).await;
     set_chatgpt_auth(&mut chat);
@@ -195,26 +168,6 @@ async fn switching_threads_restarts_a_pending_refresh_for_the_same_provider() {
     assert!(!chat.on_models_loaded(stale, Ok(refreshed.clone())));
     assert!(chat.on_models_loaded(current, Ok(refreshed.clone())));
     assert_eq!(chat.model_catalog.models(), refreshed);
-}
-
-#[tokio::test]
-async fn legacy_remote_picker_keeps_the_server_catalog_unscoped() {
-    let (mut chat, _events, _ops) = make_chatwidget_manual(Some("gpt-5.5")).await;
-    chat.thread_params_mode = crate::ThreadParamsMode::Remote;
-    let preset = get_available_model(&chat, "gpt-5.5");
-    chat.model_catalog = Arc::new(ModelCatalog::new(
-        vec![preset.clone()],
-        /*provider*/ None,
-    ));
-    let mut session = configured_thread_session(ThreadId::new());
-    session.model_provider_id = "alternate".into();
-    chat.handle_thread_session(session);
-    assert!(chat.welcome_models().is_none());
-    chat.open_model_popup();
-    assert_eq!(chat.model_catalog.provider(), None);
-    assert_eq!(chat.model_catalog.models(), &[preset]);
-    let popup = render_bottom_popup(&chat, /*width*/ 80);
-    assert_chatwidget_snapshot!("unscoped_remote_model_picker", popup);
 }
 
 #[tokio::test]

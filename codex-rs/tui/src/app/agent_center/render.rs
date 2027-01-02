@@ -295,8 +295,7 @@ impl Renderable for AgentsOverviewView {
             .or_else(|| {
                 let failed = state.refresh_failed || history.is_some_and(|s| s.failed);
                 (failed && !state.loading).then(|| "Error loading tasks".to_owned())
-            })
-            .or_else(|| state.server_version_notice.clone());
+            });
         let footer = inset(layout.footer);
         let can_show_progress = !help && state.connection_notice.is_none() && !footer.is_empty();
         let opening = state.opening_task;

@@ -257,7 +257,6 @@ async fn new_session_preserves_vim_line_yank() -> Result<()> {
         HistoryCapabilities::Current,
         /*blocked_thread_list*/ None,
         /*failed_thread_name*/ None,
-        crate::app_server_session::ThreadParamsMode::Embedded,
         LoaderOverrides::default(),
     )
     .await?;
@@ -424,11 +423,6 @@ async fn replacement_uses_server_defaults_and_preserves_explicit_launch_settings
             HistoryCapabilities::Current,
             /*blocked_thread_list*/ None,
             /*failed_thread_name*/ None,
-            if overview {
-                crate::app_server_session::ThreadParamsMode::Embedded
-            } else {
-                crate::app_server_session::ThreadParamsMode::Remote
-            },
             LoaderOverrides {
                 user_config_path: Some(server_home.path().join("work.config.toml").abs()),
                 user_config_profile: Some("work".parse()?),
@@ -489,7 +483,6 @@ async fn replacement_uses_server_defaults_and_preserves_explicit_launch_settings
             ));
         }
         if overview {
-            app.app_server_target = AppServerTarget::Embedded;
             app.backend_registry.connect(&server);
             app.open_agents_overview(&server);
         }
@@ -859,7 +852,6 @@ async fn replacement_failure_keeps_current_task_and_restores_input() -> Result<(
             HistoryCapabilities::ThreadStartFails,
             /*blocked_thread_list*/ None,
             /*failed_thread_name*/ None,
-            crate::app_server_session::ThreadParamsMode::Embedded,
             LoaderOverrides::default(),
         )
         .await?;
@@ -902,97 +894,7 @@ async fn replacement_failure_keeps_current_task_and_restores_input() -> Result<(
             server.shutdown().await?;
         } else {
             insta::assert_snapshot!(errors, @"■ Failed to start a fresh session through the app server: thread/start failed during TUI bootstrap: thread/start failed: replacement unavailable (code -32603)");
-
-            let source = crate::start_embedded_app_server_for_picker(&app.config).await?;
-            let source_id = source.backend_id();
-            let destination = server.backend_id();
-            app.bind_test_backend(source.backend_id());
-            let mut backends = BackendSessions::from_initial(source, vec![server]);
-            let destination_cwd = tempdir()?;
-            std::fs::create_dir(destination_cwd.path().join(".codex"))?;
-            std::fs::write(
-                destination_cwd.path().join(".codex/hooks.json"),
-                r#"{"hooks":{"SessionStart":[{"hooks":[{"type":"command","command":"x"}]}]}}"#,
-            )?;
-            // Model a destination whose trust was saved before thread/start failed.
-            crate::legacy_core::config::set_project_trust_level(
-                home.path(),
-                destination_cwd.path(),
-                omc_protocol::config_types::TrustLevel::Trusted,
-            )
-            .map_err(std::io::Error::other)?;
-            let mut settings = app.backend_settings();
-            settings.config.cwd = destination_cwd.path().to_path_buf().abs();
-            let source_policy = Some(RuntimeApprovalPolicyOverride::Explicit(
-                AskForApproval::Never,
-            ));
-            let destination_policy = Some(RuntimeApprovalPolicyOverride::Explicit(
-                AskForApproval::OnRequest,
-            ));
-            app.runtime_approval_policy_override = source_policy;
-            settings.runtime.approval_policy = destination_policy;
-            backends.settings.insert(destination, settings.clone());
-            backends.set_preference_key(destination, "remote.work");
-            let preference_path = app.local_settings.user_config_path.clone();
-            let original_preferences = std::fs::read(&preference_path).ok();
-            let error = app
-                .start_new_session_on_other_backend(
-                    &mut tui,
-                    &mut backends,
-                    destination,
-                    crate::app::backend_selection::NewBackendSession::CarryDraft,
-                )
-                .await
-                .unwrap_err();
-            assert!(error.contains("replacement unavailable"));
-            assert_eq!(std::fs::read(&preference_path).ok(), original_preferences);
-            assert_eq!(app.selected_backend_id(), source_id);
-            assert_eq!(app.runtime_approval_policy_override, source_policy);
-            assert_eq!(
-                recorded_params(&requests, "thread/start").last().unwrap()["approvalPolicy"],
-                "on-request"
-            );
-            assert_eq!(app.config, original_config);
-            assert_eq!(app.active_thread_id(), Some(current));
-            assert!(app.active_thread_channel().is_some());
-            assert_eq!(app.thread_ledger.current_mut().chat_widget.thread_id(), Some(current));
-            assert_eq!(
-                app.thread_ledger.current_mut().chat_widget.composer_text_with_pending(),
-                "keep this request"
-            );
-            let (retry, retry_requests, retry_proxy) = start_recording_app_server(
-                &app.config,
-                /*blocked_thread_list*/ None,
-                /*failed_thread_name*/ None,
-            )
-            .await?;
-            let retry_id = retry.backend_id();
-            backends.insert(retry);
-            backends.settings.insert(retry_id, settings);
-            app.start_new_session_on_other_backend(
-                &mut tui,
-                &mut backends,
-                retry_id,
-                crate::app::backend_selection::NewBackendSession::CarryDraft,
-            )
-            .await
-            .expect("retry switching to the trusted destination");
-            assert_eq!(app.selected_backend_id(), retry_id);
-            assert_eq!(
-                backends.settings[&source_id].runtime.approval_policy,
-                source_policy
-            );
-            assert_eq!(app.runtime_approval_policy_override, destination_policy);
-            let starts = recorded_params(&retry_requests, "thread/start");
-            assert_eq!(starts.len(), 1);
-            assert_eq!(starts[0]["approvalPolicy"], "on-request");
-            assert_eq!(
-                recorded_params(&retry_requests, "hooks/list")[0]["cwds"],
-                serde_json::json!([destination_cwd.path()])
-            );
-            assert!(render_bottom_popup(&app.thread_ledger.current_mut().chat_widget, /*width*/ 80).contains("SessionStart"));
-            backends.shutdown().await?;
-            retry_proxy.await??;
+            server.shutdown().await?;
         }
         proxy.await??;
     }
@@ -1006,7 +908,6 @@ async fn mismatched_thread_server(config: &Config, id: ThreadId) -> Result<Recor
         HistoryCapabilities::MismatchedThreadId(id),
         /*blocked_thread_list*/ None,
         /*failed_thread_name*/ None,
-        crate::app_server_session::ThreadParamsMode::Embedded,
         LoaderOverrides::without_managed_config_for_tests(),
     )
     .await
@@ -1093,7 +994,8 @@ async fn start_accepts_a_shared_id_but_resume_requires_the_requested_id() -> Res
     app.thread_ledger.current_mut().chat_widget.insert_str(draft);
     let (destination, requests, proxy) = mismatched_thread_server(&app.config, current).await?;
     let backend_id = destination.backend_id();
-    let mut backends = BackendSessions::from_initial(source, vec![destination]);
+    let mut backends = BackendSessions::new(source);
+    backends.insert(destination);
     backends.settings.insert(backend_id, app.backend_settings());
     let policy = RuntimeApprovalPolicyOverride::Explicit(AskForApproval::OnRequest);
     app.runtime_approval_policy_override = Some(policy);
@@ -1179,7 +1081,6 @@ async fn check_resumed_backend_handoff(running: bool) -> Result<()> {
             HistoryCapabilities::Current,
             /*blocked_thread_list*/ None,
             /*failed_thread_name*/ None,
-            crate::app_server_session::ThreadParamsMode::Embedded,
             LoaderOverrides {
                 system_requirements_path: Some(requirements),
                 ..LoaderOverrides::without_managed_config_for_tests()
@@ -1278,7 +1179,8 @@ async fn check_resumed_backend_handoff(running: bool) -> Result<()> {
             .insert(resumed_id, vec![buffered]);
     }
     app.bind_test_backend(source.backend_id());
-    let mut backends = BackendSessions::from_initial(source, vec![destination]);
+    let mut backends = BackendSessions::new(source);
+    backends.insert(destination);
     backends
         .settings
         .insert(destination_id, app.backend_settings());
@@ -1603,7 +1505,6 @@ async fn check_retained_draft_handoff(
         history_capabilities,
         /*blocked_thread_list*/ None,
         /*failed_thread_name*/ None,
-        crate::app_server_session::ThreadParamsMode::Embedded,
         LoaderOverrides::without_managed_config_for_tests(),
     )
     .await?;
@@ -1667,19 +1568,6 @@ async fn check_retained_draft_handoff(
         );
         app.threads.overview.blank_sessions.insert(thread_id, blank);
     }
-    if !saved_history {
-        app.threads.overview.draft_cloud_environments.insert(
-            thread_id,
-            (
-                destination_id,
-                crate::app::backend_preferences::SavedEnvironment {
-                    id: "asenvcfg_rust".into(),
-                    name: "Saved Rust".into(),
-                    workspace_shared: false,
-                },
-            ),
-        );
-    }
     app.thread_ledger.current_mut().chat_widget
         .restore_user_message_to_composer("draft for the retained task".into());
     let parked_policy = (!saved_history && history_capabilities == HistoryCapabilities::Current)
@@ -1711,7 +1599,8 @@ async fn check_retained_draft_handoff(
     app.backend_registry.connect(&source);
     app.backend_registry.connect(&destination);
     app.bind_test_backend(source.backend_id());
-    let mut backends = BackendSessions::from_initial(source, vec![destination]);
+    let mut backends = BackendSessions::new(source);
+    backends.insert(destination);
     let destination_slot = backends
         .slot(destination_id)
         .expect("registered destination");
@@ -1787,11 +1676,6 @@ async fn check_retained_draft_handoff(
         }
     }
     backends.settings.insert(destination_id, settings);
-    if history_capabilities == HistoryCapabilities::LegacyOnly {
-        app.app_server_target = AppServerTarget::Cloud;
-        app.bind_thread_view(/*thread_id*/ None);
-        assert!(app.begin_reconnect());
-    }
 
     app.agents_overview.initialized.insert(outgoing);
     app.agents_overview.show_more_backends.insert(outgoing);
@@ -1816,10 +1700,7 @@ async fn check_retained_draft_handoff(
         recorded_params(&requests, "thread/turns/list"),
         recorded_params(&requests, "thread/resume"),
     );
-    assert_eq!(
-        app.backend_registry.request_handle(outgoing).is_some(),
-        history_capabilities != HistoryCapabilities::LegacyOnly,
-    );
+    assert!(app.backend_registry.request_handle(outgoing).is_some());
     assert_eq!(
         app.thread_ledger.current_key(),
         Some(destination_id.thread(thread_id))
@@ -1837,17 +1718,6 @@ async fn check_retained_draft_handoff(
             .contains(&destination_id)
     );
     assert_eq!(app.thread_ledger.current_mut().chat_widget.thread_id(), Some(thread_id));
-    if !saved_history {
-        let draft = app.backend_draft().expect("restored blank draft");
-        assert_eq!(
-            app.threads
-                .overview
-                .draft_cloud_environments
-                .get(&draft)
-                .map(|(_, env)| env.name.as_str()),
-            Some("Saved Rust"),
-        );
-    }
     if saved_history || parked_policy.is_some() {
         assert_eq!(
             app.thread_ledger.current_mut().chat_widget.effective_collaboration_mode(),
@@ -1957,89 +1827,6 @@ async fn check_retained_draft_handoff(
 }
 
 #[tokio::test]
-async fn replacement_preserves_remote_launch_paths_and_older_servers() -> Result<()> {
-    for (remote_cwd, capabilities) in [
-        (None, HistoryCapabilities::Current),
-        (Some(PathBuf::from(".")), HistoryCapabilities::Current),
-        (None, HistoryCapabilities::ConfigReadUnsupported(-32601)),
-        (None, HistoryCapabilities::ConfigReadUnsupported(-32600)),
-    ] {
-        let (mut app, _events, _ops) = make_test_app_with_channels().await;
-        let model = matches!(
-            capabilities,
-            HistoryCapabilities::ConfigReadUnsupported(-32600)
-        )
-        .then_some("gpt-5.5");
-        app.harness_overrides.model = model.map(str::to_owned);
-        let home = tempdir()?;
-        app.config.codex_home = home.path().to_path_buf().abs();
-        app.config.sqlite = SqliteConfig::new_for_testing(home.path().abs());
-        std::fs::write(
-            home.path().join("config.toml"),
-            "model = \"configured-model\"\ndeveloper_instructions = 'server instructions'\nfeatures.terminal_visualization_instructions = true\n",
-        )?;
-        app.enqueue_primary_thread_session(
-            ThreadSessionState {
-                model_provider_id: app.config.model_provider_id.clone(),
-                ..test_thread_session(ThreadId::new(), app.config.cwd.to_path_buf())
-            },
-            Vec::new(),
-        )
-        .await?;
-        let (server, requests, proxy) = start_recording_app_server_with_history(
-            &app.config,
-            capabilities,
-            /*blocked_thread_list*/ None,
-            /*failed_thread_name*/ None,
-            crate::app_server_session::ThreadParamsMode::Remote,
-            LoaderOverrides::default(),
-        )
-        .await?;
-        let mut server = server.with_remote_cwd_override(remote_cwd.clone());
-        server.bootstrap(&app.config).await?;
-        let mut tui = crate::tui::test_support::make_test_tui()?;
-        app.start_fresh_session(
-            &mut tui,
-            &mut server,
-            FreshSessionStart::PreserveCurrentView(None),
-            /*initial_user_message*/ None,
-            /*new_thread_name*/ None,
-        )
-        .await;
-        assert_eq!(
-            recorded_params(&requests, "config/read"),
-            vec![serde_json::json!({"cwd": ".", "includeLayers": true, "excludeOrigins": null}),]
-        );
-        let starts = recorded_params(&requests, "thread/start");
-        assert_eq!(starts.len(), 1);
-        assert_eq!(
-            (&starts[0]["cwd"], &starts[0]["model"]),
-            (&serde_json::json!(remote_cwd), &serde_json::json!(model)),
-        );
-        if matches!(capabilities, HistoryCapabilities::ConfigReadUnsupported(_)) {
-            assert!(starts[0].get("serviceTier").is_none());
-            assert_eq!(starts[0]["developerInstructions"], serde_json::Value::Null);
-        } else {
-            assert!(
-                starts[0]["developerInstructions"]
-                    .as_str()
-                    .unwrap()
-                    .starts_with("server instructions")
-            );
-        }
-        assert_eq!(
-            app.thread_ledger.current().chat_widget.current_model(),
-            model.unwrap_or("configured-model")
-        );
-        server.shutdown().await?;
-        proxy.await??;
-    }
-    Ok(())
-}
-
-
-
-#[tokio::test]
 async fn create_statusline_keeps_the_draft_editable() -> Result<()> {
     let (mut app, mut events, mut ops) = make_test_app_with_channels().await;
     let cwd = app.config.codex_home.to_path_buf();
@@ -2132,14 +1919,10 @@ async fn create_statusline_keeps_the_draft_editable() -> Result<()> {
 
 #[tokio::test]
 async fn provider_continuation_starts_current_provider_and_drafts_saved_reference() -> Result<()> {
-    use crate::app_server_session::ThreadParamsMode;
-    for (mode, capabilities) in [
-        (ThreadParamsMode::Embedded, HistoryCapabilities::Current),
-        (ThreadParamsMode::Remote, HistoryCapabilities::Current),
-        (
-            ThreadParamsMode::Embedded,
-            HistoryCapabilities::ThreadStartFails,
-        ),
+    for (owned, capabilities) in [
+        (true, HistoryCapabilities::Current),
+        (false, HistoryCapabilities::Current),
+        (true, HistoryCapabilities::ThreadStartFails),
     ] {
         let (mut app, mut events, _ops) = make_test_app_with_channels().await;
         let home = tempdir()?;
@@ -2171,7 +1954,6 @@ async fn provider_continuation_starts_current_provider_and_drafts_saved_referenc
             capabilities,
             /*blocked_thread_list*/ None,
             /*failed_thread_name*/ None,
-            mode,
             LoaderOverrides::default(),
         )
         .await?;
@@ -2179,7 +1961,7 @@ async fn provider_continuation_starts_current_provider_and_drafts_saved_referenc
             .thread_set_name(source_id, "Launch readiness".into())
             .await?;
         let mut tui = crate::tui::test_support::make_test_tui()?;
-        tui.set_owned_screen(matches!(mode, ThreadParamsMode::Embedded))?;
+        tui.set_owned_screen(owned)?;
         let target = crate::resume_picker::SessionTarget {
             backend_id: server.backend_id(),
             path: None,
@@ -2290,339 +2072,6 @@ async fn provider_continuation_starts_current_provider_and_drafts_saved_referenc
         server.shutdown().await?;
         proxy.await??;
     }
-    Ok(())
-}
-
-#[tokio::test]
-async fn backend_cycling_waits_for_foreground_and_parked_voice_calls() -> Result<()> {
-    for parked in [false, true] {
-        let (mut app, mut events, _ops) = make_test_app_with_channels().await;
-        let source = crate::start_embedded_app_server_for_picker(&app.config).await?;
-        let destination = crate::start_embedded_app_server_for_picker(&app.config).await?;
-        let source_id = source.backend_id();
-        let destination_id = destination.backend_id();
-        let thread_id = ThreadId::new();
-        app.enqueue_primary_thread_session(
-            test_thread_session(thread_id, app.config.cwd.to_path_buf()),
-            Vec::new(),
-        )
-        .await?;
-        assert!(app.backend_draft().is_some());
-        crate::chatwidget::activate_voice_for_thread(&mut app.thread_ledger.current_mut().chat_widget, thread_id);
-        if parked {
-            let (visible, _, visible_events, _) =
-                crate::chatwidget::tests::make_chatwidget_manual_with_sender().await;
-            app.background_voice = Some(std::mem::replace(&mut app.thread_ledger.current_mut().chat_widget, visible).into());
-            events = visible_events;
-        }
-        app.thread_ledger.current_mut().chat_widget
-            .restore_user_message_to_composer("keep draft".into());
-        assert!(app.backend_draft().is_none());
-        app.bind_test_backend(source.backend_id());
-        let mut backends = BackendSessions::from_initial(source, vec![destination]);
-        let mut tui = crate::tui::test_support::make_test_tui()?;
-        let error = app
-            .start_new_session_on_other_backend(
-                &mut tui,
-                &mut backends,
-                destination_id,
-                crate::app::backend_selection::NewBackendSession::CarryDraft,
-            )
-            .await
-            .unwrap_err();
-        insta::allow_duplicates! {
-            insta::assert_snapshot!(error, @"End the voice call before switching.");
-        }
-        while events.try_recv().is_ok() {}
-        app.resume_backend_session(
-            &mut tui,
-            &mut backends,
-            crate::resume_picker::SessionTarget {
-                backend_id: destination_id,
-                path: None,
-                thread_id: ThreadId::new(),
-                cwd: None,
-                history_mode: None,
-            },
-        )
-        .await?;
-        insta::allow_duplicates! {
-            insta::assert_snapshot!(next_history_message(&mut events), @"■ End the voice call before switching.");
-        }
-        assert_eq!(app.selected_backend_id(), source_id);
-        assert_eq!(app.voice_owner_thread_id(), Some(thread_id));
-        assert_eq!(app.thread_ledger.current_mut().chat_widget.composer_text_with_pending(), "keep draft");
-        backends.shutdown().await?;
-    }
-    Ok(())
-}
-
-#[tokio::test(start_paused = true)]
-async fn cloud_switch_wait_keeps_draft_editable_without_submitting_to_local() -> Result<()> {
-    use crate::app::cloud_switch_wait::ClipboardHandoff;
-    use crate::app::cloud_switch_wait::wait_for_cloud_switch;
-
-    let (mut app, mut app_events, mut operations) = make_test_app_with_channels().await;
-    let session = test_thread_session(ThreadId::new(), app.config.cwd.to_path_buf());
-    app.configure_test_session(session);
-    app.thread_ledger.current_mut().chat_widget
-        .set_new_backend_control(Some("Cloud".into()), /*cloud_environment_name*/ None);
-    app.thread_ledger.current_mut().chat_widget
-        .apply_external_edit("/review first draft".into());
-    app.keymap
-        .composer
-        .queue
-        .push(crate::key_hint::plain(KeyCode::Char('q')));
-    app.update_chat_keymap(omc_config::types::TuiKeymap::default());
-    while operations.try_recv().is_ok() {}
-    let mut tui = crate::tui::test_support::make_test_tui()?;
-    let (finish_tx, finish_rx) = tokio::sync::oneshot::channel();
-    let late_input_at = std::cell::Cell::new(None);
-    let input = [
-        TuiEvent::Key(KeyCode::Enter.into()),
-        TuiEvent::Key(KeyCode::Esc.into()),
-        TuiEvent::Key(KeyCode::Char('q').into()),
-        TuiEvent::Key(KeyEvent::new(KeyCode::Down, KeyModifiers::SHIFT)),
-        TuiEvent::Key(KeyEvent::new(KeyCode::Char('x'), KeyModifiers::CONTROL)),
-        TuiEvent::Key(KeyCode::Char('b').into()),
-        TuiEvent::Paste(" more".into()),
-        TuiEvent::Key(KeyEvent::new(KeyCode::Enter, KeyModifiers::SHIFT)),
-        TuiEvent::Key(KeyCode::Char('a').into()),
-        TuiEvent::Key(KeyCode::Char('a').into()),
-    ];
-    let paste_keys = [
-        KeyCode::Char('b'),
-        KeyCode::Char('b'),
-        KeyCode::Tab,
-        KeyCode::Char('c'),
-        KeyCode::Char('c'),
-        KeyCode::Char('?'),
-    ];
-    let events = tokio_stream::iter(input)
-        .chain(futures::stream::once(async move {
-            finish_tx.send(()).expect("finish Cloud switch");
-            TuiEvent::Draw
-        }))
-        .chain(futures::stream::once(async {
-            tokio::time::sleep(std::time::Duration::from_millis(70)).await;
-            TuiEvent::Draw
-        }))
-        .chain(futures::stream::once(async {
-            tokio::time::sleep(std::time::Duration::from_millis(5)).await;
-            late_input_at.set(Some(std::time::Instant::now()));
-            TuiEvent::Key(KeyCode::Enter.into())
-        }))
-        .chain(tokio_stream::iter(
-            paste_keys.map(|key| TuiEvent::Key(key.into())),
-        ));
-    let result = wait_for_cloud_switch(
-        &mut app,
-        &mut tui,
-        async {
-            finish_rx.await.expect("release Cloud switch");
-            Err::<(), _>("Cloud unavailable")
-        },
-        Box::pin(events),
-        ClipboardHandoff::SettleBeforeNextView,
-    )
-    .await;
-
-    assert_eq!(result, Err("Cloud unavailable"));
-    let rendered = buffer_text(tui.terminal.previous_buffer());
-    insta::assert_snapshot!(
-        rendered
-            .lines()
-            .find(|line| line.contains("Cloud conversation did not open"))
-            .unwrap_or_default()
-            .trim(),
-        @"Cloud conversation did not open draft kept"
-    );
-    let draft = app.thread_ledger.current_mut().chat_widget.composer_draft_snapshot();
-    assert_eq!(draft.text, "/review first draft more\naa\nbb\tcc?");
-    assert!(
-        draft.last_composer_activity_at
-            >= Some(late_input_at.get().expect("late input was delivered"))
-    );
-    assert!(operations.try_recv().is_err());
-    assert!(
-        !std::iter::from_fn(|| app_events.try_recv().ok()).any(|event| matches!(
-            event,
-            AppEvent::CodexOp(AppCommand::UserTurn { .. }) | AppEvent::UpdateReasoningEffort(_)
-        ))
-    );
-    Ok(())
-}
-
-#[tokio::test]
-async fn cloud_switch_wait_quits_on_ctrl_c_before_adopting_the_thread() -> Result<()> {
-    use crate::app::cloud_switch_wait::ClipboardHandoff;
-    use crate::app::cloud_switch_wait::wait_for_cloud_switch;
-    use crate::app_event::ExitMode;
-
-    for completed in [false, true] {
-        let (mut app, mut app_events, _operations) = make_test_app_with_channels().await;
-        let mut tui = crate::tui::test_support::make_test_tui()?;
-        let operation = async {
-            if !completed {
-                std::future::pending::<()>().await;
-            }
-            Ok::<_, std::convert::Infallible>(())
-        };
-        let ctrl_c = TuiEvent::Key(KeyEvent::new(KeyCode::Char('c'), KeyModifiers::CONTROL));
-        let wait = wait_for_cloud_switch(
-            &mut app,
-            &mut tui,
-            operation,
-            tokio_stream::iter([ctrl_c]).chain(tokio_stream::pending()),
-            ClipboardHandoff::SettleBeforeNextView,
-        );
-        tokio::pin!(wait);
-        assert_eq!(futures::poll!(&mut wait), std::task::Poll::Ready(Ok(None)));
-        let exits: Vec<_> = std::iter::from_fn(|| app_events.try_recv().ok())
-            .filter_map(|event| match event {
-                AppEvent::Exit(mode) => Some(mode),
-                _ => None,
-            })
-            .collect();
-        assert_eq!(exits, [ExitMode::ShutdownFirst]);
-    }
-    Ok(())
-}
-
-#[tokio::test(start_paused = true)]
-async fn cloud_switch_wait_ctrl_c_clears_buffered_draft_before_quitting() -> Result<()> {
-    use crate::app::cloud_switch_wait::ClipboardHandoff;
-    use crate::app::cloud_switch_wait::wait_for_cloud_switch;
-    use crate::app_event::ExitMode;
-
-    let (mut app, mut app_events, _operations) = make_test_app_with_channels().await;
-    let thread_id = ThreadId::new();
-    let session = test_thread_session(thread_id, app.config.cwd.to_path_buf());
-    app.configure_test_session(session);
-    let mut tui = crate::tui::test_support::make_test_tui()?;
-    let (send, events) = tokio::sync::mpsc::unbounded_channel();
-    let ctrl_c = TuiEvent::Key(KeyEvent::new(KeyCode::Char('c'), KeyModifiers::CONTROL));
-    send.send(TuiEvent::Key(KeyCode::Char('a').into()))?;
-    send.send(ctrl_c.clone())?;
-    let wait = wait_for_cloud_switch(
-        &mut app,
-        &mut tui,
-        std::future::pending::<Result<(), std::convert::Infallible>>(),
-        tokio_stream::wrappers::UnboundedReceiverStream::new(events),
-        ClipboardHandoff::SettleBeforeNextView,
-    );
-    tokio::pin!(wait);
-    assert!(futures::poll!(&mut wait).is_pending());
-    let history: Vec<_> = std::iter::from_fn(|| app_events.try_recv().ok())
-        .filter_map(|event| match event {
-            AppEvent::AppendMessageHistoryEntry { thread_id, text } => Some((thread_id, text)),
-            AppEvent::Exit(_) => panic!("the first Ctrl+C should clear the draft"),
-            _ => None,
-        })
-        .collect();
-    assert_eq!(history, [(thread_id, "a".into())]);
-
-    send.send(ctrl_c)?;
-    assert_eq!(futures::poll!(&mut wait), std::task::Poll::Ready(Ok(None)));
-    assert!(
-        std::iter::from_fn(|| app_events.try_recv().ok())
-            .any(|event| matches!(event, AppEvent::Exit(ExitMode::ShutdownFirst)))
-    );
-    Ok(())
-}
-
-#[tokio::test(start_paused = true)]
-async fn cloud_switch_wait_routes_ctrl_d_to_the_draft_or_queues_shutdown() -> Result<()> {
-    use crate::app::cloud_switch_wait::ClipboardHandoff;
-    use crate::app::cloud_switch_wait::wait_for_cloud_switch;
-    use crate::app_event::ExitMode;
-
-    let (mut app, mut app_events, _operations) = make_test_app_with_channels().await;
-    let mut tui = crate::tui::test_support::make_test_tui()?;
-    let ctrl_d = TuiEvent::Key(KeyEvent::new(KeyCode::Char('d'), KeyModifiers::CONTROL));
-    let input = [
-        TuiEvent::Key(KeyCode::Char('a').into()),
-        ctrl_d.clone(), // Buffered typing counts as draft content.
-        TuiEvent::Key(KeyCode::Home.into()),
-        ctrl_d.clone(), // Forward-delete the draft's only character.
-        ctrl_d,         // The draft is now empty.
-    ];
-    {
-        let wait = wait_for_cloud_switch(
-            &mut app,
-            &mut tui,
-            std::future::pending::<Result<(), std::convert::Infallible>>(),
-            tokio_stream::iter(input).chain(tokio_stream::pending()),
-            ClipboardHandoff::SettleBeforeNextView,
-        );
-        tokio::pin!(wait);
-        assert!(futures::poll!(&mut wait).is_pending());
-    }
-    assert_eq!(app.thread_ledger.current_mut().chat_widget.composer_draft_snapshot().text, "");
-    let exits: Vec<_> = std::iter::from_fn(|| app_events.try_recv().ok())
-        .filter_map(|event| match event {
-            AppEvent::Exit(mode) => Some(mode),
-            _ => None,
-        })
-        .collect();
-    assert_eq!(exits, [ExitMode::ShutdownFirst]);
-    Ok(())
-}
-
-#[cfg(unix)]
-#[tokio::test]
-async fn cloud_switch_wait_preserves_legacy_vim_escape_and_search_acceptance() -> Result<()> {
-    use crate::app::cloud_switch_wait::ClipboardHandoff;
-    use crate::app::cloud_switch_wait::wait_for_cloud_switch;
-
-    let (mut app, _app_events, _operations) = make_test_app_with_channels().await;
-    app.enhanced_keys_supported = false;
-    app.chat_widget.toggle_vim_mode_and_notify();
-    app.chat_widget.insert_str("a");
-    let mut tui = crate::tui::test_support::make_test_tui()?;
-    wait_for_cloud_switch(
-        &mut app,
-        &mut tui,
-        std::future::ready(Ok::<(), std::convert::Infallible>(())),
-        tokio_stream::iter([
-            TuiEvent::Key(KeyCode::Char('i').into()),
-            TuiEvent::Key(KeyEvent::new(KeyCode::Char('x'), KeyModifiers::ALT)),
-            TuiEvent::Paste("alpha beta".into()),
-            TuiEvent::Key(KeyCode::Char('?').into()),
-            TuiEvent::Key(KeyCode::Char('l').into()),
-            TuiEvent::Key(KeyCode::Enter.into()),
-            TuiEvent::Key(KeyCode::Char('d').into()),
-            TuiEvent::Key(KeyCode::Enter.into()),
-            TuiEvent::Key(KeyCode::Char('x').into()),
-        ]),
-        ClipboardHandoff::SettleBeforeNextView,
-    )
-    .await?;
-    assert!(!app.chat_widget.cloud_submission_pending());
-    assert_eq!(app.chat_widget.composer_draft_snapshot().text, "apha beta");
-    let draft_mode = crate::bottom_pane::RestrictedInputMode::DraftHandoff;
-    for (key, expected) in [
-        (KeyCode::Char('u').into(), "alpha beta"),
-        (
-            KeyEvent::new(KeyCode::Char('r'), KeyModifiers::CONTROL),
-            "apha beta",
-        ),
-    ] {
-        app.chat_widget.handle_restricted_key(key, draft_mode);
-        assert_eq!(app.chat_widget.composer_draft_snapshot().text, expected);
-    }
-    let draft = app.chat_widget.composer_draft_snapshot();
-    assert!(draft.vim_normal_mode);
-    // Replace the composer as a successful Cloud switch does. Startup adoption alone
-    // would return this draft to Insert, so the next x would insert instead of delete.
-    let (mut destination, _app_events, _operations) = make_test_app_with_channels().await;
-    destination.chat_widget.local_settings.tui.vim_mode_default = true;
-    destination.chat_widget.toggle_vim_mode_and_notify();
-    destination.chat_widget.restore_cloud_switch_draft(draft);
-    destination
-        .chat_widget
-        .handle_restricted_key(KeyCode::Char('x').into(), draft_mode);
-    insta::assert_snapshot!(destination.chat_widget.composer_draft_snapshot().text, @"aha beta");
     Ok(())
 }
 

@@ -434,16 +434,10 @@ impl App {
         tui: &mut tui::Tui,
         size: ratatui::layout::Size,
     ) -> Result<()> {
-        let input_mode = if self.reconnect.offline {
-            Some(RestrictedInputMode::Disconnected)
-        } else if self
+        let input_mode = self
             .current_displayed_thread_id()
             .is_some_and(|id| self.thread_unavailable(id))
-        {
-            Some(RestrictedInputMode::UnavailableThread)
-        } else {
-            None
-        };
+            .then_some(RestrictedInputMode::UnavailableThread);
         self.thread_ledger.current_mut().chat_widget
             .set_composer_restricted_input_mode(input_mode);
         self.flush_native_history(tui);

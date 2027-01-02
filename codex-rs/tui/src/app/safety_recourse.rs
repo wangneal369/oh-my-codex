@@ -143,7 +143,6 @@ fn finish_rewrite(
     match result {
         Ok(()) if app.thread_ledger.current_mut().chat_widget.is_user_turn_pending_or_running() => return,
         Ok(()) => {} // Submission was rejected and already showed its error.
-        Err(error) if app.recover_transport_error(&error) && attached_fork.is_some() => return,
         Err(_) => {
             let text = history_cell::sanitize_user_text((&prompt).into());
             let message = format!("Couldn’t start a new chat for this rewrite. {text}");

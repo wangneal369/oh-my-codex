@@ -2,7 +2,6 @@
 //! Exercise the MCP response envelope and the displayed footer’s refresh lifecycle.
 
 use super::*;
-use crate::app_server_session::ThreadParamsMode;
 use crate::bottom_pane::StatusLineFocus;
 use crate::chatwidget::tests::make_chatwidget_manual_with_sender;
 use crate::chatwidget::tests::render_bottom_popup;

@@ -92,12 +92,8 @@ impl ChatWidget {
             && self.is_session_configured()
             && !self.is_read_only_view()
             && !self.has_provider_error()
-            && self
-                .remote_connection
-                .as_ref()
-                .is_none_or(|connection| connection.is_local_daemon)
-            // Startup and reconnect set this from the same remote workspace/environment
-            // check as playback. Multi-environment threads have no single default cwd.
+            // Startup sets this from the same remote environment check as playback.
+            // Multi-environment threads have no single default cwd.
             && self.local_worktree_operations
             && self
                 .default_environment_cwd

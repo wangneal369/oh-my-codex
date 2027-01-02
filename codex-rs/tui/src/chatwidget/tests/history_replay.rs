@@ -1903,11 +1903,7 @@ async fn cloud_final_answer_replay_keeps_working_until_turn_completion() {
             intelligent_ui: None,
         },
     ));
-    chat.replay_backend_thread_turns(
-        vec![turn],
-        ReplayKind::ThreadSnapshot,
-        &crate::AppServerTarget::Cloud,
-    );
+    chat.replay_backend_thread_turns(vec![turn], ReplayKind::ThreadSnapshot);
     assert!(chat.bottom_pane.is_task_running());
     let after_replay = chat.bottom_pane.status_indicator_visible();
     handle_agent_message_delta(&mut chat, " and more.\n");

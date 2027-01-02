@@ -12,7 +12,6 @@ use crate::app_server_session::AppServerSession;
 use crate::app_server_session::HISTORY_ITEM_PAGE_LIMIT;
 use crate::app_server_session::HISTORY_ITEM_SCAN_LIMIT;
 use crate::app_server_session::HistoryHydrationScope;
-use crate::app_server_session::ThreadParamsMode;
 use crate::git_action_directives::parse_assistant_markdown;
 use crate::inline_visualization::InlineVisualizationContext;
 use crate::legacy_core::config::Config;
@@ -46,8 +45,7 @@ pub(crate) async fn load_transcript_preview(
     let mut lines = Vec::with_capacity(MAX_TRANSCRIPT_PREVIEW_LINES);
     match thread.history_mode {
         ThreadHistoryMode::Legacy => {
-            if matches!(app_server.thread_params_mode(), ThreadParamsMode::Embedded)
-                && let Some(path) = thread.path.as_ref()
+            if let Some(path) = thread.path.as_ref()
                 && path
                     .file_name()
                     .and_then(|name| name.to_str())

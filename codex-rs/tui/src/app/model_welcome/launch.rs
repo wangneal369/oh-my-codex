@@ -229,8 +229,7 @@ impl App {
         let plan = widget.account_plan;
         let catalog = widget.model_catalog();
         let decline = save.is_some_and(older_astra);
-        widget.thread_params_mode == crate::ThreadParamsMode::Embedded
-            && widget.has_chatgpt_account()
+        widget.has_chatgpt_account()
             && (decline || !widget.model_welcome.as_ref().is_some_and(|w| w.blocked))
             && catalog.is_default_provider()
             && catalog.provider() == Some(OPENAI_PROVIDER_ID)

@@ -51,7 +51,6 @@ async fn warnings_hide_and_restore_draft_and_freeze_until_reopened() -> Result<(
         crate::chatwidget::tests::helpers::normalize_snapshot_paths(screen),
     );
     let mut app_server = crate::start_embedded_app_server_for_picker(&app.config).await?;
-    app.reconnect.offline = true;
     app.handle_tui_event(
         &mut tui,
         &mut app_server,
@@ -179,7 +178,6 @@ async fn warnings_hide_and_restore_draft_and_freeze_until_reopened() -> Result<(
         .expect("offline /warnings dispatch");
     app.handle_event(&mut tui, &mut app_server, event).await?;
     assert!(app.thread_ledger.current_mut().chat_widget.keymap_contexts().is_warnings());
-    app.reconnect.offline = false;
     app_server.shutdown().await?;
     app.show_shutdown_feedback(&mut tui)?;
     assert!(!app.thread_ledger.current_mut().chat_widget.keymap_contexts().is_warnings());

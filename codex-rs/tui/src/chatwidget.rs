@@ -242,7 +242,6 @@ use crate::render::renderable::RenderableExt;
 use crate::render::renderable::RenderableItem;
 use crate::slash_command::SlashCommand;
 use crate::status::RateLimitSnapshotDisplay;
-use crate::status::remote_connection::RemoteConnectionStatus;
 use crate::status_indicator_widget::STATUS_DETAILS_DEFAULT_MAX_LINES;
 use crate::status_indicator_widget::StatusDetailsCapitalization;
 use crate::status_indicator_widget::StatusHeader;
@@ -250,7 +249,6 @@ use crate::text_formatting::truncate_text;
 use crate::tui::FrameRequester;
 mod activity_groups;
 mod activity_presentation;
-mod cloud_plugins;
 mod command_lifecycle;
 mod config_panel;
 mod connector_mentions;
@@ -277,7 +275,6 @@ mod ide_context;
 use self::ide_context::IdeContextState;
 mod input_queue;
 mod provider_error;
-mod reconnect;
 use self::input_queue::InputQueueState;
 mod image_submission;
 mod input_flow;
@@ -601,16 +598,13 @@ pub(crate) struct ChatWidget {
     session_header: SessionHeader,
     pub(crate) initial_user_message: Option<UserMessage>,
     status_account_display: Option<StatusAccountDisplay>,
-    pub(crate) remote_connection: Option<RemoteConnectionStatus>,
     pub(crate) app_server_path_convention: Option<PathConvention>,
     pub(crate) statusline_feature_enabled: bool,
     /// The startup choice stays fixed, but the active server can forbid provider reads.
     pub(crate) statusline_blocked_by_policy: bool,
     statusline_read: Option<statusline_reader::ActiveStatuslineRead>,
-    pub(crate) statusline_disconnected: bool,
     /// Remote app servers cannot read image paths on the TUI host.
     pub(crate) snapshot_local_images: bool,
-    pub(crate) thread_params_mode: crate::app_server_session::ThreadParamsMode,
     pending_image_submission: Option<image_submission::PendingImageSubmission>,
     pub(crate) local_worktree_operations: bool,
     pub(crate) windows_sandbox_local_server: bool,
@@ -723,10 +717,6 @@ pub(crate) struct ChatWidget {
     // Active hook runs render in a dedicated live cell so they can run alongside tools.
     active_hook_cell: Option<HookCell>,
     thread_id: Option<ThreadId>,
-    /// Selected Cloud thread before its first session arrives. Keep the configured ID
-    /// empty so startup and queued input continue to wait for server settings.
-    pending_cloud_thread: Option<ThreadId>,
-    pub(crate) cloud_task_login: std::sync::Weak<()>,
     thread_name: Option<String>,
     thread_rename_block_message: Option<String>,
     active_side_conversation: bool,
@@ -775,8 +765,6 @@ pub(crate) struct ChatWidget {
     /// Whether a second host is listening, independent of whether the current draft can switch.
     pub(crate) has_alternate_backend: bool,
     pub(crate) has_local_app_server: bool,
-    new_backend_label: Option<String>,
-    cloud_environment_name: Option<String>,
     /// Whether the preset submenu owns the next key.
     quick_dial_menu: bool,
     /// Ignore a held key after it dismisses the preset submenu.
@@ -1035,25 +1023,8 @@ impl ChatWidget {
         }
     }
 
-    pub(crate) fn open_feedback(
-        &mut self,
-        mode: crate::ThreadParamsMode,
-        share: Option<crate::app_event::FeedbackShareTarget>,
-    ) {
-        use crate::ThreadParamsMode;
-        let unavailable = match mode {
-            ThreadParamsMode::Remote | ThreadParamsMode::Cloud if !self.config.feedback_enabled => {
-                "Feedback uploads are disabled, and saving a ZIP requires a local app server."
-            }
-            ThreadParamsMode::Cloud if self.thread_id.is_none() => {
-                "Open a Cloud thread to send feedback."
-            }
-            _ => {
-                return self
-                    .show_selection_view(crate::bottom_pane::feedback_selection_params(share));
-            }
-        };
-        self.add_info_message(unavailable.to_string(), /*hint*/ None);
+    pub(crate) fn open_feedback(&mut self, share: Option<crate::app_event::FeedbackShareTarget>) {
+        self.show_selection_view(crate::bottom_pane::feedback_selection_params(share));
     }
 
     pub(crate) fn open_feedback_note(
@@ -1118,24 +1089,7 @@ impl ChatWidget {
         &mut self,
         share: Option<crate::app_event::FeedbackShareTarget>,
         category: crate::app_event::FeedbackCategory,
-        mode: crate::ThreadParamsMode,
     ) {
-        if mode == crate::ThreadParamsMode::Cloud {
-            if let Some(id) = self.thread_id
-                && self.config.feedback_enabled
-            {
-                let view = crate::bottom_pane::CloudFeedbackConsentView::new(
-                    category,
-                    id,
-                    self.app_event_tx.clone(),
-                    self.bottom_pane.list_keymap(),
-                );
-                self.show_bottom_pane_view(Box::new(view));
-            } else {
-                self.open_feedback(mode, /*share*/ None);
-            }
-            return;
-        }
         let diagnostics = crate::bottom_pane::FeedbackDiagnostics::default();
         #[cfg(target_os = "windows")]
         let include_windows_sandbox_log =
@@ -1152,7 +1106,7 @@ impl ChatWidget {
             self.thread_id
                 .map(|thread_id| format!("auto-review-rollout-{thread_id}.jsonl")),
             include_windows_sandbox_log,
-            mode == crate::ThreadParamsMode::Embedded,
+            /*include_local_zip*/ true,
             &diagnostics,
         );
         self.bottom_pane.show_selection_view(params);
@@ -1484,8 +1438,6 @@ impl ChatWidget {
         // Servers may omit media from receipts, so prefer the submission identity.
         let already_rendered = client_id.is_some()
             && self.last_rendered_user_message_client_id.as_deref() == client_id;
-        let scope_to_turn = self.thread_params_mode == crate::ThreadParamsMode::Cloud
-            && self.input_queue.has_unconfirmed_messages();
         let steers = &mut self.input_queue.pending_steers;
         let matching = match client_id {
             Some(id) => steers.iter().enumerate().position(|(index, pending)| {
@@ -1493,13 +1445,6 @@ impl ChatWidget {
                     && (pending.admitted_turn_id.is_some() || (index == 0 && !already_rendered))
             }),
             // Older app servers do not echo submission IDs.
-            None if scope_to_turn => {
-                let key = Self::pending_steer_compare_key_from_items(items);
-                let index = steers
-                    .iter()
-                    .position(|s| s.admitted_turn_id.as_deref() == Some(turn_id));
-                index.filter(|&i| !steers[i].needs_confirmation && steers[i].compare_key == key)
-            }
             None => steers.front().and_then(|pending| {
                 (pending.compare_key == Self::pending_steer_compare_key_from_items(items))
                     .then_some(0)
@@ -1757,14 +1702,6 @@ impl ChatWidget {
 
     pub(crate) fn add_warning_message(&mut self, message: String) {
         self.add_to_history(history_cell::new_warning_event(message));
-        self.request_redraw();
-    }
-
-    pub(crate) fn add_server_version_warning(
-        &mut self,
-        notice: crate::status::remote_connection::ServerVersionNotice,
-    ) {
-        self.add_to_history(history_cell::new_server_version_warning(notice));
         self.request_redraw();
     }
 
@@ -2029,7 +1966,7 @@ impl ChatWidget {
         T: Into<AppCommand>,
     {
         let op: AppCommand = op.into();
-        if self.cloud_connection_pending() || self.rejects_misalignment_policy_op(&op) {
+        if self.rejects_misalignment_policy_op(&op) {
             return false;
         }
         if self.blocks_direct_input
@@ -2109,18 +2046,12 @@ impl ChatWidget {
     }
 
     pub(crate) fn refresh_plugin_mentions(&mut self) {
-        self.bottom_pane
-            .set_cloud_plugin_refresh(self.thread_params_mode == crate::ThreadParamsMode::Cloud);
         if !self.config.features.enabled(Feature::Plugins) {
             self.bottom_pane.set_plugin_mentions(/*plugins*/ None);
             return;
         }
 
         self.app_event_tx.send(AppEvent::RefreshPluginMentions);
-    }
-
-    pub(crate) fn cloud_sign_in_changed(_error: &color_eyre::Report) -> bool {
-        false
     }
 
     pub(crate) fn on_plugin_mentions_loaded(
@@ -2134,12 +2065,7 @@ impl ChatWidget {
                     %error,
                     "plugin/installed failed while refreshing plugin mention candidates"
                 );
-                if self.thread_params_mode != crate::ThreadParamsMode::Cloud
-                    || !Self::cloud_sign_in_changed(&error)
-                {
-                    return;
-                }
-                None
+                return;
             }
         };
         if self.bottom_pane.plugins() == plugins.as_ref() {
@@ -2180,8 +2106,16 @@ impl ChatWidget {
         self.turn_lifecycle.last_turn_id.as_deref()
     }
 
+    pub(crate) fn active_view_is(&self, view_id: &'static str) -> bool {
+        self.bottom_pane.active_view_id() == Some(view_id)
+    }
+
+    pub(crate) fn composer_paste_deadline(&self) -> Option<Instant> {
+        self.bottom_pane.composer_paste_deadline()
+    }
+
     pub(crate) fn thread_id(&self) -> Option<ThreadId> {
-        self.thread_id.or(self.pending_cloud_thread)
+        self.thread_id
     }
 
     pub(crate) fn thread_name(&self) -> Option<String> {

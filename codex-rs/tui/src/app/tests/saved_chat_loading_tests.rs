@@ -25,7 +25,7 @@ async fn docked_replay_finishes_while_skills_refresh_is_pending() -> Result<()> 
     let cwd = omc_utils_path_uri::PathUri::parse("file:///D:/workspace")?;
 
     let (client, mut commands, _events) =
-        omc_app_server_client::InProcessAppServerClient::channel(/*capacity*/ 8);
+        omc_app_server_client::AppServerClient::channel(/*capacity*/ 8);
     let (pending_tx, mut pending_rx) = tokio::sync::mpsc::unbounded_channel();
     let proxy = tokio::spawn(async move {
         while let Some(command) = commands.recv().await {
@@ -57,11 +57,7 @@ async fn docked_replay_finishes_while_skills_refresh_is_pending() -> Result<()> 
         }
         Ok::<_, color_eyre::Report>(())
     });
-    let mut app_server = AppServerSession::new(
-        crate::backend_id::BackendId::new(),
-        omc_app_server_client::AppServerClient::InProcess(client),
-        crate::app_server_session::ThreadParamsMode::Embedded,
-    );
+    let mut app_server = AppServerSession::new(crate::backend_id::BackendId::new(), client);
     let deadline = std::time::Duration::from_secs(/*secs*/ 5);
     while events.try_recv().is_ok() {}
 
@@ -154,7 +150,7 @@ async fn saved_chat_retry_and_supersession_with_pending_requests() -> Result<()>
     let mut tui = crate::tui::test_support::make_test_tui()?;
     tui.set_owned_screen(/*owned*/ true)?;
     let (client, mut commands, _events) =
-        omc_app_server_client::InProcessAppServerClient::channel(/*capacity*/ 8);
+        omc_app_server_client::AppServerClient::channel(/*capacity*/ 8);
     let (requests, mut held) = tokio::sync::mpsc::unbounded_channel();
     let proxy = tokio::spawn(async move {
         while let Some(command) = commands.recv().await {
@@ -192,11 +188,7 @@ async fn saved_chat_retry_and_supersession_with_pending_requests() -> Result<()>
         }
         Ok::<_, color_eyre::Report>(())
     });
-    let mut server = AppServerSession::new(
-        crate::backend_id::BackendId::new(),
-        omc_app_server_client::AppServerClient::InProcess(client),
-        crate::app_server_session::ThreadParamsMode::Embedded,
-    );
+    let mut server = AppServerSession::new(crate::backend_id::BackendId::new(), client);
     let backend_id = server.backend_id();
     app.bind_test_backend(backend_id);
     let target = |child| sidebar_loading::Target {

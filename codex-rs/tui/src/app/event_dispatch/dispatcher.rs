@@ -7,7 +7,6 @@ use crate::app_event::AppEvent;
 use crate::app_event::ManagedWorktreeCreated;
 use crate::app_event::ManagedWorktreeMode;
 use crate::app_event::ManagedWorktreeTransition;
-use crate::status::remote_connection::ServerVersionNotice;
 use omc_app_server_protocol::ThreadGoalStatus;
 use omc_protocol::ThreadId;
 
@@ -51,7 +50,6 @@ pub(in crate::app) struct PendingMcpLoginStart {
 pub(in crate::app) struct EventDispatcher {
     pub(in crate::app) input_drain: Option<ThreadTransition>,
     pub(in crate::app) startup_thread_start: bool,
-    pub(in crate::app) server_version_notice: Option<ServerVersionNotice>,
     pub(in crate::app) open_resume_picker: bool,
     pub(in crate::app) working_directory_change: Option<working_directory::PendingWorkingDirectoryChange>,
     pub(in crate::app) start_managed_worktree: Option<(ManagedWorktreeMode, Option<String>)>,
@@ -150,8 +148,6 @@ impl EventDispatcher {
             | AppEvent::PersistAgentsOverviewGrouping(..) => EventFamily::AgentsAndSide,
             AppEvent::SystemSleep
             | AppEvent::ClearUi { .. }
-            | AppEvent::RetryReconnect
-            | AppEvent::ExitFromReconnect
             | AppEvent::Exit(..)
             | AppEvent::ConfirmedEmbeddedExit(..)
             | AppEvent::RunningTaskExit { .. }
@@ -242,11 +238,7 @@ impl EventDispatcher {
             | AppEvent::SetPluginEnabled { .. }
             | AppEvent::ConfigToggleSaved(..)
             | AppEvent::RefreshPluginMentions
-            | AppEvent::RefreshCloudPluginPicker
-            | AppEvent::RefreshCloudSkillPicker
             | AppEvent::PluginMentionsLoaded { .. }
-            | AppEvent::OpenCloudPluginDetail { .. }
-            | AppEvent::OpenCloudPluginsList { .. }
             | AppEvent::PluginInstallAuthAdvance { .. }
             | AppEvent::PluginInstallAuthAbandon
             | AppEvent::SkillsListLoaded { .. }
@@ -261,7 +253,6 @@ impl EventDispatcher {
             | AppEvent::SaveQuickDial { .. }
             | AppEvent::RecallQuickDial { .. }
             | AppEvent::CyberModelAutoReviewNotice
-            | AppEvent::ToggleCloudServiceTier { .. }
             | AppEvent::SwitchToDaybreakModel { .. }
             | AppEvent::SyncModelCatalog
             | AppEvent::FetchModels { .. }
@@ -368,7 +359,6 @@ impl EventDispatcher {
             | AppEvent::FetchMarketplaceUpgrade { .. }
             | AppEvent::MarketplaceUpgradeLoaded { .. }
             | AppEvent::ConsolidateAgentMessage { .. }
-            | AppEvent::DiscardCloudFragment { .. }
             | AppEvent::CorrectFlushedAgentMessage { .. }
             | AppEvent::ConsolidateProposedPlan(..)
             | AppEvent::SubmitUserMessageWithMode { .. } => EventFamily::OverlayAndUi,
@@ -378,9 +368,6 @@ impl EventDispatcher {
             | AppEvent::NewSession { .. }
             | AppEvent::ChooseNewSessionCheckout { .. }
             | AppEvent::NewSessionInCurrentWorktree { .. }
-            | AppEvent::CycleNewConversationBackend
-            | AppEvent::ChooseCloudEnvironment
-            | AppEvent::StartCloudConversation { .. }
             | AppEvent::StartManagedWorktree { .. }
             | AppEvent::ManagedWorktreeCreated(..)
             | AppEvent::BrowseManagedWorktrees
@@ -391,23 +378,16 @@ impl EventDispatcher {
             | AppEvent::RemoveManagedWorktree { .. }
             | AppEvent::ManagedWorktreeRemoved { .. }
             | AppEvent::ChangeWorkingDirectory { .. }
-            | AppEvent::ResolveCloudTaskRead { .. }
             | AppEvent::ImplementPlanInFreshSession { .. }
             | AppEvent::ResumeBackendSession(..)
-            | AppEvent::FocusCloudTask(..)
-            | AppEvent::RetryCloudTask(..)
             | AppEvent::OpenDiff { .. }
             | AppEvent::SidebarDiffLoaded { .. }
             | AppEvent::DiffResult { .. }
-            | AppEvent::CloudAccountAccessLost { .. }
-            | AppEvent::CloudAccountLoginChecked { .. }
-            | AppEvent::CloudAccountSkillsLoaded { .. }
             | AppEvent::RealtimeSessionLockStopped { .. }
             | AppEvent::SelectSessionModel { .. }
             | AppEvent::OpenReviewBranchPicker(..)
             | AppEvent::OpenReviewCommitPicker(..)
-            | AppEvent::OpenReviewCustomPrompt
-            | AppEvent::CloudFeedbackReady(..) => EventFamily::SessionAndWorktree,
+            | AppEvent::OpenReviewCustomPrompt => EventFamily::SessionAndWorktree,
             AppEvent::ThreadViewEvent { .. }
             | AppEvent::ThreadInterruptFailed(..)
             | AppEvent::BackendCompletion { .. }
@@ -471,8 +451,6 @@ impl EventDispatcher {
             | AppEvent::BackgroundVoiceError { .. }
             | AppEvent::RealtimeWebrtcOfferCreated { .. }
             | AppEvent::RealtimeCallCreated { .. }
-            | AppEvent::CloudRealtimeAttached { .. }
-            | AppEvent::CloudRealtimeStopFailed { .. }
             | AppEvent::RealtimeWebrtcConnected { .. }
             | AppEvent::StopRealtimeConversation { .. }
             | AppEvent::OpenRealtimeSettings
@@ -511,105 +489,6 @@ impl EventDispatcher {
             return Some(LoopTransition::ManagedWorktreeCreated(created));
         }
         None
-    }
-
-    pub(in crate::app) fn offline_allowed(event: &AppEvent) -> bool {
-        matches!(
-            event,
-            AppEvent::RetryReconnect
-                | AppEvent::CloudAccountAccessLost { .. }
-                | AppEvent::CloudAccountLoginChecked { .. }
-                | AppEvent::CloudAccountSkillsLoaded { .. }
-                | AppEvent::ExitFromReconnect
-                | AppEvent::OpenWarnings
-                | AppEvent::StatusLineSetup { .. }
-                | AppEvent::OpenStatuslinePicker(_)
-                | AppEvent::CloseStatuslinePicker(_)
-                | AppEvent::ChooseStatuslineProvider { .. }
-                | AppEvent::CreateCustomStatusline { .. }
-                | AppEvent::StatuslinePicker { .. }
-                | AppEvent::StatusLineSetupCancelled
-                | AppEvent::TerminalTitleSetup { .. }
-                | AppEvent::TerminalTitleSetupPreview { .. }
-                | AppEvent::TerminalTitleSetupCancelled
-                | AppEvent::OpenConfigEditor(_)
-                | AppEvent::Provider(_)
-                | AppEvent::SyntaxThemeSelected { .. }
-                | AppEvent::SyntaxThemePreviewed
-                | AppEvent::OpenKeymapActionMenu { .. }
-                | AppEvent::OpenKeymapReplaceBindingMenu { .. }
-                | AppEvent::OpenKeymapCapture { .. }
-                | AppEvent::OpenKeymapDebug
-                | AppEvent::KeymapCaptured { .. }
-                | AppEvent::KeymapCleared { .. }
-                | AppEvent::TestConfigNotification
-                | AppEvent::SendConfigTestNotification { .. }
-                | AppEvent::SaveConfigPreference(_)
-                | AppEvent::SaveReasoningSummary { .. }
-                | AppEvent::RefreshConfigReasoningSummary
-                | AppEvent::CopyWarning(_)
-                | AppEvent::UpdateWarnings { .. }
-                | AppEvent::CopySelection { .. }
-                | AppEvent::SelectTranscriptCopy { .. }
-                | AppEvent::ResumeQueuedInput(_)
-                | AppEvent::TranscriptCopyClosed
-                | AppEvent::ThreadInterruptFailed(_)
-                | AppEvent::OlderThreadHistoryLoaded { .. }
-                | AppEvent::InsertHistoryCell(_)
-                | AppEvent::CloudFeedbackReady(..)
-                | AppEvent::InsertRecoveredHistoryCell { .. }
-                | AppEvent::CompleteBackgroundCommand(_)
-                | AppEvent::CommitRealtimeTranscriptHistory
-                | AppEvent::SideCreated { .. }
-                | AppEvent::SideChatRemovalFinished { .. }
-                | AppEvent::SideChatArchived { .. }
-                | AppEvent::SavedChatPrepared { .. }
-                | AppEvent::SavedChatReleased { .. }
-                | AppEvent::StartQueuedSavedChat
-                | AppEvent::OpenSidebarAgent { .. }
-                | AppEvent::OpenSidebarDocument { .. }
-                | AppEvent::OpenModelSidebarDocument { .. }
-                | AppEvent::SidebarDocumentResolved { .. }
-                | AppEvent::SidebarDocumentLoaded { .. }
-                | AppEvent::SidebarFilesLoaded { .. }
-                | AppEvent::SavedSideChatsLoaded { .. }
-                | AppEvent::ThreadReplayFinished(_)
-                | AppEvent::ResetTranscriptForThreadSwitch
-                | AppEvent::ResetTranscriptForThreadSwitchPreservingScreen
-                | AppEvent::FinishPromptRevert { .. }
-                | AppEvent::ManagedWorktreeCreated(_)
-                | AppEvent::AgentsOverviewWorktreeCreated(_)
-                | AppEvent::ConfirmAgentsOverviewAction { action: AgentsOverviewAction::Archive, .. }
-                | AppEvent::RunAgentsOverviewAction { action: AgentsOverviewAction::Archive, .. }
-                | AppEvent::ToggleAgentsOverviewPin { .. }
-                | AppEvent::AgentsOverviewPinToggled { .. }
-                | AppEvent::ThreadNameSaved { .. }
-                | AppEvent::ConfigToggleSaved(_)
-                | AppEvent::ArchivePrimaryChecked(..)
-                | AppEvent::ArchiveFinished { .. }
-                | AppEvent::ResetRemovedVoice(..)
-                | AppEvent::OpenAgentsOverview
-                | AppEvent::OpenAgentsOverviewFromKey(_)
-                | AppEvent::ShowMoreAgentsOverview
-                | AppEvent::AgentsOverviewGroupsUpdated
-                | AppEvent::AgentsOverviewThreadsLoaded { .. }
-                | AppEvent::AgentsOverviewUsageLoaded { .. }
-                | AppEvent::AppendMessageHistoryEntry { .. }
-                | AppEvent::BeginInitialHistoryReplayBuffer
-                | AppEvent::BeginThreadSwitchHistoryReplayBuffer
-                | AppEvent::EndInitialHistoryReplayBuffer
-                | AppEvent::UserVerificationFinished { .. }
-                | AppEvent::DynamicToolCallCompleted { .. }
-                | AppEvent::DynamicToolThreadStarted { .. }
-                | AppEvent::DynamicToolResumeFailed { .. }
-                | AppEvent::ResolveCloudTaskRead { .. }
-                | AppEvent::TaskToolsAvailable { .. }
-                | AppEvent::ThreadTitleStarted { .. }
-                | AppEvent::GeneratedThreadTitle { .. }
-                | AppEvent::RecapStarted { .. }
-                | AppEvent::RecapGenerated { .. }
-                | AppEvent::FatalExitRequest(_)
-        )
     }
 
     pub(in crate::app) fn misalignment_blocked(event: &AppEvent) -> bool {
@@ -690,12 +569,7 @@ mod tests {
     }
 
     #[test]
-    fn offline_and_misalignment_policies_gate_expected_events() {
-        assert!(EventDispatcher::offline_allowed(&AppEvent::RetryReconnect));
-        assert!(EventDispatcher::offline_allowed(&AppEvent::OpenWarnings));
-        assert!(!EventDispatcher::offline_allowed(&AppEvent::OpenResumePicker));
-        assert!(!EventDispatcher::offline_allowed(&AppEvent::OpenAgentPicker));
-
+    fn misalignment_policies_gate_expected_events() {
         assert!(EventDispatcher::misalignment_blocked(
             &AppEvent::OpenAgentPicker
         ));
@@ -763,19 +637,13 @@ mod tests {
         use crate::app::AppRunControl;
         use crate::app::ExitReason;
         use crate::app_server_session::AppServerSession;
-        use crate::app_server_session::ThreadParamsMode;
         use crate::backend_id::BackendId;
         use omc_app_server_client::AppServerClient;
-        use omc_app_server_client::InProcessAppServerClient;
 
         let (mut app, mut tui, _events) =
             Box::pin(crate::app::tests::view_routing_tests::make_routed_test_app()).await?;
-        let (client, _commands, _server_events) = InProcessAppServerClient::channel(/*capacity*/ 8);
-        let mut app_server = AppServerSession::new(
-            BackendId::new(),
-            AppServerClient::InProcess(client),
-            ThreadParamsMode::Embedded,
-        );
+        let (client, _commands, _server_events) = AppServerClient::channel(/*capacity*/ 8);
+        let mut app_server = AppServerSession::new(BackendId::new(), client);
 
         let open_outcome = EventDispatcher::dispatch(
             &mut app,

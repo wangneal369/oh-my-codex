@@ -20,14 +20,13 @@ impl BottomPane {
         self.keymap.composer.submit.is_pressed(key_event)
     }
 
-    /// Share handoff paste/search handling before recording a Cloud submission intent.
-    pub(crate) fn handle_draft_handoff_key(&mut self, key: KeyEvent, allow_submit: bool) -> bool {
-        let confirmed = self.composer.handle_draft_handoff_key(key, allow_submit);
+    /// Share handoff paste/search handling during restricted draft handoffs.
+    pub(crate) fn handle_draft_handoff_key(&mut self, key: KeyEvent) {
+        self.composer.handle_draft_handoff_key(key);
         if matches!(key.kind, KeyEventKind::Press | KeyEventKind::Repeat) {
             self.record_composer_activity_at(Instant::now());
         }
         self.request_redraw();
-        confirmed
     }
 
     /// Consume a confirmed startup draft only after its caller has checked submission readiness.

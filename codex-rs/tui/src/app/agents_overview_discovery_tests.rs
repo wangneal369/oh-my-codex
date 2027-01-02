@@ -12,134 +12,12 @@ use crate::app::tests::test_turn;
 use crate::app::thread_events::ThreadEventStore;
 use crate::app::view_navigation::Direction;
 use crate::app_event::AgentsOverviewAction;
-use crate::app_server_session::AppServerSessionEvent;
-use crate::app_server_session::ThreadParamsMode;
-use crate::chatwidget::tests::helpers::normalize_agent_center_snapshot;
-use omc_app_server_protocol::ClientRequest;
-use omc_app_server_protocol::JSONRPCErrorError;
 use omc_app_server_protocol::ThreadHistoryMode;
-use omc_app_server_protocol::ThreadItemsListCursor;
-use omc_app_server_protocol::ThreadSortKey;
-use omc_app_server_protocol::ThreadStatus::Idle;
-use omc_app_server_protocol::ThreadUnarchivedNotification;
 use pretty_assertions::assert_eq;
 use serde_json::json;
 use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
 use std::sync::atomic::Ordering;
-use tokio::sync::mpsc;
-
-
-
-
-#[derive(Clone, Copy, PartialEq)]
-enum CloudOpen {
-    Active,
-    Archived,
-    ResumeUnknownAfterUnarchive,
-}
-
-
-
-
-
-
-fn attach_current_cloud_chat(
-    app: &mut App,
-    cloud: &AppServerSession,
-    owner: BackendId,
-    originator: &str,
-) -> (ThreadId, Thread) {
-    let thread_id = ThreadId::new();
-    attach_thread(app, thread_id);
-    app.app_server_target = AppServerTarget::Cloud;
-    app.bind_test_backend(owner);
-    app.backend_registry.connect(cloud);
-    assert!(app.backend_registry.observe(owner, thread_id));
-    let mut current = overview_thread(
-        thread_id,
-        /*parent_thread_id*/ None,
-        "Current Cloud chat",
-        ThreadStatus::Idle,
-    );
-    current.originator = Some(originator.to_string());
-    current.history_mode = ThreadHistoryMode::Paginated;
-    app.threads
-        .overview
-        .threads
-        .insert(thread_id, Some(current.clone()));
-    (thread_id, current)
-}
-
-
-
-
-
-
-
-
-
-
-async fn enter_overview_thread(
-    app: &mut App,
-    tui: &mut crate::tui::Tui,
-    backends: &mut BackendSessions,
-    events: &mut mpsc::UnboundedReceiver<AppEvent>,
-    expected: ThreadId,
-) -> Result<SessionTarget> {
-    // This fixture injects keys directly and has no terminal input source.
-    tui.pause_events();
-    let index = app
-        .agents_overview
-        .visible_thread_ids
-        .iter()
-        .position(|id| *id == expected)
-        .unwrap();
-    for _ in 0..app.agents_overview.visible_thread_ids.len() {
-        if app
-            .thread_ledger.current_mut().chat_widget
-            .selected_index_for_present_view(AGENTS_OVERVIEW_VIEW_ID)
-            == Some(index)
-        {
-            break;
-        }
-        app.thread_ledger.current_mut().chat_widget.handle_key_event(KeyCode::Down.into());
-    }
-    app.thread_ledger.current_mut().chat_widget.handle_key_event(KeyCode::Enter.into());
-    tokio::time::timeout(Duration::from_secs(/*secs*/ 10), async {
-        loop {
-            if let AppEvent::SelectAgentsOverviewThread { thread_id } =
-                events.recv().await.expect("overview selection event")
-            {
-                assert_eq!(thread_id, expected);
-                break;
-            }
-        }
-        let displayed = backends.registered_slot(app.selected_backend_id());
-        app.select_agents_overview_thread(tui, backends.session_at_mut(displayed), expected)
-            .await?;
-        loop {
-            if let AppEvent::ResumeBackendSession(target) =
-                events.recv().await.expect("owner-routed resume event")
-            {
-                return Ok(target);
-            }
-        }
-    })
-    .await?
-}
-
-
-
-fn cloud_pinned_list_error() -> JSONRPCErrorError {
-    JSONRPCErrorError {
-        code: -32601,
-        message: "Thread sections are not enabled.".to_string(),
-        data: None,
-    }
-}
-
-
 
 #[tokio::test]
 async fn overview_show_more_refills_archived_rows_and_retries_without_losing_rows() -> Result<()> {
@@ -233,7 +111,7 @@ async fn check_discovery(mixed_sources: bool) -> Result<()> {
         .map(|row| ThreadId::from_string(&row.id).unwrap())
         .collect();
     let (client, mut commands, _events) =
-        omc_app_server_client::InProcessAppServerClient::channel(/*capacity*/ 8);
+        omc_app_server_client::AppServerClient::channel(/*capacity*/ 8);
     let server_show_reopened_pin = Arc::clone(&show_reopened_pin);
     let server = tokio::spawn(async move {
         let mut cursors = Vec::new();
@@ -419,11 +297,7 @@ async fn check_discovery(mixed_sources: bool) -> Result<()> {
         assert_eq!(created_first_pages, 3);
         Ok::<_, color_eyre::Report>(cursors)
     });
-    let mut session = AppServerSession::new(
-        crate::backend_id::BackendId::new(),
-        omc_app_server_client::AppServerClient::InProcess(client),
-        ThreadParamsMode::Embedded,
-    );
+    let mut session = AppServerSession::new(crate::backend_id::BackendId::new(), client);
     let owner = session.backend_id();
     app.bind_test_backend(owner);
     app.backend_registry.connect(&session);
@@ -601,7 +475,6 @@ async fn check_discovery(mixed_sources: bool) -> Result<()> {
         finish_overview_refresh(&mut app, &other, &mut rx).await;
         app.bind_test_backend(owner);
     }
-    app.backend_registry.disconnect(other_owner);
     other.shutdown().await?;
     assert_eq!(
         app.threads.overview.threads[&retained_id],
@@ -936,17 +809,6 @@ async fn finish_history_search(
         app.handle_event(tui, session, event).await?;
     }
     Ok(())
-}
-
-
-
-
-fn cloud_preload_response(row: Thread) -> serde_json::Value {
-    json!({
-        "thread": row, "model": "gpt-5.5", "modelProvider": row.model_provider,
-        "cwd": row.cwd, "approvalPolicy": "never", "approvalsReviewer": "user",
-        "sandbox": {"type": "readOnly"},
-    })
 }
 
 

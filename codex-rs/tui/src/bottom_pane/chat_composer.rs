@@ -457,9 +457,6 @@ pub(crate) use mouse::ClipboardPasteTarget;
 mod passive_hints;
 mod paste_input;
 mod popup_state;
-mod reconnect;
-pub(crate) use reconnect::DisconnectedCommandState;
-pub(crate) use reconnect::RestrictedInputMode;
 mod edit_history;
 mod slash_argument;
 mod slash_input;
@@ -716,7 +713,6 @@ pub(crate) struct ChatComposer {
     /// prepare their argument text without also double-recording the full command invocation.
     pending_slash_command_history: Option<HistoryEntry>,
     skills: Option<Vec<SkillMetadata>>,
-    cloud_account_skills: super::CloudSkillList,
     plugins: Option<Vec<PluginCapabilitySummary>>,
     task_mentions: Option<Vec<crate::task_mentions::TaskMention>>,
     connectors_snapshot: Option<ConnectorsSnapshot>,
@@ -880,7 +876,6 @@ impl ChatComposer {
             queue_submissions: false,
             pending_slash_command_history: None,
             skills: None,
-            cloud_account_skills: Default::default(),
             plugins: None,
             task_mentions: None,
             connectors_snapshot: None,
@@ -962,22 +957,10 @@ impl ChatComposer {
         self.effort_status_line_transition = None;
     }
 
-    pub(super) fn set_cloud_account_skills(&mut self, skills: super::CloudSkillList) {
-        if std::sync::Arc::ptr_eq(&self.cloud_account_skills.entries, &skills.entries) {
-            return;
-        }
-        self.cloud_account_skills = skills;
-        self.sync_popups();
-    }
-
     pub fn set_skill_mentions(&mut self, skills: Option<Vec<SkillMetadata>>) {
         self.skills = skills;
         self.refresh_mentions_v2_popup_candidates();
         self.sync_popups();
-    }
-
-    pub(super) fn set_cloud_plugin_refresh(&mut self, enabled: bool) {
-        self.popups.refresh_cloud_plugins = enabled;
     }
 
     pub fn set_plugin_mentions(&mut self, plugins: Option<Vec<PluginCapabilitySummary>>) {
@@ -1262,9 +1245,7 @@ impl ChatComposer {
             let restricted_command = matches!(self.popups.active, ActivePopup::Command(_))
                 && matches!(
                     self.popups.restricted_input_mode,
-                    Some(
-                        RestrictedInputMode::Disconnected | RestrictedInputMode::UnavailableThread
-                    )
+                    Some(RestrictedInputMode::UnavailableThread)
                 );
             return if matches!(self.popups.active, ActivePopup::Argument(_)) || restricted_command {
                 contexts.with_composer_submit()
@@ -2850,10 +2831,7 @@ impl ChatComposer {
                 .connectors_snapshot
                 .as_ref()
                 .is_some_and(|snapshot| !snapshot.connectors.is_empty());
-        skills_ready
-            || plugins_ready
-            || connectors_ready
-            || !self.cloud_account_skills.entries.is_empty()
+        skills_ready || plugins_ready || connectors_ready
     }
 
     fn current_prefixed_token(
@@ -2924,7 +2902,7 @@ impl ChatComposer {
             .popups
             .restricted_input_mode
             .is_some_and(RestrictedInputMode::is_handoff)
-            || (!self.mentions_enabled() && !self.popups.refresh_cloud_plugins)
+            || !self.mentions_enabled()
         {
             return None;
         }
@@ -4129,18 +4107,7 @@ impl ChatComposer {
     }
 
     pub(crate) fn sync_popups(&mut self) {
-        // Track queries independently of rows so an empty catalog can recover.
-        let previous = self.popups.active_plugin_query.take();
         self.sync_popup_state();
-        if self.popups.refresh_cloud_plugins
-            && self.popups.active_plugin_query.is_some()
-            && previous != self.popups.active_plugin_query
-        {
-            if self.popups.active_plugin_query == Some('$') {
-                self.app_event_tx.send(AppEvent::RefreshCloudSkillPicker);
-            }
-            self.app_event_tx.send(AppEvent::RefreshCloudPluginPicker);
-        }
     }
 
     fn sync_popup_state(&mut self) {
@@ -4283,11 +4250,7 @@ impl ChatComposer {
         let command_filter_text = caret_on_first_line
             .then(|| slash_input::command_popup_filter_text(first_line, cursor))
             .flatten();
-        let disconnected =
-            self.popups.restricted_input_mode == Some(RestrictedInputMode::Disconnected);
-        // Completing `/q` offline must not erase the rest of a draft like `/question`.
         let is_editing_slash_command_name = caret_on_first_line
-            && (!disconnected || command_filter_text.as_deref() == Some(text.trim_end()))
             && self
                 .slash_input()
                 .is_editing_command_name(first_line, cursor);
@@ -4317,7 +4280,6 @@ impl ChatComposer {
                 {
                     let command_popup = self.slash_input().command_popup(
                         command_filter_text,
-                        disconnected,
                         &self.picker_usage.commands,
                     );
                     self.popups.active = ActivePopup::Command(command_popup);
@@ -4394,7 +4356,6 @@ impl ChatComposer {
             return;
         }
 
-        self.popups.active_plugin_query = Some('$');
         let mentions = prebuilt_mentions.unwrap_or_else(|| self.mention_items());
         if mentions.is_empty() {
             self.popups.active = ActivePopup::None;
@@ -4425,7 +4386,6 @@ impl ChatComposer {
             return;
         }
 
-        self.popups.active_plugin_query = Some('@');
         if (query.is_empty() || !matches!(self.popups.active, ActivePopup::MentionV2(_)))
             && let Some(tasks) = &mut self.task_mentions
         {
@@ -4470,13 +4430,7 @@ impl ChatComposer {
     }
 
     fn mention_items(&self) -> Vec<MentionItem> {
-        let mut mentions: Vec<_> = self
-            .cloud_account_skills
-            .entries
-            .iter()
-            .filter(|skill| skill.plugin_name.is_none() || self.plugins_command_enabled)
-            .map(MentionItem::from)
-            .collect();
+        let mut mentions: Vec<MentionItem> = Vec::new();
         if let Some(skills) = self.skills.as_ref() {
             for skill in skills {
                 let display_name = skill_display_name(skill);
@@ -4710,6 +4664,279 @@ impl Renderable for ChatComposer {
 
     fn render(&self, area: Rect, buf: &mut Buffer) {
         self.render_with_mask(area, buf, /*mask_char*/ None);
+    }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum RestrictedInputMode {
+    UnavailableThread,
+    DraftHandoff,
+}
+
+impl RestrictedInputMode {
+    pub(crate) fn is_handoff(self) -> bool {
+        matches!(self, Self::DraftHandoff)
+    }
+
+    fn allows_command(self, command: SlashCommand) -> bool {
+        match self {
+            Self::UnavailableThread => {
+                command == SlashCommand::Config || command.available_when_thread_unavailable()
+            }
+            Self::DraftHandoff => false,
+        }
+    }
+}
+
+impl ChatComposer {
+    pub(crate) fn set_restricted_input_mode(&mut self, mode: Option<RestrictedInputMode>) {
+        self.popups.restricted_input_mode = mode;
+        // Reconcile a popup opened before the routing mode changed, before Tab can accept it.
+        if matches!(self.popups.active, ActivePopup::Argument(_)) {
+            self.sync_slash_argument_popup(/*allow*/ true);
+        }
+    }
+
+    /// Preserve Enter inside a paste burst without attempting submission.
+    pub(crate) fn handle_paste_enter(&mut self, now: Instant) -> bool {
+        let in_slash_context = self.slash_commands_enabled()
+            && !self.draft.is_bash_mode
+            && (matches!(self.popups.active, ActivePopup::Command(_))
+                || self
+                    .draft
+                    .textarea
+                    .text()
+                    .lines()
+                    .next()
+                    .unwrap_or("")
+                    .starts_with('/'));
+        !in_slash_context && self.append_recent_paste_separator('\n', now)
+    }
+
+    pub(in crate::bottom_pane) fn handle_draft_handoff_key(&mut self, key: KeyEvent) {
+        self.set_restricted_input_mode(Some(RestrictedInputMode::DraftHandoff));
+        if !matches!(key.kind, KeyEventKind::Press | KeyEventKind::Repeat) {
+            return;
+        }
+        let now = tokio::time::Instant::now().into_std();
+        self.handle_paste_burst_flush(now);
+        self.popups.active = ActivePopup::None;
+        let editor = &self.draft.textarea;
+        if editor.wants_vim_search_key(key) {
+            self.edit_restricted_draft(key);
+        } else if self.handle_edit_history_key(key) {
+            self.draft.textarea_state.get_mut().follow_cursor();
+        } else {
+            let paste_separator = (key.code == KeyCode::Enter
+                && key.modifiers.is_empty()
+                && self.append_recent_paste_separator('\n', now))
+                || self.handle_paste_tab(key, now);
+            if !paste_separator
+                && !self.keymap.composer.submit.is_pressed(key)
+                && !self.keymap.composer.queue.is_pressed(key)
+            {
+                self.edit_restricted_draft(key);
+            }
+        }
+        // Flushing or editing can reopen a popup. Keep completion out of the handoff.
+        self.popups.active = ActivePopup::None;
+    }
+
+    pub(crate) fn handle_restricted_key(
+        &mut self,
+        key: KeyEvent,
+        mode: RestrictedInputMode,
+    ) -> InputResult {
+        if mode.is_handoff() {
+            self.handle_draft_handoff_key(key);
+            return InputResult::None;
+        }
+        self.set_restricted_input_mode(Some(mode));
+        if mode == RestrictedInputMode::UnavailableThread && self.handle_agents_navigation(key) {
+            return InputResult::None;
+        }
+        self.cancel_history_search();
+        self.attachments.clear_remote_image_selection();
+        if !matches!(
+            self.popups.active,
+            ActivePopup::Command(_) | ActivePopup::Argument(_)
+        ) {
+            self.popups.active = ActivePopup::None;
+        }
+        self.set_disable_paste_burst(/*disabled*/ true);
+        let history_handled = matches!(key.kind, KeyEventKind::Press | KeyEventKind::Repeat)
+            && self.handle_edit_history_key(key);
+        // Expand in reverse order so remaining ranges stay valid. Textarea replacement
+        // preserves the cursor and other elements, including images and mentions.
+        let pending_pastes = std::mem::take(&mut self.draft.pending_pastes);
+        if !pending_pastes.is_empty() {
+            self.popups.active = ActivePopup::None;
+            for element in self.draft.textarea.text_elements().into_iter().rev() {
+                if let Some((_, text)) = pending_pastes.iter().find(|(placeholder, _)| {
+                    element.placeholder(self.draft.textarea.text()) == Some(placeholder.as_str())
+                }) {
+                    self.draft
+                        .textarea
+                        .replace_range(element.byte_range.start..element.byte_range.end, text);
+                }
+            }
+        }
+        if history_handled {
+            self.draft.textarea_state.get_mut().follow_cursor();
+            return InputResult::None;
+        }
+        if self.draft.textarea.wants_vim_search_key(key)
+            && matches!(key.kind, KeyEventKind::Press | KeyEventKind::Repeat)
+        {
+            self.popups.active = ActivePopup::None;
+            self.edit_restricted_draft(key);
+            return InputResult::None;
+        }
+        if mode == RestrictedInputMode::UnavailableThread
+            && pending_pastes.is_empty()
+            && matches!(key.kind, KeyEventKind::Press | KeyEventKind::Repeat)
+            && matches!(self.popups.active, ActivePopup::Argument(_))
+            && !self.keymap.composer.submit.is_pressed(key)
+            && (matches!(
+                key.code,
+                KeyCode::Tab | KeyCode::Up | KeyCode::Down | KeyCode::Esc
+            ) || key.modifiers == KeyModifiers::CONTROL
+                && matches!(key.code, KeyCode::Char('p' | 'n')))
+        {
+            let vim_escape = self.should_handle_vim_insert_escape(key);
+            let result = self.handle_slash_argument_key(key).0;
+            if vim_escape {
+                let first_line = self.draft.textarea.text().lines().next().unwrap_or("");
+                self.popups.dismissed_command_token =
+                    slash_input::command_popup_filter_text(first_line, /*cursor*/ 0);
+                self.edit_restricted_draft(key);
+            }
+            self.sync_restricted_slash_popup();
+            return result;
+        }
+        if pending_pastes.is_empty()
+            && matches!(key.kind, KeyEventKind::Press | KeyEventKind::Repeat)
+            && let ActivePopup::Command(popup) = &self.popups.active
+        {
+            let submit = self.keymap.composer.submit.is_pressed(key);
+            let selected = if submit {
+                popup.selected_item()
+            } else if key.code == KeyCode::Tab {
+                popup
+                    .selected_item()
+                    .or_else(|| popup.unselected_tab_completion(&popup.filtered_items()))
+            } else {
+                None
+            };
+            if let Some(selected) = selected {
+                let text = self.draft.textarea.text();
+                if !matches!(selected, CommandItem::Builtin(command)
+                    if mode.allows_command(command)
+                        && text.trim().lines().count() == 1
+                        && (command.supports_inline_args()
+                            || text.split_once(char::is_whitespace).is_none_or(|(_, args)| args.trim().is_empty())))
+                {
+                    return InputResult::None;
+                }
+                if submit
+                    && let CommandItem::Builtin(command) = selected
+                    && self.reject_slash_command_if_unavailable(&SlashCommandItem::Builtin(command))
+                {
+                    return InputResult::None;
+                }
+                let popup_key = if submit { KeyCode::Enter.into() } else { key };
+                let result = self
+                    .handle_key_event_with_slash_popup(
+                        popup_key,
+                        slash_input::SlashPopupInputMode::Restricted,
+                    )
+                    .0;
+                self.reset_vim_mode_after_successful_dispatch(&result);
+                self.sync_restricted_slash_popup();
+                return result;
+            }
+            if submit && popup.blocks_submit_fallback() {
+                return InputResult::None;
+            }
+            if !submit
+                && (matches!(key.code, KeyCode::Up | KeyCode::Down | KeyCode::Esc)
+                    || matches!(
+                        key,
+                        KeyEvent {
+                            code: KeyCode::Char('p' | 'n'),
+                            modifiers: KeyModifiers::CONTROL,
+                            ..
+                        }
+                    ))
+            {
+                let vim_escape = self.should_handle_vim_insert_escape(key);
+                let result = self
+                    .handle_key_event_with_slash_popup(
+                        key,
+                        slash_input::SlashPopupInputMode::Restricted,
+                    )
+                    .0;
+                if vim_escape {
+                    self.edit_restricted_draft(key);
+                }
+                return result;
+            }
+        }
+        if pending_pastes.is_empty()
+            && matches!(key.kind, KeyEventKind::Press | KeyEventKind::Repeat)
+            && self.keymap.composer.submit.is_pressed(key)
+        {
+            let input = self.slash_input();
+            let text = self.draft.textarea.text();
+            let command = input
+                .bare_command(text)
+                .or_else(|| input.inline_command(text).map(|command| command.command))
+                .filter(|_| text.trim().lines().count() == 1);
+            if matches!(command, Some(SlashCommandItem::Builtin(command)) if mode.allows_command(command))
+                && let Some(result) = self
+                    .try_dispatch_bare_slash_command()
+                    .or_else(|| self.try_dispatch_slash_command_with_args())
+            {
+                self.reset_vim_mode_after_successful_dispatch(&result);
+                self.popups.active = ActivePopup::None;
+                return result;
+            }
+        }
+
+        // Other commands and prompts stay in the draft while restricted.
+        // The basic editor reconciles attachments without invoking composer-level shortcuts.
+        if !matches!(key.code, KeyCode::Enter | KeyCode::Tab)
+            && matches!(key.kind, KeyEventKind::Press | KeyEventKind::Repeat)
+        {
+            self.edit_restricted_draft(key);
+            self.sync_restricted_slash_popup();
+        }
+        InputResult::None
+    }
+
+    fn sync_restricted_slash_popup(&mut self) {
+        let allow = self.slash_commands_enabled()
+            && !self.draft.is_bash_mode
+            && self.draft.textarea.vim_query().is_none();
+        if !self.sync_slash_argument_popup(allow) {
+            self.sync_command_popup(allow);
+        }
+    }
+
+    fn edit_restricted_draft(&mut self, key: KeyEvent) {
+        // Null is sent internally to clean up or expand a paste.
+        let before = if key.code == KeyCode::Null {
+            None
+        } else {
+            self.draft.textarea_state.get_mut().follow_cursor();
+            self.before_sparkle_editor_key(key)
+        };
+        self.begin_composer_key_edit(key);
+        let (result, _) = self.handle_input_basic(key);
+        if !self.draft.textarea.is_vim_enabled() {
+            self.finish_edit();
+        }
+        self.after_sparkle_key(before, &result);
     }
 }
 
@@ -7958,23 +8185,6 @@ mod tests {
                     }
                 },
             );
-        }
-    }
-
-    #[test]
-    fn cloud_picker_queries_refresh_even_with_empty_catalog() {
-        let (mut composer, mut rx) = new_test_composer();
-        { let mut surface = composer.surface_config(); surface.mentions_v2_enabled = /*enabled*/ true; composer.apply_surface_config(surface); }
-        composer.set_cloud_plugin_refresh(/*enabled*/ true);
-        for sigil in ["@", "@", "$", "$"] {
-            composer.insert_str(sigil);
-            composer.insert_str("cal");
-            composer.set_plugin_mentions(Some(Vec::new()));
-            let count = std::iter::from_fn(|| rx.try_recv().ok())
-                .filter(|event| matches!(event, AppEvent::RefreshCloudPluginPicker))
-                .count();
-            assert_eq!(count, 1);
-            composer.insert_str(" ");
         }
     }
 

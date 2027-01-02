@@ -12,37 +12,19 @@ use serde_json::json;
 #[tokio::test]
 async fn reasoning_defaults_reach_responses() -> Result<()> {
     let concurrent = json!({"reasoning_summary_delivery": "sequential_cutoff"});
-    for (settings, summary, stream_options, mode) in [
-        (
-            "",
-            json!("auto"),
-            concurrent.clone(),
-            ThreadParamsMode::Embedded,
-        ),
+    for (settings, summary, stream_options) in [
+        ("", json!("auto"), concurrent.clone()),
         (
             "[features]\nconcurrent_reasoning_summaries = false",
             json!("auto"),
             json!(null),
-            ThreadParamsMode::Embedded,
         ),
         (
             "model_reasoning_summary = 'detailed'",
             json!("detailed"),
             concurrent.clone(),
-            ThreadParamsMode::Embedded,
         ),
-        (
-            "model_reasoning_summary = 'none'",
-            json!(null),
-            json!(null),
-            ThreadParamsMode::Embedded,
-        ),
-        (
-            "model_reasoning_summary = 'detailed'\nmodel_verbosity = 'high'\nweb_search = 'live'",
-            json!("detailed"),
-            concurrent,
-            ThreadParamsMode::Remote,
-        ),
+        ("model_reasoning_summary = 'none'", json!(null), json!(null)),
     ] {
         let server = responses::start_mock_server().await;
         let home = tempfile::tempdir()?;
@@ -81,123 +63,81 @@ stream_max_retries = 0
             .expect("bundled model")
             .default_reasoning_summary = omc_protocol::config_types::ReasoningSummary::Concise;
         server_config.model_catalog = Some(catalog);
-        let client_home = tempfile::tempdir()?;
-        let config = if mode == ThreadParamsMode::Remote {
-            std::fs::write(
-                client_home.path().join("config.toml"),
-                "model_reasoning_summary = 'concise'\nmodel_verbosity = 'low'\nweb_search = 'disabled'",
-            )?;
-            ConfigBuilder::default()
-                .codex_home(client_home.path().to_path_buf())
-                .build()
-                .await?
-        } else {
-            server_config.clone()
-        };
+        let config = server_config.clone();
         let mut app_server = crate::start_embedded_app_server_for_picker(&server_config).await?;
-        app_server.thread_params_mode = mode;
         let started = app_server.start_thread(&config).await?;
-        for resume in [false, true] {
-            if resume {
-                if mode != ThreadParamsMode::Remote {
-                    break;
-                }
-                app_server.shutdown().await?;
-                app_server = crate::start_embedded_app_server_for_picker(&server_config).await?;
-                app_server.thread_params_mode = mode;
-                app_server
-                    .resume_thread(
-                        &crate::test_support::client_settings(&config),
-                        config.clone(),
-                        started.session.thread_id,
-                        ResumeModelSettings::RestoreFromThread,
-                    )
-                    .await?;
-            }
-            let response = responses::mount_sse_once(
-                &server,
-                responses::sse(vec![
-                    responses::ev_response_created("response"),
-                    responses::ev_completed("response"),
-                ]),
-            )
-            .await;
-            let turn = app_server
-                .turn_start(
-                    started.session.thread_id,
-                    "user",
-                    "tui-user-message".to_string(),
-                    vec![UserInput::Text {
-                        text: "hello".to_string(),
-                        text_elements: Vec::new(),
-                    }],
-                    config.cwd.to_path_buf(),
-                    /*approval_policy*/ None,
-                    /*approvals_reviewer*/ None,
-                    TurnPermissionsOverride::Preserve,
-                    started.session.model.clone(),
-                    /*effort*/ None,
-                    Some(
-                        server_config
-                            .model_reasoning_summary
-                            .unwrap_or(ReasoningSummary::Auto),
-                    ),
-                    /*service_tier*/ None,
-                    /*collaboration_mode*/ None,
-                    /*output_schema*/ None,
-                    /*cyber_access_program*/ None,
-                    /*cloud_selection*/ None,
-                )
-                .await?;
-            tokio::time::timeout(std::time::Duration::from_secs(/*secs*/ 30), async {
-                while let Some(event) = app_server.next_event().await {
-                    if let AppServerEvent::ServerNotification(notification) = event.event
-                        && let ServerNotification::TurnCompleted(completed) = *notification
-                    {
-                        assert_eq!(
-                            completed.turn.status,
-                            omc_app_server_protocol::TurnStatus::Completed
-                        );
-                        return;
-                    }
-                }
-                panic!("app-server disconnected before completing the turn");
-            })
-            .await?;
-            let body = response.single_request().body_json();
-            assert_eq!(
-                json!({"summary": body["reasoning"]["summary"], "stream_options": body["stream_options"]}),
-                json!({"summary": summary, "stream_options": stream_options}),
-                "settings: {settings}"
-            );
-            if mode == ThreadParamsMode::Remote {
-                assert_eq!(body["text"]["verbosity"], json!("high"));
-                let web_search = body["tools"]
-                    .as_array()
-                    .expect("tools")
-                    .iter()
-                    .find(|tool| tool["type"] == "web_search")
-                    .expect("server's web search tool");
-                assert_eq!(web_search["external_web_access"], json!(true));
-            }
-            let metadata: serde_json::Value = serde_json::from_str(
-                body["client_metadata"]["x-codex-turn-metadata"]
-                    .as_str()
-                    .expect("canonical turn metadata"),
-            )?;
-            assert_eq!(
-                (
-                    &metadata["thread_id"],
-                    &metadata["turn_id"],
-                    &metadata["turn_trigger"],
+        let response = responses::mount_sse_once(
+            &server,
+            responses::sse(vec![
+                responses::ev_response_created("response"),
+                responses::ev_completed("response"),
+            ]),
+        )
+        .await;
+        let turn = app_server
+            .turn_start(
+                started.session.thread_id,
+                "user",
+                "tui-user-message".to_string(),
+                vec![UserInput::Text {
+                    text: "hello".to_string(),
+                    text_elements: Vec::new(),
+                }],
+                config.cwd.to_path_buf(),
+                /*approval_policy*/ None,
+                /*approvals_reviewer*/ None,
+                TurnPermissionsOverride::Preserve,
+                started.session.model.clone(),
+                /*effort*/ None,
+                Some(
+                    server_config
+                        .model_reasoning_summary
+                        .unwrap_or(ReasoningSummary::Auto),
                 ),
-                (
-                    &json!(started.session.thread_id),
-                    &json!(turn.turn.id),
-                    &json!("user"),
-                )
-            );
-        }
+                /*service_tier*/ None,
+                /*collaboration_mode*/ None,
+                /*output_schema*/ None,
+                /*cyber_access_program*/ None,
+            )
+            .await?;
+        tokio::time::timeout(std::time::Duration::from_secs(/*secs*/ 30), async {
+            while let Some(event) = app_server.next_event().await {
+                if let AppServerEvent::ServerNotification(notification) = event.event
+                    && let ServerNotification::TurnCompleted(completed) = *notification
+                {
+                    assert_eq!(
+                        completed.turn.status,
+                        omc_app_server_protocol::TurnStatus::Completed
+                    );
+                    return;
+                }
+            }
+            panic!("app-server disconnected before completing the turn");
+        })
+        .await?;
+        let body = response.single_request().body_json();
+        assert_eq!(
+            json!({"summary": body["reasoning"]["summary"], "stream_options": body["stream_options"]}),
+            json!({"summary": summary, "stream_options": stream_options}),
+            "settings: {settings}"
+        );
+        let metadata: serde_json::Value = serde_json::from_str(
+            body["client_metadata"]["x-codex-turn-metadata"]
+                .as_str()
+                .expect("canonical turn metadata"),
+        )?;
+        assert_eq!(
+            (
+                &metadata["thread_id"],
+                &metadata["turn_id"],
+                &metadata["turn_trigger"],
+            ),
+            (
+                &json!(started.session.thread_id),
+                &json!(turn.turn.id),
+                &json!("user"),
+            )
+        );
         app_server.shutdown().await?;
     }
     Ok(())
@@ -237,12 +177,8 @@ supports_websockets = true
         .build()
         .await?;
     let template = thread_start_params_from_config(
-        crate::app_server_session::LaunchOverrides::for_session(
-            &config,
-            ThreadParamsMode::Embedded,
-        ),
+        crate::app_server_session::LaunchOverrides::for_session(&config),
         &config,
-        ThreadParamsMode::Embedded,
         /*remote_cwd_override*/ None,
         /*session_start_source*/ None,
     );
@@ -281,7 +217,6 @@ supports_websockets = true
             /*collaboration_mode*/ None,
             /*output_schema*/ None,
             /*cyber_access_program*/ None,
-            /*cloud_selection*/ None,
         )
         .await?;
     let first = tokio::time::timeout(

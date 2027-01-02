@@ -380,7 +380,7 @@ impl ChatWidget {
     pub(crate) fn maybe_send_next_queued_input(&mut self) -> bool {
         self.input_queue.wait_for_picker &=
             self.has_active_modal() || self.input_queue.resume_handoff.strong_count() > 0;
-        if self.cloud_connection_pending() || !self.app_event_tx.view_focused() {
+        if !self.app_event_tx.view_focused() {
             return false;
         }
         if self.thread_stream_disconnected

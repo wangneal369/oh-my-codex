@@ -1,7 +1,6 @@
 use super::session_lifecycle_requests::recorded_params;
 use super::session_lifecycle_requests::start_recording_remote_app_server;
 use super::*;
-use crate::ThreadParamsMode;
 use crate::app_event_sender::AppEventSender;
 use crate::bottom_pane::BottomPane;
 use crate::bottom_pane::BottomPaneParams;
@@ -611,11 +610,7 @@ async fn startup_draft_delayed_approval_becomes_protected_on_redraw() -> Result<
     let mut tui = crate::tui::test_support::make_test_tui()?;
     let mut app_server =
         crate::start_embedded_app_server_for_picker(app.thread_ledger.current_mut().chat_widget.config_ref()).await?;
-    app.app_server_target = AppServerTarget::Cloud;
-    app.begin_reconnect();
     assert!(app.startup_protected_input_boundary);
-    // The replacement connection replays the protected request after the old request was dropped.
-    app.reconnect.offline = false;
 
     let (mut startup_pane, _startup_app_event_rx) = startup_bottom_pane();
     startup_pane.set_composer_text("draft".to_string(), Vec::new(), Vec::new());
@@ -1197,7 +1192,6 @@ async fn fresh_startup_thread_drains_buffered_approval_before_draft_handoff() ->
         &mut app_server,
         AppEvent::StartupThreadStarted {
             backend_id,
-            cloud_environment: None,
             result: Ok(AppServerStartedThread {
                 session: test_thread_session(thread_id, test_path_buf("/tmp/project")),
                 turns: Vec::new(),
@@ -1453,54 +1447,6 @@ async fn startup_thread_started_submits_queued_startup_input() {
         ),
         other => panic!("expected queued startup input submission, got {other:?}"),
     }
-}
-
-#[tokio::test]
-async fn fresh_startup_notice_follows_session_attachment() {
-    let (mut app, mut events, _ops) = make_test_app_with_channels().await;
-    set_chatgpt_auth(&mut app.thread_ledger.current_mut().chat_widget);
-    Arc::make_mut(&mut app.model_catalog).clear_models(/*except_provider*/ None);
-    let mut session = test_thread_session(ThreadId::new(), test_path_buf("/tmp/project"));
-    session.model = "accepted-model".into();
-    session.model_provider_id = "openai".into();
-    app.harness_overrides.model = Some(session.model.clone());
-    app.dispatcher.startup_thread_start = true;
-    app.dispatcher.server_version_notice =
-        Some(crate::status::remote_connection::ServerVersionNotice {
-            message: "Older server notice".to_string(),
-            offer_update: false,
-        });
-    assert!(events.try_recv().is_err());
-
-    let mut app_server = crate::start_embedded_app_server_for_picker(app.thread_ledger.current_mut().chat_widget.config_ref())
-        .await
-        .expect("embedded app server");
-    app.handle_startup_thread_started(
-        &mut app_server,
-        Ok(AppServerStartedThread {
-            session,
-            turns: Vec::new(),
-            blocks_direct_input: false,
-            task_tools_available: false,
-        }),
-    )
-    .await
-    .expect("startup thread should attach");
-
-    let cells = std::iter::from_fn(|| events.try_recv().ok())
-        .filter_map(|event| match event {
-            AppEvent::InsertHistoryCell(cell) => Some(cell),
-            _ => None,
-        })
-        .collect::<Vec<_>>();
-    assert!(cells.len() > 1, "session history should precede the notice");
-    assert!(
-        cells[..cells.len() - 1]
-            .iter()
-            .all(|cell| cell.warning_entries().is_empty())
-    );
-    insta::assert_snapshot!(lines_to_single_string(&cells.last().unwrap().transcript_lines(/*width*/ 80)), @"⚠ Older server notice");
-    assert_eq!(app.dispatcher.server_version_notice, None);
 }
 
 #[tokio::test]
@@ -1826,7 +1772,7 @@ fn stale_startup_thread_started_removes_local_routing_state() -> Result<()> {
             assert_eq!(app.active_thread_id(), Some(primary_thread_id));
             app.bind_test_backend(app_server.backend_id());
             let mut backends =
-                crate::app::backend_sessions::BackendSessions::from_initial(app_server, Vec::new());
+                crate::app::backend_sessions::BackendSessions::from_initial(app_server);
             app.release_abandoned_startup(&mut backends).await;
             let removed = &app.threads.overview.removed_threads;
             assert!(removed.contains(&stale_thread_id));

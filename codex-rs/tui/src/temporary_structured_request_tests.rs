@@ -5,7 +5,6 @@ use super::collect_structured_response;
 use super::start_temporary_thread;
 use crate::legacy_core::config::ConfigBuilder;
 use crate::test_support::PathBufExt;
-use omc_app_server_client::AppServerClient;
 use omc_app_server_client::AppServerEvent;
 use omc_app_server_protocol::AskForApproval;
 use omc_app_server_protocol::ItemCompletedNotification;
@@ -135,7 +134,7 @@ async fn managed_workspace_default_respects_read_only_availability() -> color_ey
             &mut omc_app_server_client::EmbeddedStorage::default(),
         )
         .await?;
-        let mut app_server = AppServerClient::InProcess(client);
+        let mut app_server = client;
         let result = start_temporary_thread(&app_server.request_handle(), options).await;
         // Thread/start warnings precede thread/started on the connection.
         tokio::time::timeout(std::time::Duration::from_secs(/*secs*/ 5), async {

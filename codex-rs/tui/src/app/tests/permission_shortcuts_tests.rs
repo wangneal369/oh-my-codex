@@ -31,15 +31,11 @@ async fn permission_shortcut_rejections_leave_state_unchanged() -> Result<()> {
             Default::default(),
             |mut args| {
                 args.experimental_api = experimental_api;
-                omc_app_server_client::InProcessAppServerClient::start(args)
+                omc_app_server_client::AppServerClient::start(args)
             },
         )
         .await?;
-        let mut app_server = AppServerSession::new(
-            crate::backend_id::BackendId::new(),
-            omc_app_server_client::AppServerClient::InProcess(client),
-            crate::app_server_session::ThreadParamsMode::Embedded,
-        );
+        let mut app_server = AppServerSession::new(crate::backend_id::BackendId::new(), client);
         while events.try_recv().is_ok() {}
         let transcript_len = app.thread_ledger.current_mut().transcript_cells.len();
         app.apply_permission_shortcut(&mut app_server, ThreadId::new(), read_only_selection())

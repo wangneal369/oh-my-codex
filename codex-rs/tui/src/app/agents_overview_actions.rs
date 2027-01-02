@@ -4,7 +4,6 @@
 
 use super::App;
 use super::agents_overview::AGENTS_OVERVIEW_VIEW_ID;
-use super::agents_overview::CLOUD_ARCHIVE_LOGIN_TIMEOUT;
 use super::agents_overview_discovery::is_overview_root;
 use super::agents_overview_pins::PinError;
 use super::agents_overview_pins::PinTarget;
@@ -69,7 +68,6 @@ pub(super) async fn run_lifecycle_modal<T>(
     operation: impl Future<Output = T>,
     events: impl Stream<Item = tui::TuiEvent> + Unpin,
 ) -> color_eyre::Result<T> {
-    app.cancel_cloud_selection();
     let screen_size = tui.prepare_draw_size()?;
     app.handle_draw_pre_render(tui, screen_size)?;
     app.render_chat_widget_frame(tui, screen_size)?;
@@ -132,9 +130,6 @@ pub(super) async fn run_lifecycle_modal<T>(
     Ok(result)
 }
 
-const ARCHIVE_SIGN_IN_ERROR: &str =
-    "Could not verify Cloud sign-in. Sign in again and reopen Codex.";
-
 impl App {
     /// Archive through the row's connection without switching the displayed conversation.
     pub(super) async fn overview_archive_session(
@@ -142,18 +137,13 @@ impl App {
         backends: &BackendSessions,
         id: ThreadId,
     ) -> Result<SessionSlot, &'static str> {
-        let unavailable = "Reconnect to this task before archiving it.";
+        let unavailable = "Task connection is unavailable.";
         let registry = &self.backend_registry;
         let owner = registry.owner(id).ok_or(unavailable)?;
         let slot = backends.listening_slot(owner).ok_or(unavailable)?;
         self.check_thread_owner(owner.thread(id))
             .map_err(|_| unavailable)?;
         registry.request_handle(owner).ok_or(unavailable)?;
-        if self.agents_overview.cloud_rows.sign_in_required(owner) {
-            return Err(ARCHIVE_SIGN_IN_ERROR);
-        }
-        self.cancel_cloud_inventory_refresh(backends.session_at(slot))
-            .await;
         Ok(slot)
     }
 
@@ -181,16 +171,11 @@ impl App {
         let rows = &mut self.threads.overview;
         // A refresh may have changed the advertised scope while the key was queued.
         if pins.and_then(|pins| pins.target(thread_id)) != Some(target)
-            || self.agents_overview.cloud_rows.sign_in_required(backend_id)
             || rows.archived_threads.contains(&thread_id)
             || rows.removed_threads.contains(&thread_id)
         {
             self.repaint_agents_overview();
             return;
-        }
-        // Keep the selected Cloud task even if search closes during the write.
-        if pinned && self.backend_registry.is_cloud(backend_id) {
-            rows.retain_search_match(thread_id);
         }
         let device_file = pins
             .and_then(|pins| pins.device_file())
@@ -250,9 +235,6 @@ impl App {
         pinned: bool,
         result: Result<PinTarget, PinError>,
     ) {
-        if matches!(result, Err(PinError::SignIn)) {
-            self.cloud_account_access_lost(backend_id);
-        }
         let Some((_, owner)) = self
             .agents_overview
             .pending_pin_change
@@ -328,18 +310,6 @@ impl App {
             .filter(|name| !name.is_empty())
             .unwrap_or("Untitled task");
         let (title, description, label) = match action {
-            AgentsOverviewAction::Archive
-                if self
-                    .backend_registry
-                    .owner(thread_id)
-                    .is_some_and(|owner| self.backend_registry.is_cloud(owner)) =>
-            {
-                (
-                    format!("Archive “{name}”?"),
-                    "This stops any running work in this task and archives it. Child agents stay unchanged. Its history can be restored from the resume picker.",
-                    "Archive task",
-                )
-            }
             AgentsOverviewAction::Archive => (
                 format!("Archive “{name}”?"),
                 "This stops any running work in this task and its child agents, then archives them. Their history can be restored from the resume picker.",
@@ -431,10 +401,7 @@ impl App {
             return Ok(());
         }
         let archive = action == AgentsOverviewAction::Archive;
-        // Cloud archives only the selected thread; Local lifecycle actions include descendants.
-        let removes_subtree = action != AgentsOverviewAction::Archive
-            || app_server.thread_params_mode()
-                != crate::app_server_session::ThreadParamsMode::Cloud;
+        let removes_subtree = true;
         // The overview may lack intermediate ancestors, or even the primary's metadata.
         let root_thread_id = self
             .thread_ledger.current_mut().task_root
@@ -484,16 +451,9 @@ impl App {
         } else {
             Ok(())
         };
-        let revoked = self
-            .agents_overview
-            .cloud_rows
-            .login_revocation(key.backend_id);
-        let verify_by = tokio::time::Instant::now() + CLOUD_ARCHIVE_LOGIN_TIMEOUT;
         let operation = async move |app_server: &mut AppServerSession| {
             let result = async {
                 voice_result?;
-                // Check in the queued job so a slow keyring never holds up another row.
-                let login_revoked = || revoked.as_ref().is_some_and(CancellationToken::is_cancelled);
                 if let Some((owner, mut shutdown)) = voice {
                     let reset_voice = if removes_subtree {
                         owner != thread_id
@@ -505,14 +465,11 @@ impl App {
                     if reset_voice {
                         removes_primary |= root_thread_id == Some(owner);
                         let (ready, reset) = tokio::sync::oneshot::channel();
-                        voice_tx.send(AppEvent::ResetRemovedVoice(key, owner, revoked.clone(), ready));
+                        voice_tx.send(AppEvent::ResetRemovedVoice(key, owner, /*revoked*/ None, ready));
                         stop = tokio::select! { biased; r = reset => r.unwrap_or_default(), _ = shutdown.changed() => false };
                     }
-                    if stop && !login_revoked() {
+                    if stop {
                         Self::stop_thread_voice(app_server.request_handle(), owner).await;
-                    }
-                    if login_revoked() {
-                        return Err(color_eyre::eyre::eyre!("Cloud sign-in changed."));
                     }
                 }
                 if removes_subtree
@@ -678,7 +635,7 @@ impl App {
             }
         } else {
             self.repaint_agents_overview();
-            if attempted && (!self.reconnect.offline || backend_id != app_server.backend_id()) {
+            if attempted {
                 self.refresh_after_overview_action(app_server, backend_id);
             }
         }

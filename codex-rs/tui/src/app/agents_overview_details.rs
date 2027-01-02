@@ -75,21 +75,6 @@ impl App {
         if !self.threads.overview.threads.contains_key(&thread_id) {
             return;
         }
-        // An unopened Cloud stream can deliver text before the worker validates selection.
-        if let Some(owner) = self.backend_registry.owner(thread_id)
-            && self.backend_registry.is_cloud(owner)
-        {
-            let key = owner.thread(thread_id);
-            let channel = self.thread_ledger.channels.get(&thread_id);
-            let view = self.thread_ledger.get(key);
-            let attached = channel.is_some_and(|c| match c.backend_id {
-                Some(id) => id == owner,
-                None => view.is_some_and(|v| v.receives_from(c.store_id)),
-            });
-            if !attached && !self.thread_ledger.parked_stores.contains_key(&key) {
-                return;
-            }
-        }
         let activity = self.threads.overview.activity.entry(thread_id).or_default();
         let changed = match notification {
             ServerNotification::ReasoningSummaryTextDelta(delta) => {

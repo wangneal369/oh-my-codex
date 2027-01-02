@@ -967,7 +967,7 @@ fn saved_side_shortcuts_follow_input_availability() {
     { let mut surface = composer.surface_config(); surface.command_flags.side_conversation_active = /*active*/ true; composer.apply_surface_config(surface); }
     let saved = "Side 1/1 from main · ctrl+/ to cycle · ctrl+c to stop & leave";
     composer.set_side_conversation_context_label(Some(saved.to_string()));
-    composer.set_restricted_input_mode(Some(RestrictedInputMode::Disconnected));
+    composer.set_restricted_input_mode(Some(RestrictedInputMode::DraftHandoff));
     composer.set_footer_hint_override(Some(vec![("ctrl+c".into(), "quit".into())]));
     let (text, _) = render(&composer, /*width*/ 120, /*footer*/ None);
     assert!(text.contains("quit"));
@@ -976,7 +976,7 @@ fn saved_side_shortcuts_follow_input_availability() {
     assert!(!text.contains("stop & leave"));
 
     composer.set_restricted_input_mode(/*mode*/ None);
-    composer.set_footer_hint_override(Some(vec![("Connecting to Cloud…".into(), String::new())]));
+    composer.set_footer_hint_override(Some(vec![("Switching chats…".into(), String::new())]));
     let (text, _) = render(&composer, /*width*/ 120, /*footer*/ None);
     assert!(text.contains("Side 1/1 from main"));
     assert!(!text.contains("to cycle"));

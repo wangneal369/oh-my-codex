@@ -15,7 +15,7 @@ pub struct ConversationOptions {
     #[arg(long, global = true, value_parser = ["low", "medium", "high"])]
     verbosity: Option<String>,
 
-    /// Reasoning effort for the conversation (for example, high). Cloud saves it on the thread.
+    /// Reasoning effort for the conversation (for example, high).
     #[arg(long, value_name = "LEVEL", global = true)]
     pub(crate) effort: Option<ReasoningEffort>,
 }
@@ -58,13 +58,6 @@ impl Cli {
                 return Ok(None);
             }
         };
-        if self.cloud.enabled {
-            anyhow::ensure!(
-                selected.is_none(),
-                "--read-memories and --no-read-memories require local exec or review"
-            );
-            return Ok(None);
-        }
         Ok(ConversationFlag::READ_MEMORIES.select(&self.shared.override_usage, selected))
     }
 
@@ -74,10 +67,6 @@ impl Cli {
         value: Option<String>,
     ) -> anyhow::Result<()> {
         let flag = option.usage;
-        if self.cloud.enabled {
-            anyhow::ensure!(value.is_none(), "{flag} requires local exec or review");
-            return Ok(());
-        }
         // A promptless fork saves conversation settings but never starts a turn.
         if matches!(
             option,
@@ -131,14 +120,6 @@ impl Cli {
             self.conversation.reasoning_summary.clone(),
         )?;
         self.apply_new_conversation_options()?;
-        if self.cloud.enabled {
-            // Cloud drops unknown levels. `disabled` is the only custom level it recognizes.
-            anyhow::ensure!(
-                !matches!(&self.conversation.effort, Some(ReasoningEffort::Custom(s)) if s != "disabled"),
-                "Unsupported --effort level for --cloud. Try low, medium, or high."
-            );
-            return Ok(());
-        }
         let flag = ConversationFlag::EFFORT;
         if self.conversation.effort.is_some() {
             // Remote exec validates each value, so replace even shadowed legacy entries.

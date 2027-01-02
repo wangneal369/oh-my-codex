@@ -628,12 +628,7 @@ async fn run_resume_picker_with_launch_context(
     let runtime_keymap = picker_runtime_keymap(local_settings)?;
     let options = SessionPickerRunOptions {
         backend_id: app_server.session.backend_id(),
-        cloud_backends: app_servers
-            .iter()
-            .map(|backend| &backend.session)
-            .filter(|session| session.thread_params_mode() == crate::ThreadParamsMode::Cloud)
-            .map(AppServerSession::backend_id)
-            .collect(),
+        cloud_backends: HashSet::new(),
         use_theme_colors: local_settings.tui.status_line_use_colors,
         copy_on_select: local_settings.copy_on_select(),
         copy_on_select_clear_selection: local_settings.tui.copy_on_select_clear_selection,
@@ -688,10 +683,7 @@ pub async fn run_fork_picker_with_app_server(
     let runtime_keymap = picker_runtime_keymap(local_settings)?;
     let options = SessionPickerRunOptions {
         backend_id: app_server.backend_id(),
-        cloud_backends: (app_server.thread_params_mode() == crate::ThreadParamsMode::Cloud)
-            .then(|| app_server.backend_id())
-            .into_iter()
-            .collect(),
+        cloud_backends: HashSet::new(),
         use_theme_colors: local_settings.tui.status_line_use_colors,
         copy_on_select: local_settings.copy_on_select(),
         copy_on_select_clear_selection: local_settings.tui.copy_on_select_clear_selection,

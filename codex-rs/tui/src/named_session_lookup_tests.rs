@@ -1,7 +1,7 @@
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use omc_app_server_client::InProcessAppServerClient;
+use omc_app_server_client::AppServerClient;
 use omc_app_server_client::InProcessCommand;
 use omc_protocol::ThreadId;
 use omc_protocol::protocol::SessionMeta;
@@ -18,7 +18,6 @@ use super::LabelVerification;
 use super::SessionCollection;
 use super::lookup;
 use crate::app_server_session::AppServerSession;
-use crate::app_server_session::ThreadParamsMode;
 use crate::legacy_core::config::Config;
 use crate::legacy_core::config::ConfigBuilder;
 use crate::resume_source_kinds;
@@ -49,15 +48,11 @@ async fn lookup_name(
     config: &Config,
     name: &str,
     collections: &[SessionCollection],
-    mode: ThreadParamsMode,
     model_provider: Option<Vec<String>>,
 ) -> color_eyre::Result<Option<omc_app_server_protocol::Thread>> {
     let mut app_server = AppServerSession::new(
         crate::backend_id::BackendId::new(),
-        omc_app_server_client::AppServerClient::InProcess(
-            start_test_embedded_app_server(config.clone()).await?,
-        ),
-        mode,
+        start_test_embedded_app_server(config.clone()).await?,
     );
     let target = lookup(
         &mut app_server,
@@ -226,7 +221,6 @@ async fn resolves_name_and_preview_from_server_list() -> color_eyre::Result<()> 
         &config,
         "saved-session",
         &[SessionCollection::Active],
-        ThreadParamsMode::Embedded,
         Some(vec![config.model_provider_id.clone()]),
     )
     .await?;
@@ -234,7 +228,6 @@ async fn resolves_name_and_preview_from_server_list() -> color_eyre::Result<()> 
         &config,
         "preview text",
         &[SessionCollection::Active],
-        ThreadParamsMode::Embedded,
         Some(vec![config.model_provider_id.clone()]),
     )
     .await?;
@@ -242,7 +235,6 @@ async fn resolves_name_and_preview_from_server_list() -> color_eyre::Result<()> 
         &config,
         "saved-session",
         &[SessionCollection::Active],
-        ThreadParamsMode::Embedded,
         Some(vec![other_config.model_provider_id.clone()]),
     )
     .await?;
@@ -250,7 +242,6 @@ async fn resolves_name_and_preview_from_server_list() -> color_eyre::Result<()> 
         &other_config,
         "saved-session",
         &[SessionCollection::Active],
-        ThreadParamsMode::Remote,
         /*model_provider*/ None,
     )
     .await?;
@@ -292,10 +283,7 @@ async fn paginated_exec_names_require_agreement_with_the_index() -> color_eyre::
     upsert_thread(&runtime, metadata).await?;
     let mut server = AppServerSession::new(
         crate::backend_id::BackendId::new(),
-        omc_app_server_client::AppServerClient::InProcess(
-            start_test_embedded_app_server(config.clone()).await?,
-        ),
-        ThreadParamsMode::Embedded,
+        start_test_embedded_app_server(config.clone()).await?,
     );
     let mut resolve = async |name: &str| {
         lookup(
@@ -360,10 +348,7 @@ async fn rejects_duplicate_labels_across_server_pages() -> color_eyre::Result<()
 
     let mut app_server = AppServerSession::new(
         crate::backend_id::BackendId::new(),
-        omc_app_server_client::AppServerClient::InProcess(
-            start_test_embedded_app_server(config.clone()).await?,
-        ),
-        ThreadParamsMode::Embedded,
+        start_test_embedded_app_server(config.clone()).await?,
     );
     let error = lookup(
         &mut app_server,
@@ -463,7 +448,6 @@ async fn skips_stale_listed_thread_before_valid_label() -> color_eyre::Result<()
         &config,
         "same-label",
         &[SessionCollection::Active],
-        ThreadParamsMode::Embedded,
         Some(vec![config.model_provider_id.clone()]),
     )
     .await?;
@@ -492,40 +476,27 @@ async fn verifies_name_uniqueness_across_server_pages() -> color_eyre::Result<()
     .await?;
     let mut embedded = AppServerSession::new(
         crate::backend_id::BackendId::new(),
-        omc_app_server_client::AppServerClient::InProcess(
-            start_test_embedded_app_server(config.clone()).await?,
-        ),
-        ThreadParamsMode::Embedded,
+        start_test_embedded_app_server(config.clone()).await?,
     );
     let listed = embedded
         .thread_read(thread_id, /*include_turns*/ false)
         .await?;
     embedded.shutdown().await?;
 
-    for (mode, next_cursor) in [
-        (ThreadParamsMode::Remote, None),
-        (ThreadParamsMode::Embedded, None),
-        (ThreadParamsMode::Cloud, Some("unique".into())),
-        (ThreadParamsMode::Cloud, Some("duplicate".into())),
-        (
-            ThreadParamsMode::Remote,
-            Some("2025-02-01T10:00:00Z".to_string()),
-        ),
-        (
-            ThreadParamsMode::Remote,
-            Some(format!("2025-02-01T10:00:00Z|{thread_id}")),
-        ),
+    for next_cursor in [
+        None,
+        Some("2025-02-01T10:00:00Z".to_string()),
+        Some(format!("2025-02-01T10:00:00Z|{thread_id}")),
     ] {
         let unverified_pagination = next_cursor
             .as_ref()
             .is_some_and(|cursor| !cursor.contains('|'));
-        let (client, mut commands, _events) = InProcessAppServerClient::channel(/*capacity*/ 8);
+        let (client, mut commands, _events) = AppServerClient::channel(/*capacity*/ 8);
         let listed_for_server = listed.clone();
         let mut unreadable = listed.clone();
         let unreadable_id = ThreadId::new();
         unreadable.id = unreadable_id.to_string();
         let paginated = next_cursor.is_some();
-        let duplicate = next_cursor.as_deref() == Some("duplicate");
         let server = tokio::spawn(async move {
             while let Some(command) = commands.recv().await {
                 let InProcessCommand::Request {
@@ -551,11 +522,7 @@ async fn verifies_name_uniqueness_across_server_pages() -> color_eyre::Result<()
                             json!(omc_app_server_protocol::ThreadSortKey::CreatedAt)
                         );
                         assert_eq!(params.unwrap()["useStateDbOnly"], json!(true));
-                        let data = if mode == ThreadParamsMode::Cloud && !last_page {
-                            vec![listed_for_server.clone()]
-                        } else if last_page && duplicate {
-                            vec![unreadable.clone()]
-                        } else if last_page {
+                        let data = if last_page {
                             Vec::new()
                         } else {
                             vec![unreadable.clone(), listed_for_server.clone()]
@@ -563,7 +530,6 @@ async fn verifies_name_uniqueness_across_server_pages() -> color_eyre::Result<()
                         let cursor = if last_page { None } else { next_cursor.clone() };
                         Ok(json!({"data": data, "nextCursor": cursor}))
                     }
-                    "thread/read" if mode == ThreadParamsMode::Cloud => panic!("unattached read"),
                     "thread/read" if params.unwrap()["threadId"] == unreadable.id => {
                         Err(omc_app_server_protocol::JSONRPCErrorError {
                             code: -32603,
@@ -584,32 +550,7 @@ async fn verifies_name_uniqueness_across_server_pages() -> color_eyre::Result<()
                 }
             }
         });
-        let mut remote = AppServerSession::new(
-            crate::backend_id::BackendId::new(),
-            omc_app_server_client::AppServerClient::InProcess(client),
-            mode,
-        );
-        if mode == ThreadParamsMode::Cloud {
-            let target = crate::lookup_startup_session_target(
-                crate::resume_picker::SessionPickerAction::Resume,
-                &mut remote,
-                &config,
-                "saved-session",
-            )
-            .await;
-            if duplicate {
-                assert!(matches!(
-                    target
-                        .unwrap_err()
-                        .downcast_ref::<super::AmbiguousSessionName>(),
-                    Some(super::AmbiguousSessionName::Multiple { .. })
-                ));
-            } else {
-                assert_eq!(target?.unwrap().thread_id, thread_id);
-            }
-            server.await?;
-            continue;
-        }
+        let mut remote = AppServerSession::new(crate::backend_id::BackendId::new(), client);
         let found = lookup(
             &mut remote,
             config.codex_home.as_path(),

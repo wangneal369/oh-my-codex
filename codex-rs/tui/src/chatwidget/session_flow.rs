@@ -107,10 +107,7 @@ impl ChatWidget {
     }
 
     pub(crate) fn custom_statusline_enabled(&self) -> bool {
-        // Provider reads use the displayed thread's MCP connection, which native Cloud lacks.
-        self.statusline_feature_enabled
-            && !self.statusline_blocked_by_policy
-            && self.thread_params_mode != crate::ThreadParamsMode::Cloud
+        self.statusline_feature_enabled && !self.statusline_blocked_by_policy
     }
 
     fn on_session_configured_with_display_and_fork_parent_title(
@@ -119,17 +116,8 @@ impl ChatWidget {
         display: SessionConfiguredDisplay,
         fork_parent_title: Option<String>,
     ) {
-        let pending = self.pending_cloud_thread;
-        if pending.is_some_and(|id| id != session.thread_id) {
-            return;
-        }
         self.instruction_source_paths = session.instruction_source_paths.clone();
-        self.windows_sandbox_host =
-            if !self.windows_sandbox_local_server && self.remote_connection.is_some() {
-                crate::app::WindowsSandboxHost::Remote
-            } else {
-                session.windows_sandbox_host
-            };
+        self.windows_sandbox_host = session.windows_sandbox_host;
         self.invalidate_permission_discovery();
         self.permission_discovery = None;
         self.permission_profiles_menu_opened = false;
@@ -159,7 +147,6 @@ impl ChatWidget {
         // matching refresh. Later switches dismiss the old picker and restart the request.
         let scoped_refresh_pending = self.model_popup_request_id.is_some()
             && self.has_chatgpt_account()
-            && self.thread_params_mode != crate::ThreadParamsMode::Cloud
             && self.model_catalog.provider() == Some(session.model_provider_id.as_str());
         let keep_startup_catalog_refresh = initial_refresh_pending
             && scoped_refresh_pending
@@ -207,9 +194,8 @@ impl ChatWidget {
                 || provider_changed
                 || needs_catalog_check)
                 && self.daybreak_uses_api_key_auth();
-            let load_missing_models = self.model_catalog.models().is_empty()
-                && (initial_refresh_pending
-                    || self.thread_params_mode == crate::ThreadParamsMode::Cloud);
+            let load_missing_models =
+                self.model_catalog.models().is_empty() && initial_refresh_pending;
             if self.model_popup_request_id.is_none()
                 && (refresh_provider || load_missing_models || scoped_refresh_pending)
             {
@@ -373,10 +359,7 @@ impl ChatWidget {
             }
         }
         self.transcript.committed_turn_response = None;
-        // Local skill discovery depends on the cwd. Cloud replay can reuse the account catalog.
-        self.refresh_skills_for_current_cwd(
-            self.thread_params_mode != crate::ThreadParamsMode::Cloud,
-        );
+        self.refresh_skills_for_current_cwd(/*force_reload*/ true);
         self.refresh_connector_mentions(/*force_refresh*/ false);
         let initial_user_message_pending = self.initial_user_message.is_some();
         self.submit_initial_user_message_if_pending();

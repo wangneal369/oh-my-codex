@@ -459,7 +459,6 @@ async fn sidebar_file_path_body_click_focuses_without_bypassing_pending_chord() 
 
 #[tokio::test]
 async fn parking_preserves_link_rows_under_the_current_preview_policy() -> Result<()> {
-    use crate::ThreadParamsMode::Embedded;
     use crate::app::owned_transcript::tests::buffer_text;
     use crate::app::side_pane::SidePaneLayout;
     use crate::history_cell::AgentMarkdownCell;
@@ -495,7 +494,7 @@ async fn parking_preserves_link_rows_under_the_current_preview_policy() -> Resul
             &cwd,
         ))];
         for previews in [true, false] {
-            set_document_links(DocumentLinks::for_session(Embedded, previews));
+            set_document_links(DocumentLinks::for_session(previews));
             let mut focused = Buffer::empty(area);
             pane.transcript_view
                 .render(area, &mut focused, &pane.transcript_cells);

@@ -1,5 +1,4 @@
 mod approval_mode_cli_arg;
-mod cloud_options;
 mod config_override;
 mod conversation_flag;
 pub(crate) mod format_env_display;
@@ -12,7 +11,6 @@ mod shared_options;
 mod terminal_text;
 
 pub use approval_mode_cli_arg::ApprovalModeCliArg;
-pub use cloud_options::CloudOptions;
 pub use omc_protocol::config_types::ProfileV2Name;
 pub use config_override::CliConfigOverrides;
 pub use config_override::collect_config_overrides;

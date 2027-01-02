@@ -193,10 +193,6 @@ impl App {
                 | ServerNotification::ThreadDeleted(_)
         ) {
             self.threads.overview.blank_sessions.remove(&thread_id);
-            self.threads
-                .overview
-                .draft_cloud_environments
-                .remove(&thread_id);
         }
         if matches!(
             notification,
@@ -438,9 +434,7 @@ impl App {
     }
 
     fn start_agents_overview_refresh(&mut self, app_server: &AppServerSession) {
-        if !self.reconnect.offline {
-            self.backend_registry.connect(app_server);
-        }
+        self.backend_registry.connect(app_server);
         let backend_id = app_server.backend_id();
         if let Some(handle) = self.backend_registry.request_handle(backend_id) {
             self.start_agents_overview_refresh_for_backend(backend_id, handle);
@@ -467,9 +461,6 @@ impl App {
         backend_id: BackendId,
         request_handle: AppServerRequestHandle,
     ) {
-        if self.reconnect.offline && self.selected_backend_id() == backend_id {
-            return;
-        }
         let visible = self.overview_selected_index().is_some();
         let overview = &mut self.agents_overview;
         let initialized = overview.initialized.contains(&backend_id);
@@ -477,7 +468,7 @@ impl App {
             .discovery
             .get(&backend_id)
             .is_none_or(AgentsOverviewDiscovery::has_more);
-        if overview.cloud_rows.sign_in_required(backend_id) || (!visible && initialized) {
+        if !visible && initialized {
             return;
         }
         if overview.active_refresh.is_some() {
@@ -486,7 +477,6 @@ impl App {
             }
             return;
         }
-        let cloud = false;
         let refill = overview.refill_count(backend_id);
         let page_requested = initialized
             && source_has_more
@@ -551,7 +541,7 @@ impl App {
             && source_has_more
             && self.agents_overview.show_more_backends.remove(&backend_id);
         self.agents_overview.refresh_show_more = show_more;
-        self.agents_overview.active_refresh_recent = refresh_recent || (cloud && !initialized);
+        self.agents_overview.active_refresh_recent = refresh_recent;
         let discover =
             refresh_recent || !initialized || show_more || (refill > 0 && source_has_more);
         let limit = if !refresh_recent && initialized && refill > 0 {
@@ -582,32 +572,7 @@ impl App {
         let retries = self.agents_overview.retry_reads.get(&backend_id);
         thread_ids.extend(retries.into_iter().flatten());
         let established = &thread_ids & &self.threads.overview.established_tasks;
-        let mut retained = HashMap::new();
-        let mut known = HashSet::new();
-        if cloud {
-            for (&id, row) in &self.threads.overview.threads {
-                let Some(thread) = row else { continue };
-                if self.backend_registry.owner(id) != Some(backend_id) {
-                    continue;
-                }
-                if initialized
-                    && !self.threads.overview.archived_threads.contains(&id)
-                    && super::agents_overview_discovery::supports_pinning(thread, cloud)
-                {
-                    known.insert(id);
-                }
-                if !initialized || thread_ids.contains(&id) {
-                    retained.insert(
-                        id,
-                        (
-                            thread.clone(),
-                            self.threads.overview.unread.contains(&id),
-                            None,
-                        ),
-                    );
-                }
-            }
-        }
+        let known = HashSet::new();
         let app_event_tx = self.app_event_tx.clone();
         {
             let mut state = self
@@ -700,11 +665,7 @@ impl App {
 
                 if let Some(page) = &mut discovery {
                     page.listed_startup = startup.filter(|id| threads.contains_key(id));
-                    if cloud {
-                        page.fresh_cloud_page_ids = threads.keys().copied().collect();
-                    } else {
-                        page.listed_local_tasks = threads.keys().copied().collect();
-                    }
+                    page.listed_local_tasks = threads.keys().copied().collect();
                 }
 
                 // Recheck dots on older rows without fetching their transcript previews.
@@ -731,12 +692,6 @@ impl App {
                 for thread_id in thread_ids {
                     let fresh = threads.contains_key(&thread_id);
                     let known_task = fresh || established.contains(&thread_id);
-                    let listed = threads
-                        .get(&thread_id)
-                        .filter(|_| cloud)
-                        .cloned()
-                        .flatten()
-                        .or_else(|| retained.remove(&thread_id));
                     let request_handle = request_handle.clone();
                     reads.spawn(async move {
                         match request_handle
@@ -749,7 +704,7 @@ impl App {
                             })
                             .await
                         {
-                            Ok(mut response) => {
+                            Ok(response) => {
                                 let mut latest_prompt = None;
                                 let mut last_message = None;
                                 // Only fetch previews for tasks we can already show. Even a
@@ -797,33 +752,14 @@ impl App {
                                             _ => None,
                                         });
                                 }
-                                let mut unread = response
+                                let unread = response
                                     .read_state
                                     .is_some_and(|state| state.first_unread.is_some());
-                                if let Some((thread, listed_unread, _)) = listed {
-                                    response.thread.name = thread.name;
-                                    response.thread.updated_at = thread.updated_at;
-                                    response.thread.recency_at = thread.recency_at;
-                                    if fresh {
-                                        response.thread.section = thread.section;
-                                        response.thread.section_entered_at =
-                                            thread.section_entered_at;
-                                    }
-                                    unread = listed_unread;
-                                }
                                 Some((
                                     thread_id,
                                     Some((response.thread, unread, latest_prompt)),
                                     last_message,
                                 ))
-                            }
-                            Err(error)
-                                if cloud
-                                    && crate::app_server_session::is_detached_cloud_thread_read(
-                                        &error,
-                                    ) =>
-                            {
-                                None
                             }
                             Err(error) => {
                                 tracing::warn!(%thread_id, %error, "failed to read agent thread");

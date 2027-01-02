@@ -21,11 +21,7 @@ impl App {
         let key = self.thread_view_key(thread_id);
         let view = self.thread_ledger.get(key)?;
         let channel = self.thread_ledger.channels.get(&thread_id)?;
-        // Native Cloud admits turns only on the worker's selected stream.
-        // Selecting a conversation there must also activate its backend attachment.
         if !view.receives_from(channel.store_id)
-            || view.chat_widget.thread_params_mode == crate::ThreadParamsMode::Cloud
-            || self.reconnect.offline
             || self.pending_thread_switch_resets != 0
             || self.should_attach_live_thread_for_selection(thread_id)
             || channel.archived
@@ -450,11 +446,8 @@ impl App {
             chat_widget.config_panel_tui.mouse_scroll_speed =
                 chat_widget.local_settings.tui.mouse_scroll_speed;
             chat_widget.statusline_blocked_by_policy = previous.statusline_blocked_by_policy;
-            chat_widget.remote_connection = previous.remote_connection.clone();
-            chat_widget.snapshot_local_images = self.app_server_target.uses_remote_workspace();
-            chat_widget.thread_params_mode = previous.thread_params_mode;
+            chat_widget.snapshot_local_images = false;
             chat_widget.app_server_path_convention = previous.app_server_path_convention;
-            chat_widget.pending_cloud_turn_settings = previous.pending_cloud_turn_settings.clone();
             chat_widget.set_local_worktree_operations(previous.local_worktree_operations);
             chat_widget.windows_sandbox_local_server = previous.windows_sandbox_local_server;
             if replacing {
@@ -526,9 +519,6 @@ impl App {
                     .and_then(|key| self.thread_ledger.remove(key))
                     .map(super::voice_owner::BackgroundVoice),
             };
-        }
-        if same_backend && self.thread_ledger.current_mut().chat_widget.thread_params_mode == crate::ThreadParamsMode::Cloud {
-            self.bind_cloud_account_skills(self.selected_backend_id());
         }
         thread_links::defer_parent_input(&mut self.thread_ledger);
         self.refresh_agent_picker();

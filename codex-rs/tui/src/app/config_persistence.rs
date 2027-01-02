@@ -61,52 +61,30 @@ pub(super) fn resume_model_settings_for_overrides(
 
 impl App {
     pub(super) async fn rebuild_config_for_cwd(&self, cwd: PathBuf) -> Result<Config> {
-        self.rebuild_config_for_cwd_from(
-            &self.config,
-            &self.local_settings,
-            &self.app_server_target,
-            cwd,
-        )
-        .await
+        self.rebuild_config_for_cwd_from(&self.config, &self.local_settings, cwd)
+            .await
     }
 
     pub(super) fn rebuild_config_for_cwd_from(
         &self,
         base: &Config,
-        local: &crate::local_settings::LocalSettings,
-        target: &AppServerTarget,
+        _local: &crate::local_settings::LocalSettings,
         cwd: PathBuf,
     ) -> impl std::future::Future<Output = Result<Config>> + use<> {
         let mut overrides = self.harness_overrides.clone();
         overrides.cwd = Some(cwd.clone());
         let cwd_display = cwd.display().to_string();
-        // A remote app server's execution config can name a home on another machine.
-        let codex_home = if target.uses_remote_workspace() {
-            &local.codex_home
-        } else {
-            &base.codex_home
-        };
         let builder = ConfigBuilder::default()
-            .codex_home(codex_home.to_path_buf())
+            .codex_home(base.codex_home.to_path_buf())
             .cli_overrides(self.cli_kv_overrides.clone())
             .harness_overrides(overrides)
             .loader_overrides(self.loader_overrides.clone())
             .cloud_config_bundle(self.cloud_config_bundle.clone());
-        // Reloading client preferences must not replace the remote server's provider definitions.
-        let remote_providers = target
-            .uses_remote_workspace()
-            .then(|| base.model_providers.clone());
         build_config_on_runtime_worker(
             builder,
             base.application_network_policy.clone(),
             format!("Failed to rebuild config for cwd {cwd_display}"),
         )
-        .map_ok(move |mut config| {
-            if let Some(providers) = remote_providers {
-                config.model_providers = providers;
-            }
-            config
-        })
     }
 
     #[cfg(test)]
@@ -494,7 +472,6 @@ impl App {
     }
 
     pub(super) fn refresh_live_preferences(&mut self) {
-        self.refresh_server_version_overview_notice(CODEX_CLI_VERSION);
         // Copy preferences read directly by the live widget. Other preferences have runtime
         // caches and are adopted when the widget is replaced.
         let terminal_width = self.thread_ledger.current_mut().transcript_reflow.last_observed_width();
@@ -557,10 +534,9 @@ impl App {
         &self,
         resume_cwd: PathBuf,
         fallback: (&Config, &crate::local_settings::LocalSettings),
-        target: &AppServerTarget,
     ) -> Result<(Config, crate::local_settings::LocalSettings)> {
         match self
-            .rebuild_config_for_cwd_from(fallback.0, fallback.1, target, resume_cwd.clone())
+            .rebuild_config_for_cwd_from(fallback.0, fallback.1, resume_cwd.clone())
             .await
         {
             Ok(config) => {
@@ -2169,7 +2145,6 @@ theme = "dracula"
             .rebuild_config_for_resume_or_fallback(
                 current_config.cwd.to_path_buf(),
                 (&app.config, &app.local_settings),
-                &app.app_server_target,
             )
             .await?;
 
@@ -2190,7 +2165,6 @@ theme = "dracula"
             .rebuild_config_for_resume_or_fallback(
                 next_cwd,
                 (&app.config, &app.local_settings),
-                &app.app_server_target,
             )
             .await;
 

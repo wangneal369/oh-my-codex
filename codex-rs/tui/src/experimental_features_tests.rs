@@ -1,5 +1,5 @@
 use super::*;
-use omc_app_server_client::InProcessAppServerClient;
+use omc_app_server_client::AppServerClient;
 use omc_app_server_client::InProcessCommand;
 use pretty_assertions::assert_eq;
 use serde_json::json;
@@ -8,7 +8,7 @@ use serde_json::json;
 async fn experimental_features_rpc_paginates_thread_config_and_bounds_bad_servers() {
     for scenario in ["pages", "cycle", "limit", "error", "timeout"] {
         let thread_id = ThreadId::new();
-        let (client, mut commands, _events) = InProcessAppServerClient::channel(/*capacity*/ 8);
+        let (client, mut commands, _events) = AppServerClient::channel(/*capacity*/ 8);
         let server = tokio::spawn(async move {
             let mut page = 0;
             while let Some(command) = commands.recv().await {
@@ -66,7 +66,7 @@ async fn experimental_features_rpc_paginates_thread_config_and_bounds_bad_server
         });
         let (tx, rx) = oneshot::channel();
         fetch(
-            AppServerRequestHandle::InProcess(client.request_handle()),
+            client.request_handle(),
             Some(thread_id),
             "tui-experimental-features",
             tx,
@@ -111,7 +111,7 @@ async fn experimental_features_rpc_paginates_thread_config_and_bounds_bad_server
             for _ in 0..3 {
                 let (tx, rx) = oneshot::channel();
                 fetch(
-                    AppServerRequestHandle::InProcess(client.request_handle()),
+                    client.request_handle(),
                     Some(thread_id),
                     "tui-experimental-features",
                     tx,
@@ -144,7 +144,7 @@ async fn experimental_feature_writes_use_server_defaults_and_refresh_configured_
     ] {
         let thread_id = ThreadId::new();
         let selected_file = std::env::temp_dir().join("selected.config.toml");
-        let (client, mut commands, _events) = InProcessAppServerClient::channel(/*capacity*/ 8);
+        let (client, mut commands, _events) = AppServerClient::channel(/*capacity*/ 8);
         let server = tokio::spawn(async move {
             let mut wrote = false;
             while let Some(command) = commands.recv().await {
@@ -209,7 +209,7 @@ async fn experimental_feature_writes_use_server_defaults_and_refresh_configured_
                 let _ = response_tx.send(Ok(Ok(result)));
             }
         });
-        let handle = AppServerRequestHandle::InProcess(client.request_handle());
+        let handle = client.request_handle();
         let result = write(
             handle,
             thread_id,

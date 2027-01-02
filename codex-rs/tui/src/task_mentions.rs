@@ -20,7 +20,6 @@ use uuid::Uuid;
 
 use crate::app_event::AppEvent;
 use crate::app_event_sender::AppEventSender;
-use crate::app_server_session::discovery_originators;
 use crate::bottom_pane::MentionBinding;
 use crate::thread_label::ThreadLabelStyle;
 use crate::user_prompt::REQUEST_HEADING;
@@ -110,7 +109,7 @@ impl TaskSearch {
                 included_thread_ids: None,
                 excluded_thread_ids: None,
                 attached_to_thread_id: None,
-                originators: discovery_originators(&handle),
+                originators: None,
                 cursor: None,
                 limit: Some(MAX_SEARCH_RESULTS),
                 sort_key: Some(ThreadSortKey::UpdatedAt),

@@ -206,23 +206,17 @@ async fn review_regression_agents_overview_creation_is_fresh_but_returning_is_no
 async fn command_center_new_reads_server_defaults_for_actual_destination() -> Result<()> {
     let mut tui = make_test_tui()?;
     tui.pause_events();
-    for (mode, explicit_cwd, launch_override, expected_cwd, expected_model) in [
-        ("local", false, false, "launch", "server-model"),
-        ("local", true, false, "destination", "destination-model"),
-        ("local-cli-provider", false, false, "launch", "server-model"),
-        ("local-cli-model", false, false, "launch", "cli-model"),
+    for (mode, explicit_cwd, expected_cwd, expected_model) in [
+        ("local", false, "launch", "server-model"),
+        ("local", true, "destination", "destination-model"),
+        ("local-cli-provider", false, "launch", "server-model"),
+        ("local-cli-model", false, "launch", "cli-model"),
         (
             "local-default-provider",
-            false,
             false,
             "launch",
             "server-model",
         ),
-        ("remote", true, true, "destination", "destination-model"),
-        ("remote", true, false, "destination", "destination-model"),
-        ("remote", false, true, "launch", "server-model"),
-        ("remote", false, false, ".", "server-model"),
-        ("remote-null-fast", false, false, ".", ""),
     ] {
         let client_home = tempdir()?;
         let server_home = tempdir()?;
@@ -231,12 +225,7 @@ async fn command_center_new_reads_server_defaults_for_actual_destination() -> Re
         std::fs::write(
             client_home.path().join("config.toml"),
             format!(
-                "model = \"{}\"\nmodel_reasoning_effort = \"low\"\n{}",
-                if mode == "remote-null-fast" {
-                    "gpt-5.2"
-                } else {
-                    "client-model"
-                },
+                "model = \"client-model\"\nmodel_reasoning_effort = \"low\"\n{}",
                 if mode == "local-default-provider" {
                     "model_provider = \"ollama\"\n"
                 } else {
@@ -247,12 +236,7 @@ async fn command_center_new_reads_server_defaults_for_actual_destination() -> Re
         std::fs::write(
             server_home.path().join("config.toml"),
             format!(
-                "{}model_reasoning_effort = \"high\"\nservice_tier = \"fast\"\napprovals_reviewer = 'user'\n{}",
-                if mode == "remote-null-fast" {
-                    ""
-                } else {
-                    "model = \"server-model\"\n"
-                },
+                "model = \"server-model\"\nmodel_reasoning_effort = \"high\"\nservice_tier = \"fast\"\napprovals_reviewer = 'user'\n{}",
                 if mode == "local" || mode == "local-cli-provider" || mode == "local-cli-model" {
                     "model_provider = \"ollama\"\n"
                 } else {
@@ -294,9 +278,6 @@ async fn command_center_new_reads_server_defaults_for_actual_destination() -> Re
             .harness_overrides(app.harness_overrides.clone())
             .build()
             .await?;
-        if mode == "remote-null-fast" {
-            app.config.features.enable(Feature::FastMode)?;
-        }
         app.configure_test_session_quiet(test_thread_session(
             ThreadId::new(),
             launch.path().to_path_buf(),
@@ -305,17 +286,11 @@ async fn command_center_new_reads_server_defaults_for_actual_destination() -> Re
         let mut server_config = app.config.clone();
         server_config.codex_home = server_home.path().to_path_buf().abs();
         server_config.sqlite = SqliteConfig::new_for_testing(server_home.path().abs());
-        let thread_mode = if mode.starts_with("remote") {
-            crate::app_server_session::ThreadParamsMode::Remote
-        } else {
-            crate::app_server_session::ThreadParamsMode::Embedded
-        };
         let (mut server, requests, proxy) = start_recording_app_server_with_history(
             &server_config,
             HistoryCapabilities::Current,
             /*blocked_thread_list*/ None,
             /*failed_thread_name*/ None,
-            thread_mode,
             LoaderOverrides {
                 user_config_path: Some(server_home.path().join("config.toml").abs()),
                 ..LoaderOverrides::default()
@@ -323,59 +298,17 @@ async fn command_center_new_reads_server_defaults_for_actual_destination() -> Re
         )
         .await?;
         server.model_provider_override = app.harness_overrides.model_provider.clone();
-        if launch_override {
-            server = server.with_remote_cwd_override(Some(launch.path().to_path_buf()));
-        }
-        if mode.starts_with("remote") && !launch_override {
-            app.app_server_target = AppServerTarget::Embedded;
-            let mut restored = app.config.clone();
-            restored
-                .permissions
-                .set_permission_profile(omc_protocol::models::PermissionProfile::Disabled)?;
-            app.runtime_permission_profile_override = Some(
-                RuntimePermissionProfileOverride::from_restored_config(&restored),
-            );
-            app.runtime_approval_policy_override = Some(RuntimeApprovalPolicyOverride::Restored(
-                omc_app_server_protocol::AskForApproval::Never,
-            ));
-        }
-        let bootstrap = server.bootstrap(&app.config).await?;
-        let expected_model = if mode == "remote-null-fast" {
-            let default_model = bootstrap
-                .available_models
-                .iter()
-                .find(|model| model.is_default)
-                .or_else(|| bootstrap.available_models.first())
-                .expect("server catalog model")
-                .model
-                .clone();
-            app.model_catalog = Arc::new(ModelCatalog::new(
-                bootstrap.available_models,
-                bootstrap.catalog_provider,
-            ));
-            default_model
-        } else {
-            expected_model.to_string()
-        };
-        app.backend_preference_context.local_cwd = Some(launch.path().to_path_buf());
+        let _bootstrap = server.bootstrap(&app.config).await?;
+        let expected_model = expected_model.to_string();
         app.new_agents_overview_session(
             &mut tui,
             &mut server,
             explicit_cwd.then(|| destination.path().to_path_buf()),
         )
         .await?;
-        assert_eq!(
-            app.backend_preference_context.local_cwd.as_deref(),
-            Some(if !mode.starts_with("remote") && explicit_cwd {
-                destination.path()
-            } else {
-                launch.path()
-            }),
-        );
         let cwd = match expected_cwd {
             "launch" => launch.path().display().to_string(),
             "destination" => destination.path().display().to_string(),
-            "." => ".".to_string(),
             _ => unreachable!(),
         };
         let reads = recorded_params(&requests, "config/read")
@@ -399,11 +332,7 @@ async fn command_center_new_reads_server_defaults_for_actual_destination() -> Re
                 &starts[0]["serviceTier"],
             ),
             (
-                &if mode.starts_with("remote") && !explicit_cwd && !launch_override {
-                    serde_json::Value::Null
-                } else {
-                    serde_json::json!(cwd)
-                },
+                &serde_json::json!(cwd),
                 &serde_json::json!((mode == "local-cli-model").then_some(&expected_model)),
                 &if mode == "local-cli-provider" || (mode == "local" && explicit_cwd) {
                     serde_json::json!("openai")
@@ -415,11 +344,6 @@ async fn command_center_new_reads_server_defaults_for_actual_destination() -> Re
             ),
             "{mode} {expected_cwd}"
         );
-        if mode.starts_with("remote") && !launch_override {
-            assert_eq!(app.config.cwd, launch.path().to_path_buf().abs());
-            assert_ne!(starts[0]["sandbox"], "danger-full-access");
-            assert_ne!(starts[0]["approvalPolicy"], "never");
-        }
         assert_eq!(recorded_params(&requests, "turn/start").len(), 0);
         server.shutdown().await?;
         proxy.await??;
@@ -503,7 +427,6 @@ async fn command_center_new_preserves_explicit_choices_and_managed_defaults() ->
             HistoryCapabilities::Current,
             /*blocked_thread_list*/ None,
             /*failed_thread_name*/ None,
-            crate::app_server_session::ThreadParamsMode::Remote,
             LoaderOverrides {
                 user_config_path: Some(server_home.path().join("config.toml").abs()),
                 system_requirements_path: Some(server_home.path().join("requirements.toml")),
@@ -549,9 +472,6 @@ async fn command_center_new_read_failure_keeps_overview_and_does_not_start() -> 
         HistoryCapabilities::ThreadStartDuringLegacyShutdown,
     ] {
         let (mut app, mut events, _) = make_test_app_with_channels().await;
-        if capability == HistoryCapabilities::ThreadStartDuringLegacyShutdown {
-            app.app_server_target = AppServerTarget::Embedded;
-        }
         trust_launch_folder(&mut app);
         app.harness_overrides.model = Some("local-model".into());
         let view = app.agents_overview_view(Vec::new(), /*selected_thread_id*/ None);
@@ -561,7 +481,6 @@ async fn command_center_new_read_failure_keeps_overview_and_does_not_start() -> 
             capability,
             /*blocked_thread_list*/ None,
             /*failed_thread_name*/ None,
-            crate::app_server_session::ThreadParamsMode::Embedded,
             LoaderOverrides::default(),
         )
         .await?;
@@ -608,11 +527,7 @@ async fn command_center_new_read_failure_keeps_overview_and_does_not_start() -> 
                 | HistoryCapabilities::ThreadStartDuringLegacyShutdown
         ) {
             insta::assert_snapshot!(
-                if matches!(app.app_server_target, AppServerTarget::Embedded) {
-                    "command_center_embedded_server_shutting_down"
-                } else {
-                    "command_center_daemon_shutting_down"
-                },
+                "command_center_embedded_server_shutting_down",
                 crate::chatwidget::tests::helpers::render_bottom_popup(
                     &app.thread_ledger.current_mut().chat_widget,
                     /*width*/ 80,
@@ -642,7 +557,6 @@ async fn command_center_new_preserves_permissions_across_sessions() -> Result<()
         HistoryCapabilities::Current,
         /*blocked_thread_list*/ None,
         /*failed_thread_name*/ None,
-        crate::app_server_session::ThreadParamsMode::Embedded,
         LoaderOverrides::without_managed_config_for_tests(),
     )
     .await?;
@@ -712,7 +626,6 @@ async fn command_center_new_preserves_only_selected_server_profiles() -> Result<
         .codex_home(home.path().into())
         .build()
         .await?;
-    app.app_server_target = AppServerTarget::Embedded;
     let client = crate::start_embedded_app_server(
         omc_arg0::Arg0DispatchPaths::default(),
         server_config,
@@ -725,11 +638,7 @@ async fn command_center_new_preserves_only_selected_server_profiles() -> Result<
         &mut omc_app_server_client::EmbeddedStorage::default(),
     )
     .await?;
-    let mut server = AppServerSession::new(
-        crate::backend_id::BackendId::new(),
-        omc_app_server_client::AppServerClient::InProcess(client),
-        crate::app_server_session::ThreadParamsMode::Remote,
-    );
+    let mut server = AppServerSession::new(crate::backend_id::BackendId::new(), client);
     let selection = PermissionProfileSelection {
         profile_id: "server-only".into(),
         approval_policy: Some(AskForApproval::OnRequest),
@@ -824,14 +733,9 @@ async fn command_center_new_preserves_only_selected_server_profiles() -> Result<
         ServerNotification::ThreadSettingsUpdated(settings),
     )
     .await?;
-    app.backend_preference_context.local_cwd = Some(home.path().to_owned());
     for target in [other, thread_id] {
         app.select_agents_overview_thread(&mut tui, &mut server, target)
             .await?;
-        assert_eq!(
-            app.backend_preference_context.local_cwd.as_deref(),
-            Some(home.path()),
-        );
         assert_eq!(
             app.thread_ledger.current_mut().chat_widget.thread_id(),
             Some(target),
@@ -881,7 +785,6 @@ async fn command_center_new_preserves_only_selected_server_profiles() -> Result<
 async fn command_center_new_restores_blank_drafts_and_builtin_permissions() -> Result<()> {
     let (mut app, mut events, _ops) = make_test_app_with_channels().await;
     trust_launch_folder(&mut app);
-    app.app_server_target = AppServerTarget::Embedded;
     app.cli_kv_overrides.push((
         "approvals_reviewer".into(),
         TomlValue::String("auto_review".into()),
@@ -891,7 +794,6 @@ async fn command_center_new_restores_blank_drafts_and_builtin_permissions() -> R
         HistoryCapabilities::Current,
         /*blocked_thread_list*/ None,
         /*failed_thread_name*/ None,
-        crate::app_server_session::ThreadParamsMode::Remote,
         LoaderOverrides::default(),
     )
     .await?;
@@ -1189,7 +1091,6 @@ async fn command_center_new_checkout_and_worktree_preserve_source_and_default_br
             HistoryCapabilities::Current,
             /*blocked_thread_list*/ None,
             /*failed_thread_name*/ None,
-            crate::app_server_session::ThreadParamsMode::Embedded,
             LoaderOverrides::default(),
         )
         .await?;
@@ -1295,13 +1196,11 @@ async fn command_center_new_checkout_and_worktree_preserve_source_and_default_br
                 HistoryCapabilities::ThreadStartFails,
                 /*blocked_thread_list*/ None,
                 /*failed_thread_name*/ None,
-                crate::app_server_session::ThreadParamsMode::Embedded,
                 LoaderOverrides::default(),
             )
             .await?;
             let view = app.agents_overview_view(Vec::new(), /*selected_thread_id*/ None);
             app.thread_ledger.current_mut().chat_widget.show_bottom_pane_view(Box::new(view));
-            let host_project = app.backend_preference_context.local_cwd.clone();
             app.start_agents_overview_session(
                 &mut tui,
                 &mut failed_server,
@@ -1311,7 +1210,6 @@ async fn command_center_new_checkout_and_worktree_preserve_source_and_default_br
             )
             .await?;
             assert_eq!(app.thread_ledger.current_mut().chat_widget.thread_id(), Some(second));
-            assert_eq!(app.backend_preference_context.local_cwd, host_project);
             assert_eq!(manager.owner(&unused.root).unwrap(), None);
             assert!(unused.root.exists());
             let rendered = crate::chatwidget::tests::helpers::render_bottom_popup(

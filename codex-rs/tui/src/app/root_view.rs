@@ -44,20 +44,13 @@ impl BackendSettings {
         runtime.approval_policy = (!same_policy).then_some(restored);
         runtime.permission_profile = (!same_profile || !same_reviewer).then_some(profile);
         let requested = &self.runtime;
-        let remote = self.target.uses_remote_workspace();
         let selected = requested.approval_policy.map(|p| p.policy().to_core());
         let reviewer = requested.approvals_reviewer;
         let profile = requested.permission_profile.as_ref();
-        (selected.map_or(remote || same_policy, |p| p == policy)
-            && reviewer.map_or(remote || same_reviewer, |r| r == task.approvals_reviewer)
-            && profile.map_or(remote || same_profile, |p| p.matches_config(task)))
+        (selected.map_or(same_policy, |p| p == policy)
+            && reviewer.map_or(same_reviewer, |r| r == task.approvals_reviewer)
+            && profile.map_or(same_profile, |p| p.matches_config(task)))
         .then_some(runtime)
-    }
-}
-
-impl RootContext {
-    pub(super) fn target(&self) -> &AppServerTarget {
-        &self.settings.target
     }
 }
 
@@ -142,7 +135,6 @@ impl App {
         let fork_in_progress = self.thread_ledger.current().chat_widget.fork_in_progress;
         let view = self.thread_ledger.get(key);
         let retainable = self.pending_thread_switch_resets == 0
-            && !self.reconnect.offline
             && self.voice_owner_thread_id().is_none()
             && !fork_in_progress
             && view
@@ -179,7 +171,6 @@ impl App {
         let overview = &self.threads.overview;
         let same_backend = self.selected_backend_id() == key.backend_id;
         if self.thread_ledger.current_key() == Some(key)
-            || (same_backend && self.reconnect.offline)
             || self.voice_owner_thread_id().is_some()
             || self.windows_sandbox_blocks_thread_switch()
             || self.pending_thread_switch_resets != 0
@@ -192,10 +183,7 @@ impl App {
             return Ok(None);
         }
         let cwd = widget.session_cwd().to_path_buf();
-        let target = &backend.target;
-        let remote = target.uses_remote_workspace();
         let Some(resume_cwd) = self.resume_cwd_context(
-            target,
             &backend.local_settings,
             backend.config.cwd.as_path(),
             backend.runtime.working_directory.as_deref(),
@@ -208,9 +196,8 @@ impl App {
             Some(ResumeCwdMode::Session) => None,
             None => picker.then_some(resume_cwd.current_cwd),
         };
-        if !remote
-            && required_cwd
-                .is_some_and(|required| crate::session_resume::cwds_differ(required, &cwd))
+        if required_cwd
+            .is_some_and(|required| crate::session_resume::cwds_differ(required, &cwd))
         {
             return Ok(None);
         }
@@ -218,7 +205,6 @@ impl App {
             || !widget.has_retainable_thread(key.thread_id)
             || !view.matches_backend_config(&backend.config)
             || (same_backend && !view.matches_account(&self.thread_ledger.current().chat_widget))
-            || backend.target != root.settings.target
             || backend.runtime.working_directory != root.settings.runtime.working_directory
         {
             return Ok(None);
@@ -226,26 +212,16 @@ impl App {
         let Some(session) = store.lock().await.session.clone() else {
             return Ok(None);
         };
-        if !session.thread_settings_confirmed
-            || super::resume_preparation::needs_remote_provider_config(
-                server.thread_params_mode(),
-                &session.model_provider_id,
-            )
-        {
+        if !session.thread_settings_confirmed {
             return Ok(None);
         }
         // Trust and local policy can change while a live root keeps receiving deltas.
         let id = key.thread_id;
         let row = overview.threads.get(&id).and_then(Option::as_ref);
         let resumed = row.or_else(|| overview.search_matches.get(&id)).cloned();
-        let config_cwd = if remote {
-            backend.config.cwd.to_path_buf()
-        } else {
-            cwd.clone()
-        };
         let fallback = (&backend.config, &backend.local_settings);
         let Ok((mut config, local_settings)) = self
-            .rebuild_config_for_resume_or_fallback(config_cwd, fallback, target)
+            .rebuild_config_for_resume_or_fallback(cwd.clone(), fallback)
             .await
         else {
             return Ok(None);
@@ -267,7 +243,6 @@ impl App {
             .confirm_directory_trust_for_target(
                 tui,
                 server,
-                target,
                 &local_settings,
                 &mut config,
                 &cwd,
@@ -295,27 +270,11 @@ impl App {
     pub(super) async fn begin_loaded_handoff(
         &mut self,
         tui: &mut tui::Tui,
-        server: &AppServerSession,
-        id: ThreadId,
+        _server: &AppServerSession,
+        _id: ThreadId,
     ) -> Option<Arc<()>> {
         let guard = self.thread_ledger.current_mut().chat_widget.pause_input_for_resume_handoff();
         self.drain_outgoing_thread_events(/*reattached*/ None).await;
-        if server.thread_params_mode() == crate::app_server_session::ThreadParamsMode::Cloud {
-            self.cancel_cloud_inventory_refresh(server).await;
-            let writable = false;
-            if !writable {
-                if let Some(opening) = &mut self.agents_overview.cloud_open {
-                    opening.set_phase(super::cloud_open::Phase::Preparing);
-                }
-                self.invalidate_parked_view(server.backend_id().thread(id));
-                drop(guard);
-                self.thread_ledger.current_mut().chat_widget.maybe_send_next_queued_input();
-                tui.frame_requester().schedule_frame();
-                return None;
-            }
-            self.revalidate_cloud_account_skills(server).await;
-            self.preload_cloud_account_skills(server);
-        }
         if !self.docked_task_opening(tui) {
             tui.defer_thread_switch_clear();
         }
@@ -329,10 +288,7 @@ impl App {
         key: ThreadKey,
         from_picker: bool,
     ) -> Result<Option<AppRunControl>> {
-        // The same-backend picker interrupts recovery before issuing its cold resume.
-        if (from_picker && self.reconnect.cloud_resume.is_some())
-            || !self.thread_ledger.parked_stores.contains_key(&key)
-        {
+        if !self.thread_ledger.parked_stores.contains_key(&key) {
             return Ok(None);
         }
         let prepared = match self
@@ -407,16 +363,11 @@ impl App {
         self.feedback_audience = root.feedback_audience;
         self.threads.overview.hidden_threads.remove(&id);
         self.local_settings = root.settings.local_settings;
-        self.config = if root.settings.target.uses_remote_workspace() {
-            root.settings.config
-        } else {
-            view.chat_widget.config_ref().clone()
-        };
+        self.config = view.chat_widget.config_ref().clone();
         Self::sync_session_permissions(&mut self.config, &prepared.session);
         self.adopt_runtime_overrides(prepared.runtime);
         self.switch_resident_view(tui, key, retain_previous);
         self.reconcile_local_permissions().await;
-        self.refresh_server_version_overview_notice(CODEX_CLI_VERSION);
         let notify = &self.local_settings.tui.notification_settings;
         tui.set_notification_settings(notify.method, notify.condition);
         self.file_search
@@ -432,11 +383,9 @@ impl App {
             self.focus_workspace_composer(tui);
             self.repaint_agents_overview();
         }
-        if !self.thread_ledger.current_mut().chat_widget.cloud_connection_pending() {
-            self.replay_agents_overview_requests(server, id).await;
-            self.maybe_prompt_resume_paused_goal_after_resume(server, id)
-                .await;
-        }
+        self.replay_agents_overview_requests(server, id).await;
+        self.maybe_prompt_resume_paused_goal_after_resume(server, id)
+            .await;
         let mode = super::thread_attachment::SelectionMode::Live;
         self.finish_thread_selection(tui, /*previous_thread_id*/ None, id, mode)
             .await;

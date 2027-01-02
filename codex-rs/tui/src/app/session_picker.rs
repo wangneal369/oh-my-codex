@@ -48,10 +48,7 @@ impl App {
 
     pub(super) fn resume_picker_ready(&self) -> bool {
         // Local subtrees and the displayed attachment still need UI reconciliation.
-        self.threads.overview.pending_archives.keys().all(|key| {
-            key.backend_id != self.selected_backend_id()
-                && self.backend_registry.is_cloud(key.backend_id)
-        })
+        self.threads.overview.pending_archives.is_empty()
     }
 
     pub(super) async fn open_resume_picker_for_backends(
@@ -76,18 +73,6 @@ impl App {
             // The disconnected thread does not belong to the fallback backend.
             (first.backend_id(), None)
         };
-        self.cancel_cloud_selection();
-        // Remove queued refreshes before aborting the active one, so cancellation
-        // cannot start another Cloud page ahead of the picker's list requests.
-        let active_owner = self.agents_overview.active_refresh.map(|(_, owner)| owner);
-        for session in &sessions {
-            if Some(session.backend_id()) != active_owner {
-                self.cancel_cloud_inventory_refresh(session).await;
-            }
-        }
-        if let Some(session) = active_owner.and_then(|owner| backends.session(owner)) {
-            self.cancel_cloud_inventory_refresh(session).await;
-        }
         let mut sources = crate::resume_picker::ResumePickerAppServers::new(sessions, picker_owner);
         for (key, archive) in &self.threads.overview.pending_archives {
             sources
@@ -98,7 +83,7 @@ impl App {
         }
         let config = self.config.clone();
         let settings = self.local_settings.clone();
-        let host_cwd = self.backend_preference_context.local_cwd.clone();
+        let host_cwd = Some(self.config.cwd.to_path_buf());
         let resume_picker =
             crate::resume_picker::run_resume_picker_from_existing_session_with_app_servers(
                 self.environment_manager

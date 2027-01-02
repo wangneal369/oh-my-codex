@@ -112,7 +112,6 @@ pub(crate) struct OnboardingScreenArgs {
     pub gcp_setup_enabled: bool,
     pub gateway_setup_enabled: bool,
     pub login_status: LoginStatus,
-    pub app_server_target: crate::AppServerTarget,
     pub app_server_request_handle: Option<AppServerRequestHandle>,
     pub config: Config,
     pub local_settings: crate::local_settings::LocalSettings,
@@ -143,7 +142,6 @@ impl OnboardingScreen {
             gcp_setup_enabled,
             gateway_setup_enabled,
             login_status,
-            app_server_target,
             app_server_request_handle,
             config,
             local_settings,
@@ -190,7 +188,6 @@ impl OnboardingScreen {
                     error: Arc::new(RwLock::new(None)),
                     sign_in_state: Arc::new(RwLock::new(SignInState::PickMode)),
                     login_status,
-                    app_server_target,
                     app_server_request_handle,
                     auth_config,
                     bedrock_setup_enabled,
@@ -868,9 +865,6 @@ async fn run_onboarding_screen_inner(
                     match event.event {
                         AppServerEvent::ServerNotification(notification) => {
                             onboarding_screen.handle_app_server_notification(*notification);
-                        }
-                        AppServerEvent::Disconnected { message } => {
-                            return Err(color_eyre::eyre::eyre!(message));
                         }
                         AppServerEvent::Lagged { .. } | AppServerEvent::ServerRequest(_) => {}
                     }

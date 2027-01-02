@@ -2,7 +2,6 @@ use super::*;
 use crate::history_cell::HistoryCell;
 use crate::legacy_core::config::ConfigBuilder;
 use crate::legacy_core::config::ConfigOverrides;
-use omc_app_server_client::AppServerClient;
 use omc_app_server_protocol::ThreadStartParams;
 use omc_app_server_protocol::ThreadStartResponse;
 use color_eyre::eyre::WrapErr;
@@ -61,8 +60,7 @@ async fn remote_project_trust_guards_thread_start_and_preserves_repository_decis
         })
         .build()
         .await?;
-    let app_server =
-        AppServerClient::InProcess(crate::tests::start_test_embedded_app_server(config).await?);
+    let app_server = crate::tests::start_test_embedded_app_server(config).await?;
     let read_trust = async |cwd: &Path, host| {
         read_remote_project_trust(app_server.request_handle(), cwd, host).await
     };

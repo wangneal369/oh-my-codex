@@ -470,7 +470,6 @@ async fn reconnect_preserves_buffered_question_answer_source() {
     let replies = crate::async_question_reply::parse_input(&items).unwrap();
     chat.add_async_questions("late", &questions()[..1]);
     assert_eq!(question_count(&chat), 1);
-    chat.pause_for_disconnect();
     let saved = chat.capture_thread_input_state().unwrap();
 
     for reconnect_pending in [false, true] {
@@ -517,24 +516,24 @@ async fn blocked_follow_up_keeps_unanswered_questions() {
 }
 
 #[tokio::test]
-async fn disconnected_questions_remain_editable_without_sending() {
+async fn unavailable_thread_questions_remain_editable_without_sending() {
     let (mut chat, _rx, mut op_rx) = make_chatwidget_manual(/*model_override*/ None).await;
     chat.add_async_questions("message", &questions());
-    chat.pause_for_disconnect();
+    chat.pause_unavailable_thread();
     chat.handle_restricted_key(
         KeyEvent::new(KeyCode::Up, KeyModifiers::ALT),
-        RestrictedInputMode::Disconnected,
+        RestrictedInputMode::UnavailableThread,
     );
     chat.bottom_pane.handle_paste("offline draft".into());
     chat.handle_restricted_key(
         KeyEvent::from(KeyCode::Enter),
-        RestrictedInputMode::Disconnected,
+        RestrictedInputMode::UnavailableThread,
     );
     assert_eq!(question_count(&chat), 2);
     assert!(op_rx.try_recv().is_err());
     chat.handle_restricted_key(
         KeyEvent::new(KeyCode::Char(']'), KeyModifiers::CONTROL),
-        RestrictedInputMode::Disconnected,
+        RestrictedInputMode::UnavailableThread,
     );
     assert_eq!(question_count(&chat), 2);
 }

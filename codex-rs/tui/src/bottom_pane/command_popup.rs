@@ -41,7 +41,6 @@ pub(crate) enum CommandItem {
 }
 
 pub(crate) struct CommandPopup {
-    disconnected: bool,
     command_filter: Option<String>,
     commands: Vec<CommandItem>,
     side_conversation_active: bool,
@@ -53,7 +52,6 @@ pub(crate) struct CommandPopup {
 
 #[derive(Clone, Copy, Debug, Default)]
 pub(crate) struct CommandPopupFlags {
-    pub(crate) disconnected: bool,
     pub(crate) collaboration_modes_enabled: bool,
     pub(crate) connectors_enabled: bool,
     pub(crate) plugins_command_enabled: bool,
@@ -124,7 +122,6 @@ impl CommandPopup {
             })
             .collect();
         Self {
-            disconnected: flags.disconnected,
             command_filter: None,
             model_command_description: None,
             commands,
@@ -133,13 +130,6 @@ impl CommandPopup {
             persistent_command_description: flags.persistent_command_description,
             daybreak_command_description: flags.daybreak_command_description,
         }
-    }
-
-    /// Changing availability can reorder or hide rows. Never retarget a pending Enter.
-    pub(crate) fn set_disconnected(&mut self, disconnected: bool) {
-        let selected = self.current_item();
-        self.disconnected = disconnected;
-        self.restore_selection(selected);
     }
 
     pub(super) fn restore_selection(&mut self, selected: Option<CommandItem>) {
@@ -221,7 +211,7 @@ impl CommandPopup {
         }
 
         out.extend(prefix);
-        if self.side_conversation_active || self.disconnected {
+        if self.side_conversation_active {
             out.sort_by_key(|(item, _)| self.unavailable_reason(item).is_some());
         }
         out
@@ -231,11 +221,10 @@ impl CommandPopup {
         self.filtered().into_iter().map(|(c, _)| c).collect()
     }
 
-    /// With no actionable selection, don't reinterpret a disabled offline row
-    /// or a lost highlight as a request to submit the underlying draft.
+    /// With no actionable selection, don't reinterpret a lost highlight as a
+    /// request to submit the underlying draft.
     pub(crate) fn blocks_submit_fallback(&self) -> bool {
-        (self.disconnected || self.state.selected_idx.is_none())
-            && !self.filtered_items().is_empty()
+        self.state.selected_idx.is_none() && !self.filtered_items().is_empty()
     }
 
     fn rows_from_matches(
@@ -248,9 +237,6 @@ impl CommandPopup {
             .map(|(index, (item, indices))| {
                 let name = format!("/{}", item.command());
                 let description = match item {
-                    CommandItem::Builtin(SlashCommand::Feedback) if self.disconnected => {
-                        "show the current thread ID"
-                    }
                     CommandItem::Builtin(SlashCommand::Model) => self
                         .model_command_description
                         .as_deref()
@@ -343,11 +329,6 @@ impl CommandPopup {
     }
 
     fn unavailable_reason(&self, item: &CommandItem) -> Option<&'static str> {
-        if self.disconnected
-            && !matches!(item, CommandItem::Builtin(cmd) if cmd.available_when_disconnected())
-        {
-            return Some("requires a server connection");
-        }
         if self.side_conversation_active
             && !matches!(item, CommandItem::Builtin(cmd) if cmd.available_in_side_conversation())
         {
@@ -761,7 +742,6 @@ mod tests {
     fn plan_command_visible_when_collaboration_modes_enabled() {
         let mut popup = CommandPopup::new(
             CommandPopupFlags {
-                disconnected: false,
                 collaboration_modes_enabled: true,
                 connectors_enabled: false,
                 plugins_command_enabled: false,

@@ -4,7 +4,6 @@ use super::*;
 use crate::app::app_server_requests::BufferedServerRequest;
 use crate::app_event::AppEvent;
 use crate::app_server_session::AppServerSession;
-use crate::app_server_session::ThreadParamsMode;
 use crate::chatwidget::tests::helpers::set_active_cell;
 use crate::history_cell;
 use omc_app_server_client::AppServerEvent;
@@ -30,7 +29,7 @@ async fn connection() -> color_eyre::Result<(
     JoinHandle<color_eyre::Result<()>>,
 )> {
     let (client, mut commands, _events) =
-        omc_app_server_client::InProcessAppServerClient::channel(/*capacity*/ 8);
+        omc_app_server_client::AppServerClient::channel(/*capacity*/ 8);
     let (observed, receiver) = mpsc::unbounded_channel();
     let task = tokio::spawn(async move {
         while let Some(command) = commands.recv().await {
@@ -77,11 +76,7 @@ async fn connection() -> color_eyre::Result<(
         Ok(())
     });
     Ok((
-        AppServerSession::new(
-            crate::backend_id::BackendId::new(),
-            omc_app_server_client::AppServerClient::InProcess(client),
-            ThreadParamsMode::Embedded,
-        ),
+        AppServerSession::new(crate::backend_id::BackendId::new(), client),
         receiver,
         task,
     ))

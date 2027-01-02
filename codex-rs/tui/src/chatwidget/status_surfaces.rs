@@ -4,7 +4,6 @@
 //! behavior easier to review without paging through the rest of `chatwidget.rs`.
 
 use super::*;
-use crate::app_server_session::user_message_submission::same_cloud_speed;
 use crate::bottom_pane::status_line_from_segments;
 use crate::branch_summary;
 use crate::branch_summary::PullRequestLookup;
@@ -548,10 +547,6 @@ impl ChatWidget {
     }
 
     pub(crate) fn has_preview_workspace(&self) -> bool {
-        // A Cloud reply can identify its own computer even after the chat moved.
-        if self.thread_params_mode == crate::ThreadParamsMode::Cloud {
-            return true;
-        }
         self.server_local_workspace().is_some_and(|path| {
             path.infer_path_convention().is_some_and(|style| {
                 style == omc_utils_path_uri::PathConvention::Posix
@@ -581,15 +576,10 @@ impl ChatWidget {
 
     fn workspace_directory_display(&self) -> String {
         let cwd = self.status_line_workspace_cwd();
-        // Only a server-local path on a local connection shares the TUI's home.
         if self
-            .remote_connection
+            .default_environment_cwd
             .as_ref()
-            .is_none_or(|connection| connection.is_local_daemon)
-            && self
-                .default_environment_cwd
-                .as_ref()
-                .is_none_or(|cwd| cwd.is_server_local)
+            .is_none_or(|cwd| cwd.is_server_local)
         {
             format_directory_display(&cwd, /*max_width*/ None)
         } else {
@@ -628,13 +618,6 @@ impl ChatWidget {
 
     /// Returns a cached project-root display name for the active cwd.
     fn status_line_project_root_name(&mut self) -> Option<String> {
-        if self
-            .remote_connection
-            .as_ref()
-            .is_some_and(|connection| !connection.is_local_daemon)
-        {
-            return None;
-        }
         let cwd = self.session_cwd().to_abs_path().ok()?.into_path_buf();
         if let Some(cache) = &self.status_line_project_root_name_cache
             && cache.cwd == cwd
@@ -1150,15 +1133,7 @@ impl ChatWidget {
             .models()
             .iter()
             .find(|preset| preset.model == model)
-            .and_then(|preset| {
-                preset.service_tiers.iter().find(|tier| {
-                    if self.thread_params_mode == crate::ThreadParamsMode::Cloud {
-                        same_cloud_speed(&tier.id, id)
-                    } else {
-                        tier.id == id
-                    }
-                })
-            })
+            .and_then(|preset| preset.service_tiers.iter().find(|tier| tier.id == id))
             .map(|tier| tier.name.as_str())
             .or_else(|| {
                 (id == ServiceTier::Flex.request_value()
@@ -1270,9 +1245,7 @@ impl ChatWidget {
     ) -> Option<String> {
         let name = self.thread_name.as_deref().and_then(normalize_thread_name);
         let label = name.or_else(|| fallback.map(|id| id.to_string()))?;
-        let style = ThreadLabelStyle::from_is_cloud(
-            self.thread_params_mode == crate::ThreadParamsMode::Cloud,
-        );
+        let style = ThreadLabelStyle::from_is_cloud(/*is_cloud*/ false);
         let label = style.decorate(label);
         Some(match max_chars {
             Some(limit) => Self::truncate_terminal_title_part(label, limit),

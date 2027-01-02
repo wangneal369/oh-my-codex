@@ -10,8 +10,6 @@ async fn discovery_preserves_config_scope_and_bounds_server_requests() {
     for case in [
         "local",
         "session-only",
-        "remote",
-        "remote-default",
         "thread",
         "legacy",
         "empty",
@@ -21,11 +19,6 @@ async fn discovery_preserves_config_scope_and_bounds_server_requests() {
         "limit",
         "timeout",
     ] {
-        let mode = if matches!(case, "local" | "session-only" | "timeout") {
-            ThreadParamsMode::Embedded
-        } else {
-            ThreadParamsMode::Remote
-        };
         let overrides = if case == "session-only" {
             vec![
                 (
@@ -44,14 +37,9 @@ async fn discovery_preserves_config_scope_and_bounds_server_requests() {
             .await
             .unwrap();
         let thread_cwd = (case == "thread").then_some(std::path::Path::new("/thread"));
-        let remote_cwd = (case != "remote-default").then_some("/server");
-        let cwd = thread_cwd.map(|path| path.to_str().unwrap()).or_else(|| {
-            if mode == ThreadParamsMode::Embedded {
-                config.cwd.to_str()
-            } else {
-                remote_cwd
-            }
-        });
+        let cwd = thread_cwd
+            .map(|path| path.to_str().unwrap())
+            .or_else(|| config.cwd.to_str());
         let data = json!([
             {"id": ":workspace", "description": null, "allowed": true},
             {"id": "remote-profile", "description": "Server description", "allowed": true}
@@ -77,7 +65,7 @@ async fn discovery_preserves_config_scope_and_bounds_server_requests() {
             replies = vec![Value::Null; 4];
         }
         let (client, mut commands, _events) =
-            omc_app_server_client::InProcessAppServerClient::channel(/*capacity*/ 8);
+            omc_app_server_client::AppServerClient::channel(/*capacity*/ 8);
         let server = tokio::spawn(async move {
             let mut replies = replies.into_iter();
             let mut requests = Vec::new();
@@ -111,12 +99,7 @@ async fn discovery_preserves_config_scope_and_bounds_server_requests() {
             }
             requests
         });
-        let session = AppServerSession::new(
-            crate::backend_id::BackendId::new(),
-            omc_app_server_client::AppServerClient::InProcess(client),
-            mode,
-        )
-        .with_remote_cwd_override(remote_cwd.map(std::path::PathBuf::from));
+        let session = AppServerSession::new(crate::backend_id::BackendId::new(), client);
         let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
         if case == "timeout" {
             tokio::time::pause();
@@ -162,7 +145,7 @@ async fn discovery_preserves_config_scope_and_bounds_server_requests() {
                 let ids: HashSet<_> = requests.iter().map(|request| &request["id"]).collect();
                 assert_eq!(ids.len(), requests.len());
             }
-            "local" | "session-only" | "remote" | "remote-default" | "thread" | "legacy" => {
+            "local" | "session-only" | "thread" | "legacy" => {
                 let pages: Vec<_> = requests
                     .iter()
                     .filter(|request| request["method"] == "permissionProfile/list")

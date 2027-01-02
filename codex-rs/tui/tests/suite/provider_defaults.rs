@@ -14,14 +14,7 @@ use std::time::Duration;
 async fn resume_lists_all_providers_and_fork_keeps_provider_filter() -> Result<()> {
     let cwd = omc_utils_cargo_bin::repo_root()?;
     for action in ["resume", "fork"] {
-        for (embedded, last, explicit) in [
-            (false, false, false),
-            (true, false, false),
-            (false, true, false),
-            (true, true, false),
-            (false, true, true),
-            (false, false, true),
-        ] {
+        for last in [false, true] {
             let home = tempfile::tempdir_in("/tmp")?;
             write_test_config(home.path(), &cwd)?;
             let config_path = home.path().join("config.toml");
@@ -59,35 +52,13 @@ async fn resume_lists_all_providers_and_fork_keeps_provider_filter() -> Result<(
                 write!(file, "{meta}\n{events}")?;
                 file.set_modified(modified)?;
             }
-            let (mut daemon, remote_endpoint) = super::unix_daemon::start(
-                home.path(),
-                &["-c", "model_provider=\"server-provider\""],
-            )
-            .await?;
-            let mut args = vec![action, "--all"];
-            if embedded {
-                args.push("--no-daemon");
-            }
+            let mut args = vec![action, "--all", "--no-daemon"];
             if last {
                 args.push("--last");
             }
-            if explicit {
-                args.extend([
-                    "--remote",
-                    remote_endpoint.as_str(),
-                    "-c",
-                    "model_provider=\"openai\"",
-                ]);
-            }
-            let case = format!("{action}: embedded={embedded}, last={last}, explicit={explicit}");
+            let case = format!("{action}: last={last}");
             let mut terminal = PtyCodex::start_cli(&cwd, home, &args)?;
-            if action == "resume" && last && explicit {
-                // --last finds the newest thread across providers. An explicit override
-                // cannot switch that thread from server-provider to openai.
-                terminal
-                    .wait_for_screen("Cannot change this thread's model provider")
-                    .with_context(|| format!("{case}; screen:\n{}", terminal.screen_contents()))?;
-            } else if action == "resume" {
+            if action == "resume" {
                 terminal
                     .wait_for_screen("Server provider history")
                     .with_context(|| format!("{case}; screen:\n{}", terminal.screen_contents()))?;
@@ -99,11 +70,7 @@ async fn resume_lists_all_providers_and_fork_keeps_provider_filter() -> Result<(
                         })?;
                 }
             } else {
-                let (expected, excluded) = if embedded || explicit {
-                    ("Client provider history", "Server provider history")
-                } else {
-                    ("Server provider history", "Client provider history")
-                };
+                let (expected, excluded) = ("Client provider history", "Server provider history");
                 terminal
                     .wait_for_screen(expected)
                     .with_context(|| format!("{case}; screen:\n{}", terminal.screen_contents()))?;
@@ -113,8 +80,6 @@ async fn resume_lists_all_providers_and_fork_keeps_provider_filter() -> Result<(
                 );
             }
             drop(terminal);
-            daemon.kill().await?;
-            daemon.wait().await?;
         }
     }
     Ok(())
