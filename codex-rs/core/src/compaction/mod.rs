@@ -173,7 +173,7 @@ async fn execute_foreground_lifecycle<D: CompactionDriver>(driver: &mut D) -> Co
                             driver
                                 .record_analytics(
                                     CompactionImplementation::ResponsesCompactionV2,
-                                    CompactionStatus::Succeeded,
+                                    CompactionStatus::Completed,
                                     /*error*/ None,
                                     report.analytics_details,
                                 )
@@ -184,7 +184,7 @@ async fn execute_foreground_lifecycle<D: CompactionDriver>(driver: &mut D) -> Co
                     driver
                         .record_analytics(
                             CompactionImplementation::ResponsesCompactionV2,
-                            CompactionStatus::Succeeded,
+                            CompactionStatus::Completed,
                             /*error*/ None,
                             report.analytics_details,
                         )

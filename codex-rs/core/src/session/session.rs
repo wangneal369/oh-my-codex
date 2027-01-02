@@ -45,6 +45,7 @@ use omc_protocol::SessionId;
 use omc_protocol::capabilities::SelectedCapabilityRoot;
 use omc_protocol::config_types::ShellEnvironmentPolicy;
 use omc_protocol::mcp::ClientMcpExtensions;
+use omc_protocol::models::BaseInstructionsProvenance;
 use omc_protocol::models::ProfileWorkspaceRoot;
 use omc_protocol::openai_models::CatalogModel;
 use omc_protocol::protocol::EnvironmentConfig;
