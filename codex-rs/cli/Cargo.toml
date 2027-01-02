@@ -39,7 +39,6 @@ omc-config = { workspace = true }
 omc-core = { workspace = true }
 omc-core-plugins = { workspace = true }
 omc-history = { workspace = true }
-omc-home = { workspace = true }
 omc-http-client = { workspace = true }
 omc-exec = { workspace = true }
 omc-exec-server = { workspace = true }

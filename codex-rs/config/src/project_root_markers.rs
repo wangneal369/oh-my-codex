@@ -1,5 +1,8 @@
 use std::io;
 
+use crate::ConfigLayerSource;
+use crate::ConfigLayerStack;
+use crate::merge_toml_values;
 use toml::Value as TomlValue;
 
 const DEFAULT_PROJECT_ROOT_MARKERS: &[&str] = &[".git"];
@@ -42,9 +45,79 @@ pub fn project_root_markers_from_config(config: &TomlValue) -> io::Result<Option
     Ok(Some(markers))
 }
 
+/// Resolves effective `project_root_markers` across all non-project layers of a
+/// [`ConfigLayerStack`], warning and falling back to [`default_project_root_markers`]
+/// when the configured value is invalid.
+pub fn project_root_markers_from_layer_stack(config_layer_stack: &ConfigLayerStack) -> Vec<String> {
+    let mut merged = TomlValue::Table(toml::map::Map::new());
+    for layer in config_layer_stack.layers_low_to_high() {
+        if matches!(layer.name, ConfigLayerSource::Project { .. }) {
+            continue;
+        }
+        merge_toml_values(&mut merged, &layer.config);
+    }
+
+    match project_root_markers_from_config(&merged) {
+        Ok(Some(markers)) => markers,
+        Ok(None) => default_project_root_markers(),
+        Err(err) => {
+            tracing::warn!("invalid project_root_markers: {err}");
+            default_project_root_markers()
+        }
+    }
+}
+
 pub fn default_project_root_markers() -> Vec<String> {
     DEFAULT_PROJECT_ROOT_MARKERS
         .iter()
         .map(ToString::to_string)
         .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::default_project_root_markers;
+    use super::project_root_markers_from_layer_stack;
+    use crate::ConfigLayerEntry;
+    use crate::ConfigLayerSource;
+    use crate::ConfigLayerStack;
+    use omc_utils_absolute_path::AbsolutePathBuf;
+    use pretty_assertions::assert_eq;
+
+    #[test]
+    fn layer_stack_ignores_project_layers_for_root_markers() {
+        let user_path = AbsolutePathBuf::try_from(std::env::temp_dir().join("omc-user.toml"))
+            .expect("absolute path");
+        let project_root =
+            AbsolutePathBuf::try_from(std::env::temp_dir().join("omc-project")).expect("abs path");
+        let stack = ConfigLayerStack::new(
+            vec![
+                ConfigLayerEntry::new(
+                    ConfigLayerSource::User { file: user_path },
+                    toml::toml! { project_root_markers = [".workspace"] }.into(),
+                ),
+                ConfigLayerEntry::new(
+                    ConfigLayerSource::Project {
+                        dot_codex_folder: project_root,
+                    },
+                    toml::toml! { project_root_markers = [".evil-override"] }.into(),
+                ),
+            ],
+            Default::default(),
+            Default::default(),
+        )
+        .expect("layer stack");
+        assert_eq!(
+            project_root_markers_from_layer_stack(&stack),
+            vec![".workspace".to_string()]
+        );
+
+        let empty_stack =
+            ConfigLayerStack::new(vec![], Default::default(), Default::default())
+                .expect("empty stack");
+        assert_eq!(
+            project_root_markers_from_layer_stack(&empty_stack),
+            default_project_root_markers()
+        );
+    }
 }

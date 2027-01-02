@@ -89,7 +89,7 @@ use omc_core::config::resolve_profile_v2_config_path;
 use omc_features::FEATURES;
 use omc_features::Stage;
 use omc_features::is_known_feature_key;
-use omc_home::CodexHomeUserInstructionsProvider;
+use omc_core::CodexHomeUserInstructionsProvider;
 use omc_login::AuthManager;
 use omc_memories_write::clear_memory_roots_contents;
 use omc_models_manager::bundled_models_response;

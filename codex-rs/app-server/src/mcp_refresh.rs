@@ -184,7 +184,7 @@ mod tests {
     use omc_core_plugins::CompositePluginProvider;
     use omc_exec_server::EnvironmentManager;
     use omc_extension_api::NoopExtensionEventSink;
-    use omc_home::CodexHomeUserInstructionsProvider;
+    use omc_core::CodexHomeUserInstructionsProvider;
     use omc_login::AuthManager;
     use omc_login::CodexAuth;
     use omc_models_manager::manager::ModelCatalogSettings;

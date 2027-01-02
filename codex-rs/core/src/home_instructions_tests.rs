@@ -5,12 +5,12 @@ use omc_extension_api::Instructions;
 use omc_extension_api::LoadedUserInstructions;
 use omc_extension_api::UserInstructionsProvider;
 use omc_utils_absolute_path::AbsolutePathBuf;
+use omc_utils_home_dir::DEFAULT_AGENTS_MD_FILENAME;
+use omc_utils_home_dir::LOCAL_AGENTS_MD_FILENAME;
 use pretty_assertions::assert_eq;
 use tempfile::TempDir;
 
 use super::CodexHomeUserInstructionsProvider;
-use super::DEFAULT_AGENTS_MD_FILENAME;
-use super::LOCAL_AGENTS_MD_FILENAME;
 
 fn provider(home: &TempDir) -> CodexHomeUserInstructionsProvider {
     CodexHomeUserInstructionsProvider::new(

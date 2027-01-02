@@ -1,6 +1,27 @@
-use omc_utils_absolute_path::AbsolutePathBuf;
 use dirs::home_dir;
+use omc_utils_absolute_path::AbsolutePathBuf;
 use std::path::PathBuf;
+
+/// Environment variable overriding the OMC configuration root (`~/.omc`).
+pub const OMC_HOME_ENV_VAR: &str = "OMC_HOME";
+/// Canonical per-user and per-project OMC metadata directory name.
+pub const OMC_DIR_NAME: &str = ".omc";
+/// Canonical cross-tool shared agents metadata directory name.
+pub const AGENTS_DIR_NAME: &str = ".agents";
+/// Default filename scanned for AGENTS.md instructions.
+pub const DEFAULT_AGENTS_MD_FILENAME: &str = "AGENTS.md";
+/// Preferred local override filename for AGENTS.md instructions.
+pub const LOCAL_AGENTS_MD_FILENAME: &str = "AGENTS.override.md";
+/// Environment variable prefixes blocked from `~/.omc/.env` loading to protect the OMC Isolation Boundary.
+pub const ILLEGAL_DOTENV_VAR_PREFIXES: &[&str] = &["CODEX_", "OMC_"];
+
+/// Returns `true` when `key` uses a reserved prefix that `.env` files must not set or override.
+pub fn is_illegal_dotenv_var_name(key: &str) -> bool {
+    let upper = key.to_ascii_uppercase();
+    ILLEGAL_DOTENV_VAR_PREFIXES
+        .iter()
+        .any(|prefix| upper.starts_with(prefix))
+}
 
 /// Returns the path to the OMC configuration directory, which can be
 /// specified by the `OMC_HOME` environment variable. If not set, defaults to
@@ -11,7 +32,7 @@ use std::path::PathBuf;
 /// - If `OMC_HOME` is not set, this function does not verify that the
 ///   directory exists.
 pub fn find_codex_home() -> std::io::Result<AbsolutePathBuf> {
-    let omc_home_env = std::env::var("OMC_HOME")
+    let omc_home_env = std::env::var(OMC_HOME_ENV_VAR)
         .ok()
         .filter(|val| !val.is_empty());
     find_codex_home_from_env(omc_home_env.as_deref())
@@ -26,24 +47,24 @@ fn find_codex_home_from_env(omc_home_env: Option<&str>) -> std::io::Result<Absol
             let metadata = std::fs::metadata(&path).map_err(|err| match err.kind() {
                 std::io::ErrorKind::NotFound => std::io::Error::new(
                     std::io::ErrorKind::NotFound,
-                    format!("OMC_HOME points to {val:?}, but that path does not exist"),
+                    format!("{OMC_HOME_ENV_VAR} points to {val:?}, but that path does not exist"),
                 ),
                 _ => std::io::Error::new(
                     err.kind(),
-                    format!("failed to read OMC_HOME {val:?}: {err}"),
+                    format!("failed to read {OMC_HOME_ENV_VAR} {val:?}: {err}"),
                 ),
             })?;
 
             if !metadata.is_dir() {
                 Err(std::io::Error::new(
                     std::io::ErrorKind::InvalidInput,
-                    format!("OMC_HOME points to {val:?}, but that path is not a directory"),
+                    format!("{OMC_HOME_ENV_VAR} points to {val:?}, but that path is not a directory"),
                 ))
             } else {
                 let canonical = path.canonicalize().map_err(|err| {
                     std::io::Error::new(
                         err.kind(),
-                        format!("failed to canonicalize OMC_HOME {val:?}: {err}"),
+                        format!("failed to canonicalize {OMC_HOME_ENV_VAR} {val:?}: {err}"),
                     )
                 })?;
                 AbsolutePathBuf::from_absolute_path(canonical)
@@ -56,7 +77,7 @@ fn find_codex_home_from_env(omc_home_env: Option<&str>) -> std::io::Result<Absol
                     "Could not find home directory",
                 )
             })?;
-            p.push(".omc");
+            p.push(OMC_DIR_NAME);
             AbsolutePathBuf::from_absolute_path(p)
         }
     }
@@ -64,13 +85,31 @@ fn find_codex_home_from_env(omc_home_env: Option<&str>) -> std::io::Result<Absol
 
 #[cfg(test)]
 mod tests {
+    use super::OMC_DIR_NAME;
     use super::find_codex_home_from_env;
-    use omc_utils_absolute_path::AbsolutePathBuf;
+    use super::is_illegal_dotenv_var_name;
     use dirs::home_dir;
+    use omc_utils_absolute_path::AbsolutePathBuf;
     use pretty_assertions::assert_eq;
     use std::fs;
     use std::io::ErrorKind;
     use tempfile::TempDir;
+
+    #[test]
+    fn illegal_dotenv_var_filter_blocks_codex_and_omc_prefixes() {
+        for blocked in [
+            "CODEX_HOME",
+            "codex_api_key",
+            "OMC_HOME",
+            "OMC_SQLITE_HOME",
+            "omc_custom_flag",
+        ] {
+            assert!(is_illegal_dotenv_var_name(blocked), "{blocked} must be blocked");
+        }
+        for allowed in ["OPENAI_API_KEY", "PATH", "HOME", "MY_OMC_NOTE"] {
+            assert!(!is_illegal_dotenv_var_name(allowed), "{allowed} should be allowed");
+        }
+    }
 
     #[test]
     fn find_codex_home_env_missing_path_is_fatal() {
@@ -127,7 +166,7 @@ mod tests {
         let resolved =
             find_codex_home_from_env(/*omc_home_env*/ None).expect("default OMC_HOME");
         let mut expected = home_dir().expect("home dir");
-        expected.push(".omc");
+        expected.push(OMC_DIR_NAME);
         let expected = AbsolutePathBuf::from_absolute_path(expected).expect("absolute home");
         assert_eq!(resolved, expected);
     }

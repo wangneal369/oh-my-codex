@@ -491,17 +491,13 @@ pub(crate) fn create_filesystem_plan(
                 };
                 // Automatic repo-metadata read masks are skipped here so the
                 // metadata handling below can apply the root-scoped
-                // protection consistently for `.git`, `.agents`, `.codex`, and `.omc`.
+                // protection consistently for all `PROTECTED_METADATA_PATH_NAMES`.
                 // User-authored `read` rules for other subpaths and `none`
                 // rules should keep their normal bwrap behavior, which can mask
                 // the first missing component to prevent creation under writable
                 // roots.
                 let project_subpath = Path::new(subpath);
-                if project_subpath != Path::new(".git")
-                    && project_subpath != Path::new(".agents")
-                    && project_subpath != Path::new(".codex")
-                    && project_subpath != Path::new(".omc")
-                {
+                if !is_protected_metadata_name(project_subpath.as_os_str()) {
                     return None;
                 }
                 let resolved = AbsolutePathBuf::resolve_path_against_base(subpath, cwd);

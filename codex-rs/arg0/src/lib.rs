@@ -309,12 +309,10 @@ fn build_runtime() -> anyhow::Result<tokio::runtime::Runtime> {
     Ok(builder.build()?)
 }
 
-const ILLEGAL_ENV_VAR_PREFIX: &str = "CODEX_";
-
 /// Load env vars from ~/.omc/.env.
 ///
 /// Security: Do not allow `.env` files to create or modify any variables
-/// with names starting with `CODEX_`.
+/// with names starting with `CODEX_` or `OMC_`.
 fn load_dotenv() {
     if let Ok(codex_home) = find_codex_home()
         && let dotenv_path = codex_home.join(".env")
@@ -325,7 +323,7 @@ fn load_dotenv() {
     }
 }
 
-/// Helper to set vars from a dotenvy iterator while filtering out `CODEX_` keys.
+/// Helper to set vars from a dotenvy iterator while filtering out `CODEX_` and `OMC_` keys.
 fn set_filtered<I>(iter: I)
 where
     I: IntoIterator<Item = Result<(String, String), dotenvy::Error>>,
@@ -337,7 +335,7 @@ where
             Err(dotenvy::Error::Io(err)) if err.kind() != std::io::ErrorKind::InvalidData => break,
             Err(_) => continue,
         };
-        if !key.to_ascii_uppercase().starts_with(ILLEGAL_ENV_VAR_PREFIX)
+        if !omc_utils_home_dir::is_illegal_dotenv_var_name(&key)
             && !key.eq_ignore_ascii_case(TERMINAL_RESUME_TOKEN_ENV)
             && !key.eq_ignore_ascii_case(LEGACY_RESUME_TOKEN_ENV)
         {
@@ -919,5 +917,17 @@ mod tests {
 
         assert_eq!(fs::read_dir(root.path())?.count(), 0);
         Ok(())
+    }
+
+    #[test]
+    fn dotenv_filter_blocks_codex_and_omc_env_vars() {
+        assert!(omc_utils_home_dir::is_illegal_dotenv_var_name("CODEX_HOME"));
+        assert!(omc_utils_home_dir::is_illegal_dotenv_var_name("OMC_HOME"));
+        assert!(omc_utils_home_dir::is_illegal_dotenv_var_name(
+            "OMC_SQLITE_HOME"
+        ));
+        assert!(!omc_utils_home_dir::is_illegal_dotenv_var_name(
+            "OPENAI_BASE_URL"
+        ));
     }
 }

@@ -42,7 +42,7 @@ use omc_extension_api::LoadInstructionsFuture;
 use omc_extension_api::UserInstructionsProvider;
 use omc_extension_api::empty_extension_registry;
 use omc_features::Feature;
-use omc_home::CodexHomeUserInstructionsProvider;
+use omc_core::CodexHomeUserInstructionsProvider;
 use omc_login::AuthManager;
 use omc_login::CodexAuth;
 use omc_model_provider_info::ModelProviderInfo;

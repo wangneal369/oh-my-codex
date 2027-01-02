@@ -44,7 +44,6 @@ omc-network-proxy = { workspace = true }
 omc-core = { workspace = true }
 omc-core-plugins = { workspace = true }
 omc-diagnostics = { workspace = true }
-omc-home = { workspace = true }
 omc-exec-server = { workspace = true }
 omc-extension-api = { workspace = true }
 omc-features = { workspace = true }

@@ -154,7 +154,6 @@ omc-agent-message-board-host = { workspace = true }
 assert_cmd = { workspace = true }
 assert_matches = { workspace = true }
 omc-exec-server-test-support = { workspace = true }
-omc-home = { workspace = true }
 omc-mcp-extension = { workspace = true }
 omc-message-board-mcp = { workspace = true }
 omc-otel = { workspace = true }

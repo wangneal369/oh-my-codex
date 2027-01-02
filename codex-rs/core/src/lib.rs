@@ -118,6 +118,8 @@ mod environment_selection;
 pub mod exec;
 pub mod exec_env;
 mod exec_policy;
+mod home_instructions;
+pub use home_instructions::CodexHomeUserInstructionsProvider;
 #[cfg(test)]
 mod git_info_tests;
 mod guardian;
