@@ -1077,7 +1077,7 @@ impl FileSystemSandboxPolicy {
                 .map(|path| FileSystemSandboxEntry::new(path.into(), FileSystemAccessMode::Write)),
         );
 
-        for metadata_name in PROTECTED_METADATA_PATH_NAMES {
+        for &metadata_name in PROTECTED_METADATA_PATH_NAMES {
             append_default_read_only_project_root_subpath_if_no_explicit_rule(
                 &mut entries,
                 metadata_name,

@@ -15,7 +15,7 @@ pub fn is_command_cwd_root(root: &Path, canonical_command_cwd: &Path) -> bool {
 /// # Safety
 /// Caller must ensure `psid` is a valid SID pointer.
 pub unsafe fn protect_workspace_metadata_dirs(cwd: &Path, psid: *mut c_void) -> Result<()> {
-    for subdir in PROTECTED_METADATA_PATH_NAMES {
+    for &subdir in PROTECTED_METADATA_PATH_NAMES {
         let _ = unsafe { protect_workspace_subdir(cwd, psid, subdir) };
     }
     Ok(())
