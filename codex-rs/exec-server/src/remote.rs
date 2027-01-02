@@ -53,7 +53,6 @@ use crate::relay::run_multiplexed_environment;
 use crate::server::ConnectionProcessor;
 use crate::server::RequestDispatchMode;
 use crate::trace_context::current_rendezvous_headers;
-use crate::trace_context::current_trace_context_headers;
 
 #[path = "remote/direct.rs"]
 mod direct;
