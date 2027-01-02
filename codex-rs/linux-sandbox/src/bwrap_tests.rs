@@ -1078,11 +1078,11 @@ fn mounts_dev_before_writable_dev_binds() {
     assert_eq!(
         synthetic_mount_target_paths(&args),
         vec![
-            PathBuf::from("/.aws"),
             PathBuf::from("/.git"),
             PathBuf::from("/.agents"),
             PathBuf::from("/.codex"),
             PathBuf::from("/.omc"),
+            PathBuf::from("/.aws"),
             PathBuf::from("/dev/.git"),
             PathBuf::from("/dev/.agents"),
             PathBuf::from("/dev/.codex"),
