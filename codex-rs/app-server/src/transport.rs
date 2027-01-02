@@ -49,6 +49,41 @@ impl ConnectionRouting {
         self.0.set(Arc::clone(&policy)).ok()?;
         Some(OpenBroadcasts(policy))
     }
+
+    pub(crate) fn filter_in_process_message(
+        &self,
+        is_broadcast: bool,
+        message: &mut OutgoingMessage,
+    ) -> bool {
+        let policy = self.0.get();
+        if is_broadcast
+            && !policy.is_some_and(|policy| policy.broadcasts_open.load(Ordering::Acquire))
+        {
+            return false;
+        }
+        let experimental_api = policy.is_some_and(|policy| policy.experimental_api);
+        if let OutgoingMessage::AppServerNotification(event) = message {
+            let notification = &event.notification;
+            if !experimental_api && notification.experimental_reason().is_some() {
+                return false;
+            }
+            if let Some(policy) = policy
+                && !policy.opted_out.is_empty()
+                && policy.opts_out(&notification.to_string())
+            {
+                return false;
+            }
+        }
+        if !experimental_api
+            && let OutgoingMessage::Request(ServerRequest::CommandExecutionRequestApproval {
+                params,
+                ..
+            }) = message
+        {
+            params.strip_experimental_fields();
+        }
+        true
+    }
 }
 
 #[derive(Debug)]

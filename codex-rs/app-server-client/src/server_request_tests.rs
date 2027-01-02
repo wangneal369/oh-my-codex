@@ -1,7 +1,7 @@
 //! Worker-channel ownership checks, including stale handles and identical request IDs.
 use super::*;
-use crate::ClientCommand;
-use crate::InProcessAppServerRequestHandle;
+use crate::InProcessCommand;
+use crate::RequestHandleInner;
 use pretty_assertions::assert_eq;
 use tokio::sync::mpsc;
 
@@ -9,12 +9,12 @@ use tokio::sync::mpsc;
 async fn in_process_replies_keep_their_worker_and_request_id() {
     let (first_tx, mut first_rx) = mpsc::channel(/*buffer*/ 2);
     let (second_tx, mut second_rx) = mpsc::channel(/*buffer*/ 2);
-    let first = AppServerRequestHandle::InProcess(InProcessAppServerRequestHandle {
-        command_tx: first_tx,
-    });
-    let second = AppServerRequestHandle::InProcess(InProcessAppServerRequestHandle {
-        command_tx: second_tx,
-    });
+    let first = AppServerRequestHandle {
+        inner: RequestHandleInner::Channel(first_tx),
+    };
+    let second = AppServerRequestHandle {
+        inner: RequestHandleInner::Channel(second_tx),
+    };
     let id = RequestId::String("private-request".into());
     let reply = first.server_request_reply_handle(id.clone());
     let stale = first.server_request_reply_handle(RequestId::String("stale-request".into()));
@@ -23,7 +23,7 @@ async fn in_process_replies_keep_their_worker_and_request_id() {
     assert_eq!(format!("{reply:?}"), "AppServerReplyHandle([redacted])");
     assert_eq!(reply.request_id, id);
     let (result, ()) = tokio::join!(reply.resolve(serde_json::json!({"first": true})), async {
-        let ClientCommand::ResolveServerRequest {
+        let InProcessCommand::ResolveServerRequest {
             request_id,
             result,
             response_tx,
@@ -45,7 +45,7 @@ async fn in_process_replies_keep_their_worker_and_request_id() {
         data: None,
     };
     let (result, ()) = tokio::join!(other.reject(error.clone()), async {
-        let ClientCommand::RejectServerRequest {
+        let InProcessCommand::RejectServerRequest {
             request_id,
             error: received,
             response_tx,
@@ -74,7 +74,9 @@ async fn in_process_replies_keep_their_worker_and_request_id() {
 #[tokio::test]
 async fn cloned_reply_handle_only_submits_once() {
     let (command_tx, mut command_rx) = mpsc::channel(/*buffer*/ 2);
-    let client = AppServerRequestHandle::InProcess(InProcessAppServerRequestHandle { command_tx });
+    let client = AppServerRequestHandle {
+        inner: RequestHandleInner::Channel(command_tx),
+    };
     let reply = client.server_request_reply_handle(RequestId::Integer(1));
     let duplicate = reply.clone();
     let error = JSONRPCErrorError {
@@ -88,8 +90,8 @@ async fn cloned_reply_handle_only_submits_once() {
         duplicate.reject(error),
         async {
             match command_rx.recv().await.unwrap() {
-                ClientCommand::ResolveServerRequest { response_tx, .. }
-                | ClientCommand::RejectServerRequest { response_tx, .. } => {
+                InProcessCommand::ResolveServerRequest { response_tx, .. }
+                | InProcessCommand::RejectServerRequest { response_tx, .. } => {
                     response_tx.send(Ok(())).unwrap();
                 }
                 _ => panic!("wrong command"),
