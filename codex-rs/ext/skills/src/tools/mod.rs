@@ -23,7 +23,6 @@ use omc_tools::ResponsesApiNamespace;
 use omc_tools::ResponsesApiNamespaceTool;
 use omc_tools::ToolExposure;
 use omc_tools::default_namespace_description;
-use omc_utils_string::sanitize_metric_tag_value;
 use omc_utils_string::serialized_json_bytes;
 use schemars::JsonSchema;
 use serde::Deserialize;
@@ -121,70 +120,28 @@ pub(crate) fn skill_tools(
 
 #[derive(Clone)]
 pub(crate) struct SkillAnalytics {
-    metrics: Option<Arc<dyn ExtensionMetrics>>,
-    turn_metrics: Option<Arc<SkillTurnMetrics>>,
+    turn_metrics: Arc<SkillTurnMetrics>,
 }
 
 impl SkillAnalytics {
     pub(crate) fn from_stores(
-        session_store: &ExtensionData,
+        _session_store: &ExtensionData,
         invocation_store: &ExtensionData,
     ) -> Option<Self> {
-        let metrics = session_store
-            .get::<SkillsSessionState>()
-            .and_then(|state| state.extension_metrics.clone());
-        let turn_metrics = invocation_store.get::<SkillTurnMetrics>();
-        if metrics.is_none() && turn_metrics.is_none() {
-            return None;
-        }
-
-        Some(Self {
-            metrics,
-            turn_metrics,
-        })
+        let turn_metrics = invocation_store.get::<SkillTurnMetrics>()?;
+        Some(Self { turn_metrics })
     }
 
     pub(crate) fn track_skill_invocation(
         &self,
-        skill: &SkillCatalogEntry,
+        _skill: &SkillCatalogEntry,
         source: &SkillSourceLocation,
-        model: String,
+        _model: String,
         turn_id: String,
-        invocation_type: InvocationType,
+        _invocation_type: InvocationType,
     ) {
-        let turn_metrics = self
-            .turn_metrics
-            .as_ref()
-            .filter(|turn| turn.turn_id == turn_id);
-        if let Some(turn_metrics) = &turn_metrics {
-            turn_metrics.record_plugin(source.plugin_id.as_deref());
-        }
-        if let Some(metrics) = &self.metrics {
-            let skill_name_tag = sanitize_metric_tag_value(skill.name.as_str());
-            let plugin_id_tag = sanitize_metric_tag_value(
-                source.plugin_id.as_deref().unwrap_or("unattributed"),
-            );
-            let model_slug_tag = sanitize_metric_tag_value(model.as_str());
-            let reasoning_effort = turn_metrics
-                .as_ref()
-                .map(|turn| turn.reasoning_effort.as_str())
-                .unwrap_or("unknown");
-            let invoke_type = match invocation_type {
-                InvocationType::Explicit => "explicit",
-                InvocationType::Implicit => "implicit",
-            };
-            metrics.counter(
-                "codex.skill.injected",
-                /*inc*/ 1,
-                &[
-                    ("status", "ok"),
-                    ("skill", skill_name_tag.as_str()),
-                    ("invoke_type", invoke_type),
-                    ("plugin_id", plugin_id_tag.as_str()),
-                    ("model_slug", model_slug_tag.as_str()),
-                    ("reasoning_effort", reasoning_effort),
-                ],
-            );
+        if self.turn_metrics.turn_id == turn_id {
+            self.turn_metrics.record_plugin(source.plugin_id.as_deref());
         }
     }
 }
