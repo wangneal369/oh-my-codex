@@ -140,7 +140,7 @@ async fn run_review_preserves_evidence_during_parent_compaction() {
             },
         )
         .await;
-    let ((outcome, _), submitted_text) = tokio::join!(manager.review(prepared), async {
+    let (outcome, submitted_text) = tokio::join!(manager.review(prepared), async {
         let submission = rx_sub.recv().await.unwrap();
         let pending = reviewer_session
             .services

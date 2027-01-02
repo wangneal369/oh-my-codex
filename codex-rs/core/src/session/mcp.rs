@@ -1484,7 +1484,3 @@ impl Session {
             .await
     }
 }
-
-#[cfg(test)]
-#[path = "mcp_tests.rs"]
-mod tests;

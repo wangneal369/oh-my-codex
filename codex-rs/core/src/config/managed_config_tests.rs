@@ -16,7 +16,6 @@ use omc_config::config_toml::ConfigToml;
 use omc_config::permissions_toml::PermissionProfileToml;
 use omc_config::test_support::CloudConfigBundleFixture;
 use omc_config::types::ApprovalsReviewer;
-use omc_config::types::OtelExporterKind;
 use omc_exec_server::LOCAL_FS;
 use omc_features::Feature;
 use omc_model_provider::ProviderCapabilities;

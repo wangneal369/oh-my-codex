@@ -3,7 +3,6 @@
 
 use super::*;
 use crate::client::ClientRouting;
-use crate::client::RequestRouteTelemetry;
 use omc_client::HttpTransport;
 use omc_http_client::DestinationPolicy;
 use omc_http_client::NetworkPolicyController;

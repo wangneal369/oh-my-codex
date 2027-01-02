@@ -1,6 +1,4 @@
 use crate::McpRefreshReason;
-use crate::SleepFuture;
-use crate::SleepRequest;
 use crate::agent::LocalAgentControl;
 use omc_mcp::McpServerKey;
 use omc_protocol::ContextWindowId;
@@ -134,7 +132,6 @@ use omc_rollout_trace::replay_bundle;
 use omc_tools::ToolSpec;
 use omc_utils_path_uri::PathUri;
 use std::collections::BTreeMap;
-use tracing::Span;
 
 use crate::connectors::AppInfo;
 use crate::responses_metadata::CodexResponsesRequestKind;

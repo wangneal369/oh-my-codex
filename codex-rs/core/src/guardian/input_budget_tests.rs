@@ -12,7 +12,6 @@ use omc_guardian_context::GuardianToolDescriptions;
 use omc_guardian_context::PlannedAction;
 use omc_guardian_context::PlannedActionKind;
 use omc_guardian_context::SectionHistory;
-use omc_guardian_context::TruncationObservation;
 use omc_guardian_reviewer::GuardianReviewSessionKind;
 use omc_guardian_reviewer::GuardianReviewState;
 use omc_guardian_reviewer::ReviewerSelection;
@@ -109,7 +108,6 @@ async fn cancelled_startup_does_not_record_unselected_review_evidence() {
                 /*warmup_claim*/ Arc::default(),
                 std::time::Instant::now(),
                 crate::client::WEBSOCKET_CONNECT_TIMEOUT,
-                /*producer_span_link*/ None,
             ),
         )
         .await;

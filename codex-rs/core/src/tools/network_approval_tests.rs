@@ -4,7 +4,6 @@ use omc_network_proxy::BlockedRequestArgs;
 use omc_protocol::models::PermissionProfile;
 use omc_protocol::permissions::NetworkSandboxPolicy;
 use omc_protocol::protocol::AskForApproval;
-use omc_utils_critical_path::CriticalPath;
 use omc_utils_path_uri::PathUri;
 use core_test_support::PathBufExt;
 use core_test_support::test_path_buf;

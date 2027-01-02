@@ -8,6 +8,7 @@ use futures::future::BoxFuture;
 use pretty_assertions::assert_eq;
 use std::sync::atomic::AtomicUsize;
 use std::sync::atomic::Ordering;
+use std::time::Duration;
 
 struct TestHandler {
     tool_name: omc_tools::ToolName,
