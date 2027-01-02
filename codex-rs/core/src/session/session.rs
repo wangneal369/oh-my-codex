@@ -38,7 +38,8 @@ use omc_http_client::ClientRouteClass;
 use omc_http_client::RouteAwareClientPool;
 use omc_login::auth::AgentIdentityAuthPolicy;
 use omc_model_provider::SharedModelProvider;
-use omc_prompts::render_model_instructions;
+use omc_prompts::BaseInstructionsResolver;
+use omc_prompts::EffectiveInstructionCapabilities;
 use omc_protocol::ContextWindowId;
 use omc_protocol::SessionId;
 use omc_protocol::capabilities::SelectedCapabilityRoot;
@@ -938,12 +939,16 @@ impl Session {
             )
         } else if let Some(inherited_base_instructions) = initial_history.get_base_instructions() {
             let BaseInstructions { text, provenance } = inherited_base_instructions;
+            let capabilities = EffectiveInstructionCapabilities::from_model_and_config(
+                &model_info,
+                config.update_plan_enabled,
+                config.model_catalog.is_some(),
+            );
             provenance.or_else(|| {
-                (text == render_model_instructions(&model_info)).then(|| {
-                    BaseInstructionsProvenance::Model {
+                BaseInstructionsResolver::matches_model_default(&text, &model_info, capabilities)
+                    .then(|| BaseInstructionsProvenance::Model {
                         model: model_info.slug.clone(),
-                    }
-                })
+                    })
             })
         } else {
             Some(BaseInstructionsProvenance::Model {

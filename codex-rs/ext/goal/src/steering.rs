@@ -3,7 +3,7 @@ use omc_core::TurnInputRequest;
 use omc_core::context::ContextualUserFragment;
 use omc_core::context::InternalContextSource;
 use omc_core::context::InternalModelContextFragment;
-use omc_prompts::without_update_plan_instructions;
+use omc_prompts::BaseInstructionsResolver;
 use omc_protocol::models::ResponseItem;
 use omc_protocol::protocol::AdditionalContextEntry;
 use omc_protocol::protocol::AdditionalContextKind;
@@ -20,7 +20,9 @@ static CONTINUATION_PROMPT_TEMPLATE: LazyLock<Template> = LazyLock::new(|| {
 
 static CONTINUATION_PROMPT_WITHOUT_UPDATE_PLAN: LazyLock<Template> = LazyLock::new(|| {
     parse_embedded_template(
-        &without_update_plan_instructions(include_str!("../templates/goals/continuation.md")),
+        &BaseInstructionsResolver::strip_update_plan_guidance(include_str!(
+            "../templates/goals/continuation.md"
+        )),
         "goals/continuation.md",
     )
 });

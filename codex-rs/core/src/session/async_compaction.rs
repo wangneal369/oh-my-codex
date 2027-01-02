@@ -93,7 +93,7 @@ pub(super) async fn maybe_start(
     }
 
     let base_instructions = sess
-        .get_prompt_base_instructions(&step_context.settings.model_info)
+        .get_prompt_base_instructions_for_step(step_context)
         .await;
     let (prepared_input, tasks, shutdown_cancellation, launch, send) = {
         let mut state = sess.state.lock().await;

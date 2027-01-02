@@ -52,7 +52,8 @@ use omc_history::RetainedContext;
 use omc_history::RetainedContextEntry;
 use omc_history::RetainedContextEvent;
 use omc_history::RetainedInputSource;
-use omc_prompts::render_model_instructions;
+use omc_prompts::BaseInstructionsResolver;
+use omc_prompts::EffectiveInstructionCapabilities;
 use omc_protocol::DEFAULT_FUNCTION_NAMESPACE;
 use omc_protocol::ThreadId;
 use omc_protocol::items::TurnItem;
@@ -1074,8 +1075,13 @@ impl ContextManager {
     // This is a coarse lower bound, not a tokenizer-accurate count.
     pub(crate) fn estimate_token_count(&self, turn_context: &TurnContext) -> Option<i64> {
         let model_info = &turn_context.model_info();
+        let capabilities = EffectiveInstructionCapabilities::from_model_and_config(
+            model_info,
+            turn_context.config.update_plan_enabled,
+            turn_context.config.model_catalog.is_some(),
+        );
         let base_instructions = BaseInstructions {
-            text: render_model_instructions(model_info),
+            text: BaseInstructionsResolver::resolve_model_instructions(model_info, capabilities),
             provenance: None,
         };
         self.estimate_token_count_with_base_instructions(&base_instructions)
