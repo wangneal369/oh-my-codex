@@ -165,11 +165,13 @@ impl<'a> SandboxDenial<'a> {
     }
 }
 
-/// Classify a denial from text when the executor did not report a local sandbox backend.
+/// Classify a confirmed executor-reported denial from text when the executor did not
+/// supply a local sandbox backend. Because the executor already confirmed the denial,
+/// this inspects the output streams even when the wrapped process reported exit code 0.
 pub fn detect_executor_managed_sandbox_denial(
     exec_output: &ExecToolCallOutput,
 ) -> Option<SandboxDenialDetails> {
-    let (reason, output) = filesystem_reason_from_output(exec_output)?;
+    let (reason, output) = filesystem_reason_from_output_streams(exec_output)?;
     Some(SandboxDenialDetails {
         backend: "executor_managed",
         reason,
@@ -177,9 +179,9 @@ pub fn detect_executor_managed_sandbox_denial(
     })
 }
 
-/// An executor that did not report its backend only supports text-based detection.
+/// An executor that did not report its backend only supports text-based heuristic detection.
 pub fn is_likely_executor_managed_sandbox_denied(exec_output: &ExecToolCallOutput) -> bool {
-    detect_executor_managed_sandbox_denial(exec_output).is_some()
+    filesystem_reason_from_output(exec_output).is_some()
 }
 
 /// Format a structured model-facing sandbox denial diagnostic from owned details.
@@ -242,6 +244,12 @@ fn filesystem_reason_from_output(exec_output: &ExecToolCallOutput) -> Option<(&'
     if exec_output.exit_code == 0 {
         return None;
     }
+    filesystem_reason_from_output_streams(exec_output)
+}
+
+fn filesystem_reason_from_output_streams(
+    exec_output: &ExecToolCallOutput,
+) -> Option<(&'static str, &str)> {
     [
         exec_output.stderr.text.as_str(),
         exec_output.stdout.text.as_str(),

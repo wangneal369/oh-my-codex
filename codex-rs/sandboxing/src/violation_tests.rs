@@ -510,4 +510,20 @@ fn detects_executor_managed_denial_details_with_path() {
             denied_path: Some(r"C:\workspace\protected.txt".to_string()),
         }
     );
+
+    let exit_zero_confirmed = make_exec_output(
+        /*exit_code*/ 0,
+        "",
+        "private command output\nread-only file system",
+        "private command output\nread-only file system",
+    );
+    assert!(!is_likely_executor_managed_sandbox_denied(&exit_zero_confirmed));
+    assert_eq!(
+        detect_executor_managed_sandbox_denial(&exit_zero_confirmed),
+        Some(SandboxDenialDetails {
+            backend: "executor_managed",
+            reason: "read_only_file_system",
+            denied_path: None,
+        })
+    );
 }

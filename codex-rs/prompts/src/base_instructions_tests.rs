@@ -240,9 +240,7 @@ fn tool_exposure_overrides_model_metadata_and_preserves_custom_provenance() {
 
     let model_owned = BaseInstructions {
         text: template.to_string(),
-        provenance: Some(BaseInstructionsProvenance::Model {
-            model: model.slug.clone(),
-        }),
+        provenance: Some(BaseInstructionsProvenance::Model { model: model.slug }),
     };
     let resolved_model = BaseInstructionsResolver::resolve(&model_owned, restricted_caps);
     assert!(!resolved_model.text.contains("apply_patch"));
