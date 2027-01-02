@@ -378,12 +378,23 @@ impl InProcessClientSender {
 
     pub async fn request(&self, request: ClientRequest) -> IoResult<PendingClientRequestResponse> {
         self.check_open()?;
-        let permit = self.processor_tx.reserve().await.map_err(|_| {
-            IoError::new(
-                ErrorKind::BrokenPipe,
-                "in-process app-server runtime is closed",
-            )
-        })?;
+        let permit = match self.processor_tx.try_reserve() {
+            Ok(permit) => permit,
+            Err(mpsc::error::TrySendError::Full(())) => {
+                self.processor_tx.reserve().await.map_err(|_| {
+                    IoError::new(
+                        ErrorKind::BrokenPipe,
+                        "in-process app-server runtime is closed",
+                    )
+                })?
+            }
+            Err(mpsc::error::TrySendError::Closed(())) => {
+                return Err(IoError::new(
+                    ErrorKind::BrokenPipe,
+                    "in-process app-server runtime is closed",
+                ));
+            }
+        };
         self.check_open()?;
 
         let request_id = request.id().clone();

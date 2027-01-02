@@ -52,10 +52,10 @@ impl EmbeddedStorage {
         // Reloading the writer also refreshes cached callsite interest. A remote
         // launch should not enable server tracing while this layer is empty.
         let filter = log_db::default_filter().and(filter_fn(move |meta| {
-            !meta.target().starts_with("codex_tui")
+            !meta.target().starts_with("omc_tui")
                 && !meta
                     .module_path()
-                    .is_some_and(|path| path.starts_with("codex_tui"))
+                    .is_some_and(|path| path.starts_with("omc_tui"))
                 && active.with_current(Option::is_some).unwrap_or(false)
         }));
         (storage, layer.with_filter(filter))
