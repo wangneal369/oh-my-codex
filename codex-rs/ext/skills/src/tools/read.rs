@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use omc_analytics::InvocationType;
+use crate::invocation::InvocationType;
 use omc_exec_server::EnvironmentAccess;
 use omc_exec_server::FileSystemEnvironmentAccessor;
 use omc_extension_api::ExtensionMetrics;

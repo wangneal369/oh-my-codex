@@ -44,7 +44,7 @@ const ACCESS_TOKEN_LOGIN_DISABLED_MESSAGE: &str =
 const LOGIN_SUCCESS_MESSAGE: &str = "Successfully logged in";
 const API_KEY_AUTHENTICATION_NOTICE: &str = "Authentication is checked when you send a request.";
 const DEFAULT_LOGIN_LOG_FILTER: &str =
-    "omc_cli=info,omc_core=info,omc_login=info,omc_otel::auth_storage=warn";
+    "omc_cli=info,omc_core=info,omc_login=info,omc_login::auth::storage_telemetry=warn";
 
 /// Installs a small file-backed tracing layer for direct `codex login` flows.
 ///

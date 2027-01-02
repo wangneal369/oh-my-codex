@@ -52,6 +52,8 @@ use crate::environment_selection::ThreadEnvironments;
 use crate::function_tool::FunctionCallError;
 use crate::hook_mcp_executor::CoreHookMcpExecutor;
 use crate::plugins::plugins_manager_for_config;
+use crate::compaction::CompactionPhase;
+use crate::compaction::CompactionReason;
 use crate::realtime_conversation::RealtimeConversationSnapshot;
 use crate::session::step_context::StepContext;
 use crate::shell::default_user_shell;
@@ -59,8 +61,6 @@ use crate::shell_snapshot::ShellSnapshot;
 use crate::test_support::models_manager_with_provider;
 use crate::tools::format_exec_output_str;
 use crate::tools::registry::ToolRegistry;
-use omc_analytics::CompactionPhase;
-use omc_analytics::CompactionReason;
 use omc_config::ConfigLayerStack;
 use omc_config::DEFAULT_MCP_SERVER_ENVIRONMENT_ID;
 use omc_config::LoaderOverrides;
@@ -172,9 +172,6 @@ use omc_history::RolloutItem;
 #[cfg(windows)]
 use omc_network_proxy::ManagedProxyRouting;
 use omc_network_proxy::NetworkProxyConfig;
-use omc_otel::MetricsClient;
-use omc_otel::MetricsConfig;
-use omc_otel::TelemetryAuthMode;
 use omc_protocol::config_types::CollaborationMode;
 use omc_protocol::config_types::ModeKind;
 use omc_protocol::config_types::Settings;
@@ -212,7 +209,6 @@ use omc_protocol::protocol::TurnAbortedEvent;
 use omc_protocol::protocol::TurnCompleteEvent;
 use omc_protocol::protocol::TurnStartedEvent;
 use omc_protocol::protocol::UserMessageEvent;
-use omc_protocol::protocol::W3cTraceContext;
 use omc_rmcp_client::ElicitationAction;
 use core_test_support::PathBufExt;
 use core_test_support::PathExt;
@@ -314,7 +310,6 @@ impl StepContext {
                 settings.model_info.as_ref(),
             ),
             settings: Arc::new(settings),
-            session_telemetry: turn.session_telemetry.clone(),
             realtime: RealtimeConversationSnapshot {
                 active: turn.realtime_active,
                 mode_instructions: None,
@@ -400,7 +395,7 @@ async fn default_turn_context_assigns_missing_response_item_ids() {
     .into_iter()
     .map(ResponseItemEnvelope::new)
     .collect();
-    let (items, _) = session
+    let items = session
         .prepare_conversation_items_for_history(&turn_context, turn_context.model_info(), items)
         .await;
 
@@ -446,23 +441,8 @@ fn skill_message(text: &str) -> ResponseItem {
 
 #[tokio::test]
 async fn regular_turn_emits_turn_started_with_trace_id_without_waiting_for_startup_prewarm() {
-    // Prepare filesystem-backed fixtures before replacing the ambient subscriber.
     let (sess, _initial_turn, rx) = make_session_and_context_with_rx().await;
-    let _trace_test_context = install_test_tracing("codex-core-tests");
-    let request_parent = W3cTraceContext {
-        traceparent: Some("00-00000000000000000000000000000011-0000000000000022-01".into()),
-        tracestate: Some("vendor=value".into()),
-    };
-    let request_span = info_span!("app_server.request");
-    assert!(set_parent_from_w3c_trace_context(
-        &request_span,
-        &request_parent
-    ));
-    let tc = sess.new_default_turn().instrument(request_span).await;
-    assert_eq!(
-        tc.trace_id.as_deref(),
-        Some("00000000000000000000000000000011")
-    );
+    let tc = sess.new_default_turn().await;
     let (_tx, startup_prewarm_rx) = tokio::sync::oneshot::channel::<()>();
     let handle = tokio::spawn(async move {
         let _ = startup_prewarm_rx.await;
@@ -475,7 +455,6 @@ async fn regular_turn_emits_turn_started_with_trace_id_without_waiting_for_start
             /*warmup_claim*/ Arc::default(),
             std::time::Instant::now(),
             crate::client::WEBSOCKET_CONNECT_TIMEOUT,
-            /*producer_span_link*/ None,
         ),
     )
     .await;
@@ -614,7 +593,6 @@ async fn interrupting_regular_turn_waiting_on_startup_prewarm_emits_turn_aborted
             /*warmup_claim*/ Arc::default(),
             std::time::Instant::now(),
             crate::client::WEBSOCKET_CONNECT_TIMEOUT,
-            /*producer_span_link*/ None,
         ),
     )
     .await;
@@ -4660,26 +4638,6 @@ async fn build_test_config(codex_home: &Path) -> Config {
         .expect("load default test config")
 }
 
-fn session_telemetry(
-    conversation_id: ThreadId,
-    config: &Config,
-    model_info: &ModelInfo,
-    session_source: SessionSource,
-) -> SessionTelemetry {
-    SessionTelemetry::new(
-        conversation_id,
-        get_model_offline_for_tests(config.model.as_deref()).as_str(),
-        model_info.slug.as_str(),
-        /*account_id*/ None,
-        Some("test@test.com".to_string()),
-        Some(TelemetryAuthMode::Chatgpt),
-        "test_originator".to_string(),
-        /*log_user_prompts*/ false,
-        "test".to_string(),
-        session_source,
-    )
-}
-
 fn model_with_default_service_tier(default_service_tier: Option<&str>) -> ModelInfo {
     let mut model_info = model_info::model_info_from_slug("gpt-5.4");
     model_info.service_tiers = vec![ModelServiceTier {
@@ -4935,139 +4893,6 @@ pub(crate) async fn make_session_configuration_for_tests() -> SessionConfigurati
         dynamic_tools: Arc::default(),
         user_shell_override: None,
     }
-}
-
-#[tokio::test]
-async fn emit_subagent_session_started_includes_fork_lineage_and_originator() {
-    use omc_app_server_protocol::ServerNotification;
-    use omc_app_server_protocol::ThreadArchivedNotification;
-    use wiremock::Mock;
-    use wiremock::MockServer;
-    use wiremock::ResponseTemplate;
-    use wiremock::matchers::method;
-    use wiremock::matchers::path;
-
-    let server = MockServer::start().await;
-    Mock::given(method("POST"))
-        .and(path("/codex/analytics-events/events"))
-        .respond_with(ResponseTemplate::new(200))
-        .mount(&server)
-        .await;
-
-    let auth_manager =
-        AuthManager::from_auth_for_testing(CodexAuth::create_dummy_chatgpt_auth_for_testing());
-    let analytics_events_client = AnalyticsEventsClient::disabled();
-
-    let parent_thread_id = ThreadId::new();
-    let forked_from_thread_id = ThreadId::new();
-    let child_thread_id = ThreadId::new();
-    let mut session_configuration = make_session_configuration_for_tests().await;
-    session_configuration.forked_from_thread_id = Some(forked_from_thread_id);
-    session_configuration.thread_source = Some(ThreadSource::GuardianReview);
-
-    emit_subagent_session_started(
-        &analytics_events_client,
-        AppServerClientMetadata {
-            client_name: Some("codex-tui".to_string()),
-            client_version: Some("1.0.0".to_string()),
-        },
-        SessionId::from(child_thread_id),
-        child_thread_id,
-        Some(parent_thread_id),
-        session_configuration.thread_config_snapshot(Vec::new()),
-        SubAgentSource::Other(crate::guardian::GUARDIAN_REVIEWER_NAME.to_string()),
-        /*resumed_created_at*/ None,
-    );
-
-    let event = timeout(Duration::from_secs(1), async {
-        'wait_for_event: loop {
-            if let Some(requests) = server.received_requests().await {
-                for request in requests {
-                    let payload: serde_json::Value =
-                        serde_json::from_slice(&request.body).expect("valid analytics payload");
-                    if let Some(event) = payload["events"].as_array().and_then(|events| {
-                        events
-                            .iter()
-                            .find(|event| event["event_type"] == "codex_thread_initialized")
-                    }) {
-                        break 'wait_for_event event.clone();
-                    }
-                }
-            }
-            tokio::time::sleep(Duration::from_millis(10)).await;
-        }
-    })
-    .await
-    .expect("subagent initialization analytics should be emitted");
-
-    assert_eq!(event["event_params"]["initialization_mode"], "new");
-    assert_eq!(event["event_params"]["thread_source"], "guardian_review");
-    assert_eq!(
-        event["event_params"]["parent_thread_id"],
-        parent_thread_id.to_string()
-    );
-    assert_eq!(
-        event["event_params"]["forked_from_thread_id"],
-        forked_from_thread_id.to_string()
-    );
-    assert_eq!(
-        event["event_params"]["app_server_client"]["product_client_id"],
-        "test_originator"
-    );
-
-    let prewarmed_thread_id = ThreadId::new();
-    emit_subagent_session_started(
-        &analytics_events_client,
-        AppServerClientMetadata {
-            client_name: None,
-            client_version: None,
-        },
-        SessionId::from(parent_thread_id),
-        prewarmed_thread_id,
-        Some(parent_thread_id),
-        session_configuration.thread_config_snapshot(Vec::new()),
-        SubAgentSource::Other(crate::guardian::GUARDIAN_REVIEWER_NAME.to_string()),
-        /*resumed_created_at*/ None,
-    );
-    // Archive analytics exposes retained lineage even before a parent connection exists.
-    analytics_events_client.track_notification(&ServerNotification::ThreadArchived(
-        ThreadArchivedNotification {
-            thread_id: prewarmed_thread_id.to_string(),
-        },
-    ));
-    analytics_events_client.flush().await;
-    let events = server
-        .received_requests()
-        .await
-        .expect("analytics requests")
-        .into_iter()
-        .flat_map(|request| {
-            let payload: serde_json::Value =
-                serde_json::from_slice(&request.body).expect("valid analytics payload");
-            payload["events"]
-                .as_array()
-                .expect("analytics events")
-                .clone()
-        })
-        .collect::<Vec<_>>();
-    let [initialization, archive] = events.as_slice() else {
-        panic!("expected one complete initialization and one archive: {events:?}");
-    };
-    assert_eq!(initialization, &event);
-    assert_eq!(
-        json!([
-            archive["event_type"],
-            archive["event_params"]["thread_id"],
-            archive["event_params"]["thread_source"],
-            archive["event_params"]["parent_thread_id"],
-        ]),
-        json!([
-            "codex_thread_archive_event",
-            prewarmed_thread_id.to_string(),
-            "guardian_review",
-            parent_thread_id.to_string(),
-        ])
-    );
 }
 
 async fn resolved_environments_for_configuration(
@@ -6494,9 +6319,8 @@ pub(crate) async fn build_world_state_from_turn_context(
 #[tokio::test]
 async fn responses_metadata_uses_selected_harness_analytics_client() {
     for enabled in [true, false] {
-        let (mut session, mut turn_context) = make_session_and_context().await;
-        session.services.analytics_events_client = AnalyticsEventsClient::disabled();
-        Arc::make_mut(&mut turn_context.config).analytics_enabled = Some(!enabled);
+        let (session, mut turn_context) = make_session_and_context().await;
+        Arc::make_mut(&mut turn_context.config).analytics_enabled = Some(enabled);
         let step_context = StepContext::for_test(Arc::new(turn_context));
         let metadata = session
             .responses_metadata(&step_context, CodexResponsesRequestKind::Turn)
@@ -6606,12 +6430,6 @@ pub(crate) async fn make_session_and_context() -> (Session, TurnContext) {
         dynamic_tools: Arc::default(),
         user_shell_override: None,
     };
-    let session_telemetry = session_telemetry(
-        thread_id,
-        config.as_ref(),
-        &model_info,
-        session_configuration.session_source.clone(),
-    );
 
     let mut state = SessionState::new(session_configuration.clone());
     state.history = ContextManager::for_session(
@@ -6682,9 +6500,9 @@ pub(crate) async fn make_session_and_context() -> (Session, TurnContext) {
             config.background_terminal_max_timeout,
         ),
         elicitations: crate::elicitation::ElicitationService::new(),
-        analytics_events_client: AnalyticsEventsClient::disabled(),
         hooks: arc_swap::ArcSwap::from_pointee(hooks),
         rollout_thread_trace: omc_rollout_trace::ThreadTraceContext::disabled(),
+        analytics_enabled: config.analytics_enabled != Some(false),
         user_shell: Arc::new(default_user_shell()),
         show_raw_agent_reasoning: config.show_raw_agent_reasoning,
         exec_policy,
@@ -6695,7 +6513,6 @@ pub(crate) async fn make_session_and_context() -> (Session, TurnContext) {
             ClientRouteClass::Api,
         )
         .with_legacy_custom_ca_fallback(),
-        session_telemetry: session_telemetry.clone(),
         models_manager: Arc::clone(&models_manager),
         git_root_discovery: Arc::default(),
         tool_approvals: Mutex::new(ApprovalStore::default()),
@@ -6851,7 +6668,6 @@ pub(crate) async fn make_session_and_context() -> (Session, TurnContext) {
         SessionId::from(thread_id),
         Arc::clone(&session.services.granted_permissions_by_environment_id),
         Some(Arc::clone(&auth_manager)),
-        &session_telemetry,
         session_configuration.provider.clone(),
         &session_configuration,
         config.multi_agent_version_from_features(),
@@ -7014,7 +6830,6 @@ async fn make_session_with_config_and_rx(
         environment_manager,
         /*inherited_environments*/ None,
         /*inherited_model_id_mapping*/ None,
-        /*analytics_events_client*/ None,
         crate::passthrough_image_store(),
         Arc::new(omc_thread_store::LocalThreadStore::new(
             omc_thread_store::LocalThreadStoreConfig::from_config(config.as_ref()),
@@ -7161,7 +6976,6 @@ async fn make_session_with_history_source_and_agent_control_and_rx(
         environment_manager,
         /*inherited_environments*/ None,
         /*inherited_model_id_mapping*/ None,
-        /*analytics_events_client*/ None,
         crate::passthrough_image_store(),
         Arc::new(omc_thread_store::LocalThreadStore::new(
             omc_thread_store::LocalThreadStoreConfig::from_config(config.as_ref()),
@@ -7918,52 +7732,6 @@ async fn request_permissions_is_auto_denied_when_granular_policy_blocks_tool_req
             .is_err(),
         "request_permissions should not emit an event when granular.request_permissions is false"
     );
-}
-
-#[tokio::test]
-async fn submit_with_trace_captures_current_span_trace_context() {
-    let (_session, _turn_context) = make_session_and_context().await;
-    let (tx_sub, rx_sub) = async_channel::bounded(1);
-    let (_tx_event, rx_event) = async_channel::unbounded();
-    let io = SessionIo {
-        tx_sub,
-        rx_event,
-        agent_status: watch::channel(AgentStatus::PendingInit).1,
-        session_loop_termination: completed_session_loop_termination(),
-    };
-
-    let _trace_test_context = install_test_tracing("codex-core-tests");
-
-    let request_parent = W3cTraceContext {
-        traceparent: Some("00-00000000000000000000000000000011-0000000000000022-01".into()),
-        tracestate: Some("vendor=value".into()),
-    };
-    let request_span = info_span!("app_server.request");
-    assert!(set_parent_from_w3c_trace_context(
-        &request_span,
-        &request_parent
-    ));
-
-    let expected_trace = async {
-        let expected_trace =
-            current_span_w3c_trace_context().expect("current span should have trace context");
-        io.submit_with_trace(
-            Op::Interrupt,
-            /*trace*/ None,
-            /*parent_turn_id*/ None,
-            /*root_turn_id*/ None,
-            /*residency_guard*/ None,
-            /*message_delivery*/ None,
-        )
-        .await
-        .expect("submit should succeed");
-        expected_trace
-    }
-    .instrument(request_span)
-    .await;
-
-    let submitted = rx_sub.recv().await.expect("submission");
-    assert_eq!(submitted.trace, Some(expected_trace));
 }
 
 #[test]
@@ -8725,12 +8493,6 @@ where
         dynamic_tools: Arc::from(dynamic_tools),
         user_shell_override: None,
     };
-    let session_telemetry = session_telemetry(
-        thread_id,
-        config.as_ref(),
-        &model_info,
-        session_configuration.session_source.clone(),
-    );
 
     let mut state = SessionState::new(session_configuration.clone());
     state.history = ContextManager::for_session(
@@ -8800,9 +8562,9 @@ where
             config.background_terminal_max_timeout,
         ),
         elicitations: crate::elicitation::ElicitationService::new(),
-        analytics_events_client: AnalyticsEventsClient::disabled(),
         hooks: arc_swap::ArcSwap::from_pointee(hooks),
         rollout_thread_trace: omc_rollout_trace::ThreadTraceContext::disabled(),
+        analytics_enabled: config.analytics_enabled != Some(false),
         user_shell: Arc::new(default_user_shell()),
         show_raw_agent_reasoning: config.show_raw_agent_reasoning,
         exec_policy,
@@ -8813,7 +8575,6 @@ where
             ClientRouteClass::Api,
         )
         .with_legacy_custom_ca_fallback(),
-        session_telemetry: session_telemetry.clone(),
         models_manager: Arc::clone(&models_manager),
         git_root_discovery: Arc::default(),
         tool_approvals: Mutex::new(ApprovalStore::default()),
@@ -8969,7 +8730,6 @@ where
         SessionId::from(thread_id),
         Arc::clone(&session.services.granted_permissions_by_environment_id),
         Some(Arc::clone(&auth_manager)),
-        &session_telemetry,
         session_configuration.provider.clone(),
         &session_configuration,
         config.multi_agent_version_from_features(),
@@ -11609,7 +11369,7 @@ async fn remote_compaction_v2_retains_only_the_selected_step(first_attempt: Firs
                 .await
                 .unwrap(),
         ),
-        omc_analytics::CompactionTrigger::Auto,
+        crate::compaction::CompactionTrigger::Auto,
         CompactionReason::ModelDownshift,
         CompactionPhase::PreTurn,
         /*candidate*/ None,

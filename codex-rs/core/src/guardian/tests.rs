@@ -15,7 +15,6 @@ use crate::session::session::Session;
 use crate::session::tests::update_turn_settings_for_test;
 use crate::session::turn_context::TurnContext;
 use crate::test_support;
-use omc_analytics::GuardianApprovalRequestSource;
 use omc_config::ConfigLayerStack;
 use omc_config::NetworkConstraints;
 use omc_config::NetworkDomainPermissionToml;
@@ -33,7 +32,6 @@ use omc_model_provider::create_model_provider;
 use omc_model_provider_info::AMAZON_BEDROCK_GPT_5_5_MODEL_ID;
 use omc_model_provider_info::AMAZON_BEDROCK_PROVIDER_ID;
 use omc_model_provider_info::ModelProviderInfo;
-use omc_model_provider_info::OPENAI_PROVIDER_ID;
 use omc_models_manager::manager::StaticModelsManager;
 use omc_network_proxy::NetworkProxyConfig;
 use omc_prompts::GuardianPolicyInstructions;
@@ -1263,7 +1261,6 @@ async fn cancelled_guardian_review_emits_terminal_abort_without_warning(
         GuardianReviewOptions {
             require_guardian: true,
             plugin_attribution_override: None,
-            approval_request_source: GuardianApprovalRequestSource::MainTurn,
             external_cancel: Some(cancel_token),
             require_synchronous_review: false,
         },
@@ -1370,7 +1367,7 @@ async fn guardian_reuse_respects_effective_policy_and_personality_opt_out(
     .into_iter()
     .enumerate()
     {
-        let (outcome, _) = run_guardian_review_session_for_test(
+        let outcome = run_guardian_review_session_for_test(
             Arc::clone(&session),
             context,
             guardian_exec_command_request(&format!("action-{index}")),
@@ -1407,12 +1404,7 @@ async fn guardian_reuse_respects_effective_policy_and_personality_opt_out(
 async fn guardian_request_model_for_auto_review(
     auto_review_model_override: Option<String>,
     catalog: GuardianTestCatalog,
-) -> anyhow::Result<(
-    String,
-    String,
-    String,
-    omc_analytics::GuardianReviewAnalyticsResult,
-)> {
+) -> anyhow::Result<(String, String, String)> {
     let server = start_mock_server().await;
     let guardian_assessment = serde_json::json!({
         "outcome": "allow",
@@ -1472,7 +1464,7 @@ async fn guardian_request_model_for_auto_review(
     let parent_turn_id = turn.sub_id.clone();
     seed_guardian_parent_history(&session, &turn).await;
 
-    let (outcome, analytics_result) = run_guardian_review_session_for_test(
+    let outcome = run_guardian_review_session_for_test(
         Arc::clone(&session),
         turn,
         GuardianApprovalRequest::ExecCommand {
@@ -1507,12 +1499,7 @@ async fn guardian_request_model_for_auto_review(
         .expect("guardian request should include a model")
         .to_string();
 
-    Ok((
-        request_model,
-        parent_model,
-        preferred_model,
-        analytics_result,
-    ))
+    Ok((request_model, parent_model, preferred_model))
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -1521,36 +1508,15 @@ async fn guardian_review_uses_model_catalog_override_when_preferred_review_model
     skip_if_no_network!(Ok(()));
 
     let override_model = "guardian-review-model-override".to_string();
-    let (request_model, parent_model, preferred_model, analytics_result) =
-        guardian_request_model_for_auto_review(
-            Some(override_model.clone()),
-            GuardianTestCatalog::Bundled,
-        )
-        .await?;
+    let (request_model, parent_model, preferred_model) = guardian_request_model_for_auto_review(
+        Some(override_model.clone()),
+        GuardianTestCatalog::Bundled,
+    )
+    .await?;
 
     assert_eq!(request_model, override_model);
     assert_ne!(request_model, parent_model);
     assert_ne!(request_model, preferred_model);
-    assert_eq!(
-        analytics_result.guardian_catalog_contains_auto_review,
-        Some(true)
-    );
-    assert_eq!(
-        analytics_result.guardian_default_review_model_id.as_deref(),
-        Some(preferred_model.as_str())
-    );
-    assert_eq!(
-        analytics_result.guardian_review_model_overridden,
-        Some(true)
-    );
-    assert_eq!(
-        analytics_result.guardian_review_model_override.as_deref(),
-        Some(override_model.as_str())
-    );
-    assert_eq!(
-        analytics_result.guardian_model_provider_id.as_deref(),
-        Some(OPENAI_PROVIDER_ID)
-    );
 
     Ok(())
 }
@@ -1560,73 +1526,31 @@ async fn guardian_review_uses_preferred_review_model_without_model_catalog_overr
 -> anyhow::Result<()> {
     skip_if_no_network!(Ok(()));
 
-    let (request_model, parent_model, preferred_model, analytics_result) =
-        guardian_request_model_for_auto_review(
-            /*auto_review_model_override*/ None,
-            GuardianTestCatalog::Explicit,
-        )
-        .await?;
+    let (request_model, parent_model, preferred_model) = guardian_request_model_for_auto_review(
+        /*auto_review_model_override*/ None,
+        GuardianTestCatalog::Explicit,
+    )
+    .await?;
 
     assert_eq!(request_model, preferred_model);
     assert_ne!(request_model, parent_model);
-    assert_eq!(
-        analytics_result.guardian_catalog_contains_auto_review,
-        Some(true)
-    );
-    assert_eq!(
-        analytics_result.guardian_default_review_model_id.as_deref(),
-        Some(preferred_model.as_str())
-    );
-    assert_eq!(
-        analytics_result.guardian_review_model_overridden,
-        Some(false)
-    );
-    assert_eq!(
-        analytics_result.guardian_review_model_override.as_deref(),
-        None
-    );
-    assert_eq!(
-        analytics_result.guardian_model_provider_id.as_deref(),
-        Some(OPENAI_PROVIDER_ID)
-    );
 
     Ok(())
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn guardian_review_records_missing_auto_review_model_in_analytics_metadata()
+async fn guardian_review_falls_back_to_parent_model_when_auto_review_model_missing()
 -> anyhow::Result<()> {
     skip_if_no_network!(Ok(()));
 
-    let (request_model, parent_model, preferred_model, analytics_result) =
-        guardian_request_model_for_auto_review(
-            /*auto_review_model_override*/ None,
-            GuardianTestCatalog::ParentOnly,
-        )
-        .await?;
+    let (request_model, parent_model, preferred_model) = guardian_request_model_for_auto_review(
+        /*auto_review_model_override*/ None,
+        GuardianTestCatalog::ParentOnly,
+    )
+    .await?;
 
     assert_eq!(request_model, parent_model);
     assert_ne!(request_model, preferred_model);
-    assert_eq!(
-        analytics_result.guardian_catalog_contains_auto_review,
-        Some(false)
-    );
-    assert_eq!(
-        analytics_result.guardian_default_review_model_id.as_deref(),
-        Some(preferred_model.as_str())
-    );
-    assert_eq!(
-        analytics_result.guardian_review_model_overridden,
-        Some(false)
-    );
-    assert_eq!(
-        analytics_result.guardian_review_model_override.as_deref(),
-        None
-    );
-    assert_eq!(
-        analytics_result.guardian_model_provider_id.as_deref(),
-        Some(OPENAI_PROVIDER_ID)
-    );
 
     Ok(())
 }
@@ -1750,20 +1674,10 @@ async fn guardian_review_request_layout_matches_model_visible_request_snapshot()
         /*max_attempts*/ 1,
     )
     .await;
-    let (GuardianReviewOutcome::Completed(assessment), metadata) = outcome else {
+    let GuardianReviewOutcome::Completed(assessment) = outcome else {
         panic!("expected guardian assessment");
     };
-    let guardian_thread_id = metadata
-        .guardian_thread_id
-        .as_deref()
-        .expect("guardian thread id");
     assert_eq!(assessment.outcome, GuardianAssessmentOutcome::Allow);
-    assert_ne!(guardian_thread_id, session.thread_id.to_string());
-    ThreadId::from_string(guardian_thread_id).expect("guardian thread id should be a valid UUID");
-    assert!(matches!(
-        metadata.guardian_session_kind,
-        Some(omc_analytics::GuardianReviewSessionKind::TrunkNew)
-    ));
     let request = request_log.single_request();
     let turn_metadata: serde_json::Value = serde_json::from_str(
         &request
@@ -1859,24 +1773,10 @@ async fn guardian_review_request_layout_matches_model_visible_request_snapshot()
             "required": ["outcome"]
         }))
     );
-    let request_model = request_body
+    let _request_model = request_body
         .get("model")
         .and_then(|value| value.as_str())
         .expect("guardian request should include a model");
-    let request_reasoning_effort = request_body
-        .get("reasoning")
-        .and_then(|reasoning| reasoning.get("effort"))
-        .and_then(|value| value.as_str());
-    assert_eq!(metadata.guardian_model.as_deref(), Some(request_model));
-    assert_eq!(
-        metadata.guardian_reasoning_effort.as_deref(),
-        request_reasoning_effort
-    );
-    assert_eq!(metadata.had_prior_review_context, Some(false));
-    assert!(
-        metadata.time_to_first_token_ms.is_some(),
-        "guardian review metadata should capture TTFT when the nested turn completes"
-    );
 
     let mut settings = Settings::clone_current();
     settings.set_snapshot_path("snapshots");
@@ -2178,77 +2078,22 @@ async fn guardian_reuses_prompt_cache_key_and_appends_prior_reviews() -> anyhow:
     )
     .await;
 
-    let (GuardianReviewOutcome::Completed(first_assessment), first_metadata) = first_outcome else {
+    let GuardianReviewOutcome::Completed(first_assessment) = first_outcome else {
         panic!("expected first guardian assessment");
     };
-    let (GuardianReviewOutcome::Completed(second_assessment), second_metadata) = second_outcome
-    else {
+    let GuardianReviewOutcome::Completed(second_assessment) = second_outcome else {
         panic!("expected second guardian assessment");
     };
-    let (GuardianReviewOutcome::Completed(third_assessment), third_metadata) = third_outcome else {
+    let GuardianReviewOutcome::Completed(third_assessment) = third_outcome else {
         panic!("expected third guardian assessment");
     };
-    let (GuardianReviewOutcome::Completed(fourth_assessment), fourth_metadata) = fourth_outcome
-    else {
+    let GuardianReviewOutcome::Completed(fourth_assessment) = fourth_outcome else {
         panic!("expected fourth guardian assessment");
     };
     assert_eq!(first_assessment.outcome, GuardianAssessmentOutcome::Allow);
     assert_eq!(second_assessment.outcome, GuardianAssessmentOutcome::Allow);
     assert_eq!(third_assessment.outcome, GuardianAssessmentOutcome::Allow);
     assert_eq!(fourth_assessment.outcome, GuardianAssessmentOutcome::Allow);
-    assert!(matches!(
-        first_metadata.guardian_session_kind,
-        Some(omc_analytics::GuardianReviewSessionKind::TrunkNew)
-    ));
-    assert!(matches!(
-        second_metadata.guardian_session_kind,
-        Some(omc_analytics::GuardianReviewSessionKind::TrunkReused)
-    ));
-    assert!(matches!(
-        third_metadata.guardian_session_kind,
-        Some(omc_analytics::GuardianReviewSessionKind::TrunkNew)
-    ));
-    assert!(matches!(
-        fourth_metadata.guardian_session_kind,
-        Some(omc_analytics::GuardianReviewSessionKind::TrunkNew)
-    ));
-    ThreadId::from_string(
-        first_metadata
-            .guardian_thread_id
-            .as_deref()
-            .expect("first guardian thread id"),
-    )
-    .expect("first guardian thread id should be a valid UUID");
-    ThreadId::from_string(
-        second_metadata
-            .guardian_thread_id
-            .as_deref()
-            .expect("second guardian thread id"),
-    )
-    .expect("second guardian thread id should be a valid UUID");
-    ThreadId::from_string(
-        third_metadata
-            .guardian_thread_id
-            .as_deref()
-            .expect("third guardian thread id"),
-    )
-    .expect("third guardian thread id should be a valid UUID");
-    assert_eq!(first_metadata.had_prior_review_context, Some(false));
-    assert_eq!(second_metadata.had_prior_review_context, Some(true));
-    assert_eq!(third_metadata.had_prior_review_context, Some(false));
-    assert_eq!(fourth_metadata.had_prior_review_context, Some(false));
-    assert_eq!(
-        first_metadata.guardian_thread_id,
-        second_metadata.guardian_thread_id
-    );
-    assert_ne!(
-        second_metadata.guardian_thread_id,
-        third_metadata.guardian_thread_id
-    );
-    assert_ne!(
-        third_metadata.guardian_thread_id,
-        fourth_metadata.guardian_thread_id
-    );
 
     let requests = request_log.requests();
     assert_eq!(requests.len(), 4);
@@ -2403,14 +2248,10 @@ async fn guardian_reused_trunk_ignores_stale_prior_turn_completion() -> anyhow::
         /*max_attempts*/ 1,
     )
     .await;
-    let (GuardianReviewOutcome::Completed(first_assessment), first_metadata) = first_outcome else {
+    let GuardianReviewOutcome::Completed(first_assessment) = first_outcome else {
         panic!("expected first guardian assessment");
     };
     assert_eq!(first_assessment.rationale, "first guardian rationale");
-    assert!(matches!(
-        first_metadata.guardian_session_kind,
-        Some(omc_analytics::GuardianReviewSessionKind::TrunkNew)
-    ));
 
     session
         .guardian_review_session()
@@ -2456,16 +2297,11 @@ async fn guardian_reused_trunk_ignores_stale_prior_turn_completion() -> anyhow::
         /*max_attempts*/ 1,
     )
     .await;
-    let (GuardianReviewOutcome::Completed(second_assessment), second_metadata) = second_outcome
-    else {
+    let GuardianReviewOutcome::Completed(second_assessment) = second_outcome else {
         panic!("expected second guardian assessment");
     };
     assert_eq!(second_assessment.outcome, GuardianAssessmentOutcome::Allow);
     assert_eq!(second_assessment.rationale, "second guardian rationale");
-    assert!(matches!(
-        second_metadata.guardian_session_kind,
-        Some(omc_analytics::GuardianReviewSessionKind::TrunkReused)
-    ));
 
     assert_eq!(
         request_log.requests().len(),
@@ -2616,7 +2452,7 @@ async fn guardian_review_retries_transient_session_failure_then_approves() -> an
     let (session, turn) = guardian_test_session_and_turn(&server).await;
     seed_guardian_parent_history(&session, &turn).await;
 
-    let (outcome, metadata) = run_guardian_review_session_for_test(
+    let outcome = run_guardian_review_session_for_test(
         Arc::clone(&session),
         Arc::clone(&turn),
         guardian_exec_command_request("shell-session-retry"),
@@ -2631,11 +2467,6 @@ async fn guardian_review_retries_transient_session_failure_then_approves() -> an
     };
     assert_eq!(assessment.outcome, GuardianAssessmentOutcome::Allow);
     assert_eq!(assessment.rationale, "retry succeeded");
-    assert_eq!(metadata.attempt_count, 2);
-    assert!(matches!(
-        metadata.guardian_session_kind,
-        Some(omc_analytics::GuardianReviewSessionKind::TrunkReused)
-    ));
     assert_eq!(request_log.requests().len(), 2);
     Ok(())
 }
@@ -3919,7 +3750,6 @@ async fn review_approval_request(
         GuardianReviewOptions {
             require_guardian: true,
             plugin_attribution_override: None,
-            approval_request_source: GuardianApprovalRequestSource::MainTurn,
             external_cancel: None,
             require_synchronous_review: false,
         },

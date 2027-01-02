@@ -3,15 +3,12 @@
 
 use crate::ReviewDenials;
 use crate::ReviewHost;
-use omc_analytics::AnalyticsEventsClient;
 use omc_extension_api::ApprovalDecision;
 use omc_extension_api::ApprovalDecisionInput;
 use omc_extension_api::ExtensionData;
 use omc_extension_api::ExtensionMetrics;
 use omc_extension_api::ExtensionRegistry;
-use omc_extension_api::GuardianV2Enabled;
 use omc_extension_api::SynchronousApprovalReviewer;
-use omc_otel::SessionTelemetry;
 use omc_protocol::ThreadId;
 use omc_protocol::approvals::GuardianReviewReason;
 use omc_protocol::config_types::ApprovalsReviewer;
@@ -53,10 +50,6 @@ pub struct ReviewRequest<'a, H> {
     pub timeout: Option<std::time::Duration>,
     /// Hosted evidence can first be read before synchronous review starts.
     pub host_deadline: Option<crate::ReviewDeadline>,
-    pub telemetry: &'a SessionTelemetry,
-    /// The host verified the assessment opt-in and an explicit OTLP log destination.
-    pub log_assessments: bool,
-    pub analytics: &'a AnalyticsEventsClient,
     pub metrics: Option<Arc<dyn ExtensionMetrics>>,
 }
 
@@ -75,11 +68,6 @@ impl<H: ReviewHost> ReviewRequest<'_, H> {
         mut self,
         registry: &ExtensionRegistry<C>,
     ) -> Option<ReviewDecision> {
-        // Include fast decisions, preparation and cancellation, not just model review time.
-        let _decision_timer = self
-            .telemetry
-            .start_timer("codex.guardian.decision.duration_ms", &[])
-            .ok();
         let _blocking = self
             .thread_store
             .get::<crate::ReviewBlocking>()
@@ -187,10 +175,9 @@ impl<H: ReviewHost> ReviewRequest<'_, H> {
     }
 
     pub(super) async fn cached_approval(&self) -> ReviewDecision {
-        let (turn_id, item_id) = match self.host.validate_action() {
-            Ok(target) => target,
-            Err(decision) => return decision,
-        };
+        if let Err(decision) = self.host.validate_action() {
+            return decision;
+        }
         if self.cancellation.is_cancelled() {
             return ReviewDecision::Abort;
         }
@@ -199,19 +186,6 @@ impl<H: ReviewHost> ReviewRequest<'_, H> {
             .is_some_and(crate::ReviewDeadline::is_elapsed)
         {
             return ReviewDecision::TimedOut;
-        }
-        if self.thread_store.get::<GuardianV2Enabled>().is_some() {
-            self.analytics
-                .track_guardian_v2_event(omc_analytics::GuardianV2Event {
-                    thread_id: self.thread_id.to_string(),
-                    turn_id: turn_id.to_owned(),
-                    item_id: item_id.map(str::to_owned),
-                    model: Some(self.model.slug.clone()),
-                    occurred_at_ms: omc_analytics::now_unix_millis(),
-                    kind: omc_analytics::GuardianV2EventKind::FastDecision {
-                        decision: "approved",
-                    },
-                });
         }
         if let Some((turn_id, _)) = self.host.servicing_turn().await {
             ReviewDenials::for_thread(self.thread_store)

@@ -41,12 +41,6 @@ impl Session {
             TurnKind::Review,
             "session_task.review",
             move |session, ctx, cancellation| async move {
-                session.services.session_telemetry.counter(
-                    "codex.task.review",
-                    /*inc*/ 1,
-                    &[],
-                );
-
                 let events = start_review_conversation(
                     Arc::clone(&session),
                     Arc::clone(&ctx),

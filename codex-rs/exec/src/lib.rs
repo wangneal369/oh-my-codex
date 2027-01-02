@@ -104,8 +104,6 @@ use omc_login::enforce_login_restrictions;
 use omc_model_provider_info::LMSTUDIO_OSS_PROVIDER_ID;
 use omc_model_provider_info::OLLAMA_OSS_PROVIDER_ID;
 use omc_model_provider_info::OPENAI_PROVIDER_ID;
-use omc_otel::set_parent_from_context;
-use omc_otel::traceparent_context_from_env;
 use omc_protocol::SessionId;
 use omc_protocol::ThreadId;
 use omc_protocol::config_types::SandboxMode;
@@ -195,7 +193,6 @@ use uuid::Uuid;
 use crate::cli::Command as ExecCommand;
 use crate::event_processor::EventProcessor;
 
-const DEFAULT_ANALYTICS_ENABLED: bool = true;
 const EXEC_DEFAULT_LOG_FILTER: &str =
     "error,codex_mcp_startup=warn,opentelemetry_sdk=off,opentelemetry_otlp=off";
 
@@ -358,7 +355,7 @@ pub async fn run_main(mut cli: Cli, arg0_paths: Arg0DispatchPaths) -> anyhow::Re
     }
     shared.take_auto_review_config_overrides(&mut config_overrides);
     let SharedCliOptions {
-        override_usage,
+        override_usage: _,
         images,
         model: model_cli_arg,
         oss,
@@ -739,57 +736,9 @@ pub async fn run_main(mut cli: Cli, arg0_paths: Arg0DispatchPaths) -> anyhow::Re
         anyhow::bail!("--cloud is unavailable in this local build");
     }
 
-    let otel = match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-        omc_core::otel_init::build_provider(
-            &config,
-            env!("CARGO_PKG_VERSION"),
-            /*service_name_override*/ None,
-            DEFAULT_ANALYTICS_ENABLED,
-        )
-    })) {
-        Ok(Ok(otel)) => otel,
-        Ok(Err(e)) => {
-            eprintln!("Could not create otel exporter: {e}");
-            None
-        }
-        Err(_) => {
-            eprintln!("Could not create otel exporter: panicked during initialization");
-            None
-        }
-    };
-    if let Some(metrics) = otel.as_ref().and_then(omc_otel::OtelProvider::metrics) {
-        let command_name = match &command {
-            None => "exec",
-            Some(ExecCommand::Resume(_)) => "exec_resume",
-            Some(ExecCommand::Fork(_)) => "exec_fork",
-            Some(ExecCommand::Review(_)) => "review",
-        };
-        override_usage.record(
-            config.analytics_enabled,
-            command_name,
-            "none",
-            |name, tags| {
-                let _ = metrics.counter(name, /*inc*/ 1, tags);
-            },
-        );
-    }
-    omc_core::otel_init::record_process_start(otel.as_ref(), "codex_exec");
-    omc_core::otel_init::install_sqlite_telemetry(otel.as_ref(), "codex_exec");
-
-    let otel_logger_layer = otel.as_ref().and_then(|o| o.logger_layer());
-
-    let otel_tracing_layer = otel.as_ref().and_then(|o| o.tracing_layer());
-
-    let _ = tracing_subscriber::registry()
-        .with(fmt_layer)
-        .with(otel_tracing_layer)
-        .with(otel_logger_layer)
-        .try_init();
+    let _ = tracing_subscriber::registry().with(fmt_layer).try_init();
 
     let exec_span = exec_root_span();
-    if let Some(context) = traceparent_context_from_env() {
-        set_parent_from_context(&exec_span, context);
-    }
     let config_warnings: Vec<ConfigWarningNotification> = config
         .startup_warnings
         .iter()

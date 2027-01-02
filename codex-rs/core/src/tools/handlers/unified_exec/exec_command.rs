@@ -31,10 +31,6 @@ use crate::unified_exec::generate_chunk_id;
 use crate::unified_exec::output::CapturedStream;
 use omc_code_mode::CodeModeToolResult;
 use omc_features::Feature;
-use omc_otel::EXEC_COMMAND_INITIAL_OUTPUT_COLLECTION_COUNT_METRIC;
-use omc_otel::EXEC_COMMAND_INITIAL_OUTPUT_COLLECTION_TOTAL_METRIC;
-use omc_otel::SessionTelemetry;
-use omc_otel::TOOL_CALL_UNIFIED_EXEC_METRIC;
 use omc_protocol::models::ResponseInputItem;
 use omc_tools::JsonSchema;
 use omc_tools::ToolName;
@@ -271,7 +267,6 @@ impl ExecCommandHandler {
             }));
         }
 
-        emit_unified_exec_tty_metric(&step_context.session_telemetry, prepared.tty);
         crate::tools::lifecycle::notify_command_start(
             context.session.as_ref(),
             context.step_context.turn.as_ref(),
@@ -306,20 +301,7 @@ impl ExecCommandHandler {
             None => manager.exec_command(request, &context).await,
         };
         match result {
-            Ok(response) => {
-                let tags = [shell_snapshot_mode_tag(&session)];
-                step_context.session_telemetry.counter(
-                    EXEC_COMMAND_INITIAL_OUTPUT_COLLECTION_TOTAL_METRIC,
-                    response.wall_time.as_millis().min(i64::MAX as u128) as i64,
-                    &tags,
-                );
-                step_context.session_telemetry.counter(
-                    EXEC_COMMAND_INITIAL_OUTPUT_COLLECTION_COUNT_METRIC,
-                    /*inc*/ 1,
-                    &tags,
-                );
-                Ok(boxed_tool_output(response))
-            }
+            Ok(response) => Ok(boxed_tool_output(response)),
             Err(UnifiedExecError::Cancelled) => Ok(aborted()),
             Err(UnifiedExecError::SandboxDenied {
                 output,
@@ -478,25 +460,4 @@ impl CoreToolRuntime for ExecCommandHandler {
     ) -> Option<PostToolUsePayload> {
         post_unified_exec_tool_use_payload(invocation, result)
     }
-}
-
-fn shell_snapshot_mode_tag(session: &Session) -> (&'static str, &'static str) {
-    // Record the configured mode so fallback calls remain in their rollout cohort.
-    // This does not indicate whether the command actually used a snapshot.
-    let mode = if session.enabled(Feature::ShellSnapshotV2) {
-        "v2"
-    } else if session.enabled(Feature::ShellSnapshot) {
-        "v1"
-    } else {
-        "disabled"
-    };
-    ("shell_snapshot_mode", mode)
-}
-
-fn emit_unified_exec_tty_metric(session_telemetry: &SessionTelemetry, tty: bool) {
-    session_telemetry.counter(
-        TOOL_CALL_UNIFIED_EXEC_METRIC,
-        /*inc*/ 1,
-        &[("tty", if tty { "true" } else { "false" })],
-    );
 }

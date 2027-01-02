@@ -28,9 +28,9 @@ use crate::tools::registry::RegisteredTool;
 use crate::tools::registry::ToolArgumentDiffConsumer;
 use crate::tools::router::ToolCall;
 use crate::tools::router::ToolCallSource;
-use omc_analytics::IncompleteReason;
-use omc_analytics::IncompleteReason::Unclassified;
-use omc_analytics::IncompleteReason::UnsupportedOperation;
+use crate::turn_timing::IncompleteReason;
+use crate::turn_timing::IncompleteReason::Unclassified;
+use crate::turn_timing::IncompleteReason::UnsupportedOperation;
 use omc_extension_api::ToolCallOutcome;
 use omc_history::ResponseItemEnvelope;
 use omc_protocol::error::CodexErr;
@@ -576,7 +576,6 @@ impl ToolCallTimingGuard {
             ($dispatch_duration_ms:expr, $handler_duration_ms:expr, $total_duration_ms:expr) => {
                 info!(
                     event.name = "codex.tool_call",
-                    trace_id = %omc_otel::current_span_trace_id().unwrap_or_default(),
                     conversation.id = %self.conversation_id,
                     turn_id = %self.turn_id,
                     tool_name = %self.tool_name,

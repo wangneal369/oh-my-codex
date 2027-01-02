@@ -53,6 +53,17 @@ pub(super) fn save_failure(
     (stage, io_reason(error.kind()))
 }
 
+pub(super) fn secure_error_kind(kind: ErrorKind) -> Option<&'static str> {
+    match kind {
+        ErrorKind::PermissionDenied => Some("access_denied"),
+        ErrorKind::NotConnected => Some("unavailable"),
+        ErrorKind::WouldBlock => Some("locked"),
+        ErrorKind::Unsupported => Some("unsupported"),
+        ErrorKind::TimedOut => Some("timeout"),
+        _ => None,
+    }
+}
+
 fn io_reason(kind: ErrorKind) -> Option<&'static str> {
     match kind {
         ErrorKind::Interrupted => Some("interrupted"),
@@ -64,7 +75,7 @@ fn io_reason(kind: ErrorKind) -> Option<&'static str> {
         ErrorKind::IsADirectory => Some("is_directory"),
         ErrorKind::NotADirectory => Some("not_directory"),
         ErrorKind::InvalidData => Some("invalid_data"),
-        _ => omc_otel::auth_storage::secure_error_kind(kind),
+        _ => secure_error_kind(kind),
     }
 }
 

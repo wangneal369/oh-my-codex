@@ -3,9 +3,6 @@
 use std::sync::atomic::AtomicBool;
 use std::sync::atomic::Ordering;
 
-use omc_analytics::CompactionImplementation;
-use omc_analytics::CompactionPhase;
-use omc_analytics::CompactionStatus;
 use omc_protocol::error::CodexErr;
 use omc_protocol::error::Result as CodexResult;
 use omc_protocol::items::ContextCompactionItem;
@@ -13,17 +10,16 @@ use omc_protocol::items::TurnItem;
 use pretty_assertions::assert_eq;
 
 use super::CompactionDriver;
-use super::CompactionStrategy;
+use super::CompactionExecutionMode;
+use super::CompactionPhase;
 use super::DriverFuture;
 use super::RemoteAttemptOutcome;
-use super::RemoteAttemptReport;
 use super::execute_foreground_lifecycle;
-use crate::compact::CompactionAnalyticsDetails;
 use crate::hook_runtime::PostCompactHookOutcome;
 use crate::hook_runtime::PreCompactHookOutcome;
 
 struct FakeCompactionDriver {
-    initial_strategy: CompactionStrategy,
+    initial_mode: CompactionExecutionMode,
     downgraded: AtomicBool,
     has_candidate: bool,
     defer_item_start: bool,
@@ -41,15 +37,13 @@ struct FakeCompactionDriver {
     remote_attempts: usize,
     local_attempts: usize,
     local_reused_started_item: bool,
-    metrics: Vec<&'static str>,
-    analytics: Vec<(CompactionImplementation, CompactionStatus)>,
     reported_errors: Vec<Option<&'static str>>,
 }
 
 impl FakeCompactionDriver {
-    fn new(strategy: CompactionStrategy) -> Self {
+    fn new(mode: CompactionExecutionMode) -> Self {
         Self {
-            initial_strategy: strategy,
+            initial_mode: mode,
             downgraded: AtomicBool::new(false),
             has_candidate: false,
             defer_item_start: false,
@@ -69,21 +63,19 @@ impl FakeCompactionDriver {
             remote_attempts: 0,
             local_attempts: 0,
             local_reused_started_item: false,
-            metrics: Vec::new(),
-            analytics: Vec::new(),
             reported_errors: Vec::new(),
         }
     }
 }
 
 impl CompactionDriver for FakeCompactionDriver {
-    fn select_strategy(&self) -> CompactionStrategy {
-        if self.initial_strategy == CompactionStrategy::RemoteV2
+    fn select_mode(&self) -> CompactionExecutionMode {
+        if self.initial_mode == CompactionExecutionMode::RemoteV2
             && self.downgraded.load(Ordering::Acquire)
         {
-            CompactionStrategy::Local
+            CompactionExecutionMode::Local
         } else {
-            self.initial_strategy
+            self.initial_mode
         }
     }
 
@@ -97,10 +89,6 @@ impl CompactionDriver for FakeCompactionDriver {
 
     fn phase(&self) -> CompactionPhase {
         self.phase
-    }
-
-    fn emit_metric(&self, implementation: &'static str) {
-        let _ = implementation;
     }
 
     fn mark_remote_v2_unsupported(&self) {
@@ -150,9 +138,8 @@ impl CompactionDriver for FakeCompactionDriver {
     fn attempt_remote_v2<'a>(
         &'a mut self,
         started_item: Option<&'a TurnItem>,
-    ) -> DriverFuture<'a, RemoteAttemptReport> {
+    ) -> DriverFuture<'a, RemoteAttemptOutcome> {
         self.remote_attempts += 1;
-        self.metrics.push("remote_v2");
         let outcome = self
             .next_remote_outcome
             .take()
@@ -165,12 +152,7 @@ impl CompactionDriver for FakeCompactionDriver {
         {
             self.items_completed.push(item.id().to_string());
         }
-        Box::pin(async move {
-            RemoteAttemptReport {
-                outcome,
-                analytics_details: CompactionAnalyticsDetails::default(),
-            }
-        })
+        Box::pin(async move { outcome })
     }
 
     fn attempt_local(
@@ -178,7 +160,6 @@ impl CompactionDriver for FakeCompactionDriver {
         started_item: Option<TurnItem>,
     ) -> DriverFuture<'_, CodexResult<()>> {
         self.local_attempts += 1;
-        self.metrics.push("local");
         self.local_reused_started_item = started_item.is_some();
         let item_id = match started_item {
             Some(item) => item.id().to_string(),
@@ -193,17 +174,6 @@ impl CompactionDriver for FakeCompactionDriver {
             self.items_completed.push(item_id);
         }
         Box::pin(async move { result })
-    }
-
-    fn record_analytics<'a>(
-        &'a mut self,
-        implementation: CompactionImplementation,
-        status: CompactionStatus,
-        _error: Option<&'a CodexErr>,
-        _details: CompactionAnalyticsDetails,
-    ) -> DriverFuture<'a, ()> {
-        self.analytics.push((implementation, status));
-        Box::pin(async {})
     }
 
     fn finish_compaction(&mut self, result: CodexResult<bool>) -> CodexResult<bool> {
@@ -222,10 +192,8 @@ impl CompactionDriver for FakeCompactionDriver {
 
 #[tokio::test]
 async fn remote_v2_downgrade_runs_pre_hooks_and_compaction_item_once_then_caches_local() {
-    let mut driver = FakeCompactionDriver::new(CompactionStrategy::RemoteV2);
-    driver.next_remote_outcome = Some(RemoteAttemptOutcome::UnsupportedFallback(
-        CodexErr::InvalidRequest("compaction_trigger unsupported".to_string()),
-    ));
+    let mut driver = FakeCompactionDriver::new(CompactionExecutionMode::RemoteV2);
+    driver.next_remote_outcome = Some(RemoteAttemptOutcome::UnsupportedFallback);
 
     let installed = execute_foreground_lifecycle(&mut driver)
         .await
@@ -263,7 +231,7 @@ async fn remote_v2_downgrade_runs_pre_hooks_and_compaction_item_once_then_caches
 
 #[tokio::test]
 async fn token_budget_compaction_runs_single_hook_and_item_envelope() {
-    let mut driver = FakeCompactionDriver::new(CompactionStrategy::TokenBudget);
+    let mut driver = FakeCompactionDriver::new(CompactionExecutionMode::TokenBudget);
     let installed = execute_foreground_lifecycle(&mut driver)
         .await
         .expect("token budget succeeds");
@@ -279,7 +247,7 @@ async fn token_budget_compaction_runs_single_hook_and_item_envelope() {
 
 #[tokio::test]
 async fn pre_hook_stop_aborts_before_starting_item_or_strategy() {
-    let mut driver = FakeCompactionDriver::new(CompactionStrategy::RemoteV2);
+    let mut driver = FakeCompactionDriver::new(CompactionExecutionMode::RemoteV2);
     driver.pre_hook_stopped = true;
 
     let err = execute_foreground_lifecycle(&mut driver)
@@ -298,7 +266,7 @@ async fn pre_hook_stop_aborts_before_starting_item_or_strategy() {
 
 #[tokio::test]
 async fn non_downgrade_remote_error_reports_remote_prefix_and_does_not_downgrade() {
-    let mut driver = FakeCompactionDriver::new(CompactionStrategy::RemoteV2);
+    let mut driver = FakeCompactionDriver::new(CompactionExecutionMode::RemoteV2);
     driver.next_remote_outcome = Some(RemoteAttemptOutcome::Failed {
         error: CodexErr::Stream("upstream reset".to_string()),
         interrupted: false,

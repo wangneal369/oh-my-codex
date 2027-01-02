@@ -256,10 +256,7 @@ impl ExecServerCommand {
                 ParentLifetime::StdinPipe | ParentLifetime::Independent => config.await?,
             };
             let direct_transport = self.remote_transport == ExecServerRemoteTransport::Direct;
-            // Configured exporters may contain account-wide credentials or client keys.
-            // The scoped executor must not initialize those exporters.
-            let telemetry_config = (!self.executor_credential_stdin).then_some(&config);
-            let (_otel, telemetry) = exec_server_telemetry::init(telemetry_config);
+            let telemetry = exec_server_telemetry::init();
             let mut credential_provider = None;
             let mut plugin_config = None;
             let auth_provider: omc_api::SharedAuthProvider = if self.executor_credential_stdin {
@@ -377,7 +374,7 @@ impl ExecServerCommand {
             } else {
                 config_result.ok()
             };
-            let (_otel, telemetry) = exec_server_telemetry::init(config.as_ref());
+            let telemetry = exec_server_telemetry::init();
             #[cfg(target_os = "macos")]
             let runtime_paths = runtime_paths.with_allowed_symlinked_codex_home(
                 config.as_ref().and_then(|config| {

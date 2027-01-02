@@ -26,13 +26,13 @@ pub(crate) fn resolve_config(
     let span_attributes = resolve_attributes(
         config.span_attributes,
         "otel.span_attributes",
-        omc_otel::validate_span_attributes,
+        validate_span_attributes,
         startup_warnings,
     );
     let resource_attributes = resolve_attributes(
         config.resource_attributes,
         "otel.resource_attributes",
-        omc_otel::validate_resource_attributes,
+        validate_resource_attributes,
         startup_warnings,
     );
     let tracestate = resolve_tracestate(config.tracestate, startup_warnings);
@@ -92,7 +92,7 @@ fn resolve_tracestate(
         if fields.is_empty() {
             continue;
         }
-        if let Err(err) = omc_otel::validate_tracestate_member(&member_key, &fields) {
+        if let Err(err) = validate_tracestate_member(&member_key, &fields) {
             push_invalid_config_warning("otel.tracestate", err, startup_warnings);
             continue;
         }
@@ -102,7 +102,7 @@ fn resolve_tracestate(
     // Tracestate members can be valid individually while the combined W3C
     // tracestate header is not, so validate the filtered set before handing it
     // to provider initialization.
-    if let Err(err) = omc_otel::validate_tracestate_entries(&valid_entries) {
+    if let Err(err) = validate_tracestate_entries(&valid_entries) {
         push_invalid_config_warning("otel.tracestate", err, startup_warnings);
         return BTreeMap::new();
     }
@@ -118,7 +118,7 @@ fn resolve_tracestate_member_fields(
     let mut valid_fields = BTreeMap::new();
     for (field_key, value) in fields {
         let field = BTreeMap::from([(field_key.clone(), value.clone())]);
-        if let Err(err) = omc_otel::validate_tracestate_member(member_key, &field) {
+        if let Err(err) = validate_tracestate_member(member_key, &field) {
             push_invalid_config_warning("otel.tracestate", err, startup_warnings);
             continue;
         }
@@ -135,4 +135,122 @@ fn push_invalid_config_warning(
     let message = format!("Ignoring invalid `{config_key}` config: {err}");
     tracing::warn!("{message}");
     startup_warnings.push(message);
+}
+
+fn validate_span_attributes(attributes: &HashMap<String, String>) -> std::io::Result<()> {
+    if attributes.keys().any(String::is_empty) {
+        return Err(std::io::Error::new(
+            std::io::ErrorKind::InvalidInput,
+            "configured span attribute key must not be empty",
+        ));
+    }
+
+    Ok(())
+}
+
+fn validate_resource_attributes(attributes: &HashMap<String, String>) -> std::io::Result<()> {
+    if attributes.keys().any(String::is_empty) {
+        return Err(std::io::Error::new(
+            std::io::ErrorKind::InvalidInput,
+            "configured resource attribute key must not be empty",
+        ));
+    }
+
+    Ok(())
+}
+
+fn validate_tracestate_entries(
+    entries: &BTreeMap<String, BTreeMap<String, String>>,
+) -> Result<(), Box<dyn std::error::Error>> {
+    if entries.len() > 32 {
+        return Err(invalid_tracestate_config(
+            "too many configured tracestate members (max 32)".to_string(),
+        ));
+    }
+    for (member_key, fields) in entries {
+        validate_tracestate_member(member_key, fields)?;
+    }
+    Ok(())
+}
+
+fn validate_tracestate_member(
+    member_key: &str,
+    fields: &BTreeMap<String, String>,
+) -> Result<(), Box<dyn std::error::Error>> {
+    if !is_valid_tracestate_key(member_key) {
+        return Err(invalid_tracestate_config(format!(
+            "invalid configured tracestate member key {member_key}"
+        )));
+    }
+    let mut encoded = Vec::with_capacity(fields.len());
+    for (field_key, value) in fields {
+        if !is_configured_tracestate_field_key(field_key) {
+            return Err(invalid_tracestate_config(format!(
+                "invalid configured tracestate field key {member_key}.{field_key}"
+            )));
+        }
+        if !is_configured_tracestate_field_value(value) {
+            return Err(invalid_tracestate_config(format!(
+                "invalid configured tracestate value for {member_key}.{field_key}"
+            )));
+        }
+        encoded.push(format!("{field_key}:{value}"));
+    }
+    let value = encoded.join(";");
+    if !is_header_safe_tracestate_member_value(&value) {
+        return Err(invalid_tracestate_config(format!(
+            "invalid configured tracestate value for {member_key}"
+        )));
+    }
+    Ok(())
+}
+
+fn is_valid_tracestate_key(key: &str) -> bool {
+    let is_lcalpha_or_digit = |b: u8| b.is_ascii_lowercase() || b.is_ascii_digit();
+    let is_key_char = |b: u8| is_lcalpha_or_digit(b) || matches!(b, b'_' | b'-' | b'*' | b'/');
+    if let Some((tenant, system)) = key.split_once('@') {
+        !tenant.is_empty()
+            && tenant.len() <= 241
+            && is_lcalpha_or_digit(tenant.as_bytes()[0])
+            && tenant.bytes().all(is_key_char)
+            && !system.is_empty()
+            && system.len() <= 14
+            && system.as_bytes()[0].is_ascii_lowercase()
+            && system.bytes().all(is_key_char)
+    } else {
+        !key.is_empty()
+            && key.len() <= 256
+            && key.as_bytes()[0].is_ascii_lowercase()
+            && key.bytes().all(is_key_char)
+    }
+}
+
+fn is_configured_tracestate_field_key(field_key: &str) -> bool {
+    !field_key.is_empty()
+        && field_key
+            .bytes()
+            .all(|byte| matches!(byte, b'!'..=b'~') && !matches!(byte, b':' | b';' | b',' | b'='))
+}
+
+fn is_configured_tracestate_field_value(value: &str) -> bool {
+    value
+        .bytes()
+        .all(|byte| is_tracestate_member_value_byte(byte) && byte != b';')
+}
+
+fn is_header_safe_tracestate_member_value(value: &str) -> bool {
+    value.is_empty()
+        || (value.bytes().all(is_tracestate_member_value_byte)
+            && value.as_bytes().last().is_some_and(|byte| *byte != b' '))
+}
+
+fn is_tracestate_member_value_byte(byte: u8) -> bool {
+    matches!(byte, b' '..=b'~') && !matches!(byte, b',' | b'=')
+}
+
+fn invalid_tracestate_config(message: String) -> Box<dyn std::error::Error> {
+    Box::new(std::io::Error::new(
+        std::io::ErrorKind::InvalidInput,
+        message,
+    ))
 }

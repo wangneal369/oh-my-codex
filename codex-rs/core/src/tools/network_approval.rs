@@ -905,11 +905,7 @@ impl NetworkApprovalService {
                 })
         };
         let approval_call_id = format!("{guardian_approval_id}#{}", Uuid::new_v4());
-        let telemetry_call_id = owner_call.as_ref().map_or_else(
-            || Uuid::new_v4().to_string(),
-            |call| call.trigger.call_id.clone(),
-        );
-        let telemetry_tool_name = owner_call.as_ref().map_or_else(
+        let approval_tool_name = owner_call.as_ref().map_or_else(
             || ToolName::plain("network_access"),
             |call| call.tool_name.clone(),
         );
@@ -932,7 +928,7 @@ impl NetworkApprovalService {
             review_context,
             cancellation_token: None,
             call_id: approval_call_id,
-            tool_name: telemetry_tool_name.clone(),
+            tool_name: approval_tool_name,
             strict_auto_review,
             approval_reason: Some(prompt_reason),
             retry_reason: Some(policy_denial_message.clone()),
@@ -973,24 +969,10 @@ impl NetworkApprovalService {
                 if let Some(owner_call) = owner_call.as_ref() {
                     self.record_call_outcome(&owner_call.registration_id, rejection);
                 }
-                turn_context.session_telemetry.tool_decision(
-                    &telemetry_tool_name,
-                    &telemetry_call_id,
-                    &ReviewDecision::denied("network approval was rejected"),
-                    /*source*/ None,
-                );
                 pending_owner.complete(PendingApprovalDecision::Deny);
                 return NetworkDecision::deny(REASON_NOT_ALLOWED);
             }
             Err(ToolError::Codex(err)) => {
-                let telemetry_decision = if matches!(
-                    err.details(),
-                    omc_protocol::error::CodexErrorDetails::TurnAborted
-                ) {
-                    ReviewDecision::Abort
-                } else {
-                    ReviewDecision::denied("network approval failed")
-                };
                 if let Some(owner_call) = owner_call.as_ref() {
                     let rejection = if matches!(
                         err.details(),
@@ -1002,12 +984,6 @@ impl NetworkApprovalService {
                     };
                     self.record_call_outcome(&owner_call.registration_id, rejection);
                 }
-                turn_context.session_telemetry.tool_decision(
-                    &telemetry_tool_name,
-                    &telemetry_call_id,
-                    &telemetry_decision,
-                    /*source*/ None,
-                );
                 pending_owner.complete(PendingApprovalDecision::Deny);
                 return NetworkDecision::deny(REASON_NOT_ALLOWED);
             }
@@ -1040,7 +1016,7 @@ impl NetworkApprovalService {
         } else {
             None
         };
-        let (resolved, telemetry_decision) = match approval_decision {
+        let resolved = match approval_decision {
             ReviewDecision::Approved
             | ReviewDecision::ApprovedExecpolicyAmendment { .. }
             | ReviewDecision::ApprovedForSession => {
@@ -1051,15 +1027,12 @@ impl NetworkApprovalService {
                             policy_denial_message,
                         );
                     }
-                    (
-                        PendingApprovalDecision::Deny,
-                        ReviewDecision::denied("network approval was not applied"),
-                    )
+                    PendingApprovalDecision::Deny
                 } else if approval_decision == ReviewDecision::ApprovedForSession {
                     self.session_approved_hosts.lock().await.insert(key);
-                    (PendingApprovalDecision::AllowForSession, approval_decision)
+                    PendingApprovalDecision::AllowForSession
                 } else {
-                    (PendingApprovalDecision::AllowOnce, approval_decision)
+                    PendingApprovalDecision::AllowOnce
                 }
             }
             ReviewDecision::NetworkPolicyAmendment {
@@ -1080,7 +1053,7 @@ impl NetworkApprovalService {
                     )
                     .await;
                 let resolved = pending_owner.decision_on_drop;
-                let telemetry_decision = match saved {
+                match saved {
                     Ok(()) => {
                         session
                             .record_network_policy_amendment_message(
@@ -1088,9 +1061,6 @@ impl NetworkApprovalService {
                                 &network_policy_amendment,
                             )
                             .await;
-                        ReviewDecision::NetworkPolicyAmendment {
-                            network_policy_amendment,
-                        }
                     }
                     Err(err) => {
                         let message = format!("Failed to apply network policy amendment: {err}");
@@ -1101,13 +1071,8 @@ impl NetworkApprovalService {
                                 msg: EventMsg::Warning(WarningEvent { message }),
                             })
                             .await;
-                        if resolved == PendingApprovalDecision::AllowForSession {
-                            ReviewDecision::ApprovedForSession
-                        } else {
-                            ReviewDecision::denied("network approval was not applied")
-                        }
                     }
-                };
+                }
                 match action {
                     NetworkPolicyRuleAction::Allow
                         if resolved == PendingApprovalDecision::AllowForSession =>
@@ -1134,7 +1099,7 @@ impl NetworkApprovalService {
                         self.session_denied_hosts.lock().await.insert(key);
                     }
                 }
-                (resolved, telemetry_decision)
+                resolved
             }
             ReviewDecision::ApprovedMcpPolicyAmendment
             | ReviewDecision::Denied { .. }
@@ -1147,19 +1112,10 @@ impl NetworkApprovalService {
                         "Error while requesting approval".to_string(),
                     );
                 }
-                (
-                    PendingApprovalDecision::Deny,
-                    ReviewDecision::denied("network approval was not applied"),
-                )
+                PendingApprovalDecision::Deny
             }
         };
         pending_owner.set_decision_on_drop(resolved);
-        turn_context.session_telemetry.tool_decision(
-            &telemetry_tool_name,
-            &telemetry_call_id,
-            &telemetry_decision,
-            /*source*/ None,
-        );
         pending_owner.complete(resolved);
 
         resolved.to_network_decision()

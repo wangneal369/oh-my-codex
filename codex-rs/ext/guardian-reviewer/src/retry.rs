@@ -5,7 +5,6 @@
 use crate::GuardianReviewError;
 use crate::GuardianReviewOutcome;
 use crate::ReviewDeadline;
-use omc_analytics::GuardianReviewAnalyticsResult;
 use omc_protocol::protocol::CodexErrorInfo;
 use rand::Rng;
 use std::future::Future;
@@ -24,22 +23,11 @@ pub struct GuardianReviewSessionLimits {
 pub async fn run_with_retry<Evidence, F, Attempt>(
     limits: GuardianReviewSessionLimits,
     external_cancel: Option<&CancellationToken>,
-    telemetry: Option<&omc_otel::SessionTelemetry>,
     mut run_attempt: F,
-) -> (
-    GuardianReviewOutcome,
-    GuardianReviewAnalyticsResult,
-    Option<Evidence>,
-)
+) -> (GuardianReviewOutcome, Option<Evidence>)
 where
     F: FnMut(ReviewDeadline) -> Attempt,
-    Attempt: Future<
-        Output = (
-            GuardianReviewOutcome,
-            GuardianReviewAnalyticsResult,
-            Option<Evidence>,
-        ),
-    >,
+    Attempt: Future<Output = (GuardianReviewOutcome, Option<Evidence>)>,
 {
     let GuardianReviewSessionLimits {
         max_attempts,
@@ -47,17 +35,10 @@ where
     } = limits;
     assert!(max_attempts > 0, "guardian review must run at least once");
     let mut attempt_count = 1;
-    let mut context_changed = false;
-    let mut reviewed_action_truncated = false;
     loop {
-        let (outcome, mut analytics_result, evidence) = run_attempt(deadline).await;
-        analytics_result.attempt_count = attempt_count;
-        context_changed |= analytics_result.context_changed;
-        analytics_result.context_changed = context_changed;
-        reviewed_action_truncated |= analytics_result.reviewed_action_truncated;
-        analytics_result.reviewed_action_truncated = reviewed_action_truncated;
+        let (outcome, evidence) = run_attempt(deadline).await;
         if attempt_count >= max_attempts || !should_retry_guardian_review(&outcome) {
-            return (outcome, analytics_result, evidence);
+            return (outcome, evidence);
         }
         let retry_at = match &outcome {
             GuardianReviewOutcome::Error(GuardianReviewError::Session { retry_at, .. }) => {
@@ -65,7 +46,6 @@ where
             }
             _ => None,
         };
-        let wait_started = Instant::now();
         let wait_error = wait_before_guardian_retry(
             attempt_count,
             max_attempts,
@@ -75,32 +55,8 @@ where
             external_cancel,
         )
         .await;
-        if let Some(telemetry) = telemetry {
-            let reason = match &outcome {
-                GuardianReviewOutcome::Error(error) => {
-                    crate::metrics::failure_reason_tag(Some(error.failure_reason()))
-                }
-                GuardianReviewOutcome::CachedApproval | GuardianReviewOutcome::Completed(_) => {
-                    "none"
-                }
-            };
-            let wait_outcome = match &wait_error {
-                None => "retry",
-                Some(GuardianReviewError::Cancelled) => "cancelled",
-                Some(_) => "deadline",
-            };
-            let tags = [("failure_reason", reason), ("outcome", wait_outcome)];
-            telemetry.record_duration(
-                "codex.guardian.review.retry_wait_ms",
-                wait_started.elapsed(),
-                &tags,
-            );
-            if wait_error.is_none() {
-                telemetry.counter("codex.guardian.review.retry", /*inc*/ 1, &tags);
-            }
-        }
         if let Some(error) = wait_error {
-            return (GuardianReviewOutcome::Error(error), analytics_result, None);
+            return (GuardianReviewOutcome::Error(error), None);
         }
         attempt_count += 1;
     }

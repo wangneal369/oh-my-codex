@@ -5,7 +5,6 @@ use std::sync::Arc;
 use std::time::Instant;
 use std::time::SystemTime;
 
-use omc_analytics::AnalyticsEventsClient;
 use omc_core::GuardianInferenceContext;
 use omc_core::context::GuardianContextMode;
 use omc_core::context::GuardianReviewEvidence;
@@ -234,7 +233,6 @@ impl GuardianV2Extension {
         }
         let metrics = score_progress.metrics.clone();
         let context_mode = GuardianContextMode::from_history(input.conversation_history.as_ref());
-        let analytics = input.session_store.get::<AnalyticsEventsClient>();
         let sampled_at = SystemTime::now();
         let (tool_call_index, reservation) =
             conversation.reserve(|| score_progress.observe(&input));
@@ -516,7 +514,6 @@ impl GuardianV2Extension {
             conversation,
             parent_model: Some(Arc::clone(parent_model)),
             metrics,
-            analytics,
             sampled_at,
             tool_call_index,
             event_sink,

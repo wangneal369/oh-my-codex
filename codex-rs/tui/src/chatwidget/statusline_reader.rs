@@ -10,7 +10,6 @@ use crate::app_event::AppEvent;
 use crate::app_event_sender::AppEventSender;
 use crate::app_server_session::AppServerSession;
 use crate::backend_id::BackendId;
-use crate::statusline_metrics::StatuslineMetrics;
 use crate::statusline_provider::LOOKUP_TIMEOUT;
 use crate::statusline_provider::ProviderId;
 use crate::statusline_provider::ProviderLookupError;
@@ -208,7 +207,6 @@ impl ChatWidget {
         &mut self,
         event: StatuslineReadEvent,
         owner: &AppServerSession,
-        metrics: &StatuslineMetrics,
     ) {
         let Some(footer) = self
             .statusline_read
@@ -224,7 +222,6 @@ impl ChatWidget {
         match event.step {
             ReadStep::Start(ready) => {
                 self.recheck_statusline_input(owner).await;
-                metrics.record("codex.statusline.provider_started", &[]);
                 footer.start(owner, &self.app_event_tx, ready);
             }
             ReadStep::Finished(backend, result) => {
@@ -234,10 +231,6 @@ impl ChatWidget {
                 let tree = match result {
                     Ok(tree) => tree,
                     Err(failure) => {
-                        metrics.record(
-                            "codex.statusline.provider_failed",
-                            &[("kind", failure.metric_kind())],
-                        );
                         footer.cancel.cancel();
                         tracing::warn!(?failure, "Status line provider stopped");
                         let message = match failure {

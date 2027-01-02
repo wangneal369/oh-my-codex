@@ -158,11 +158,10 @@ impl Session {
         {
             return (None, false);
         }
-        let cache = self.services.thread_extension_data.get_or_init(|| {
-            ExecutorCapabilityDiscoveryV2Cache::with_telemetry(
-                self.services.session_telemetry.clone(),
-            )
-        });
+        let cache = self
+            .services
+            .thread_extension_data
+            .get_or_init(ExecutorCapabilityDiscoveryV2Cache::default);
         cache.ensure_capacity(
             environments
                 .turn_environments()
@@ -198,11 +197,6 @@ impl Session {
                             continue;
                         }
                     };
-                    self.services.session_telemetry.counter(
-                        "codex.executor_discovery_v2.metadata_timeout",
-                        /*inc*/ 1,
-                        &[("phase", phase)],
-                    );
                     tracing::warn!(
                         environment_id,
                         phase,

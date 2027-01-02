@@ -186,16 +186,6 @@ async fn discover_cached_plugins(
             let remote_plugin_id = match read_remote_plugin_id(metadata_path.as_path()) {
                 Ok(remote_plugin_id) => remote_plugin_id,
                 Err(error) => {
-                    if crate::regular_file::is_file_lock_error(&error)
-                        && let Some(metrics) = omc_otel::global()
-                    {
-                        let _ = metrics.counter_with_description(
-                            "exec_server_discovery_plugin_receipt_locked_total",
-                            "Number of times discovery skipped a plugin because its receipt was locked.",
-                            /*inc*/ 1,
-                            &[],
-                        );
-                    }
                     locations.warnings.push(format!(
                         "could not read remote installation metadata for {id}: {error}"
                     ));

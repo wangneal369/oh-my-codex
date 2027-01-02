@@ -64,8 +64,6 @@ use crate::transport::DeliveryPolicy;
 use crate::transport::OpenBroadcasts;
 use crate::transport::RemoteControlHandle;
 use crate::turn_cost_worker::TurnCostWorker;
-use omc_analytics::AnalyticsEventsClient;
-use omc_analytics::AppServerRpcTransport;
 use omc_app_server_protocol::ClientNotification;
 use omc_app_server_protocol::ClientRequest;
 use omc_app_server_protocol::ClientResponsePayload;
@@ -96,7 +94,6 @@ use omc_core::CodexHomeUserInstructionsProvider;
 use omc_login::AuthManager;
 use omc_mcp::ParentMcpBindings;
 use omc_models_manager::manager::ModelCatalogSettings;
-use omc_otel::auth_storage::AuthStorageOriginator;
 use omc_protocol::ThreadId;
 use omc_protocol::mcp::ClientMcpExtensions;
 use omc_protocol::protocol::SessionSource;
@@ -289,10 +286,16 @@ pub(crate) struct ConnectionActivation {
     broadcasts: OpenBroadcasts,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum AppServerRpcTransport {
+    Stdio,
+    Websocket,
+    InProcess,
+}
+
 pub(crate) struct MessageProcessorArgs {
     pub(crate) cloud_skill_provider: Option<Arc<dyn omc_skills_extension::SkillProvider>>,
     pub(crate) outgoing: Arc<OutgoingMessageSender>,
-    pub(crate) analytics_events_client: AnalyticsEventsClient,
     pub(crate) arg0_paths: Arg0DispatchPaths,
     pub(crate) config: Arc<Config>,
     /// Original project context, retained even when startup falls back to defaults.
@@ -321,7 +324,6 @@ impl MessageProcessor {
         let MessageProcessorArgs {
             cloud_skill_provider,
             outgoing,
-            analytics_events_client,
             arg0_paths,
             config,
             startup_cwd,
@@ -421,7 +423,6 @@ impl MessageProcessor {
                         event_sink: Arc::clone(&extension_event_sink),
                         auth_manager: auth_manager.clone(),
                         state_db: state_db.clone(),
-                        analytics_events_client: analytics_events_client.clone(),
                         thread_manager: thread_manager.clone(),
                         goal_service: Arc::clone(&goal_service),
                         environment_manager: Arc::clone(&environment_manager_for_extensions),
@@ -436,7 +437,6 @@ impl MessageProcessor {
                 Arc::new(CodexHomeUserInstructionsProvider::new(
                     config.codex_home.clone(),
                 )),
-                Some(analytics_events_client.clone()),
                 omc_core::passthrough_image_store(),
                 Arc::clone(&thread_store),
                 omc_core::local_agent_graph_store_from_state_db(state_db.as_ref()),
@@ -471,9 +471,6 @@ impl MessageProcessor {
             Arc::clone(&auth_manager),
             runtime_auth.map(|runtime| (runtime, config.runtime_auth_mode)),
         );
-        thread_manager
-            .plugins_manager()
-            .set_analytics_events_client(analytics_events_client.clone());
         let skills_watcher = SkillsWatcher::new(
             thread_manager.skills_service(),
             &config.codex_home,
@@ -490,7 +487,6 @@ impl MessageProcessor {
             config_manager.clone(),
             thread_manager.clone(),
             Arc::clone(&model_catalog),
-            analytics_events_client.clone(),
         );
         let on_effective_plugins_changed =
             crate::effective_plugin_change::effective_plugins_changed_callback(
@@ -550,7 +546,6 @@ impl MessageProcessor {
             auth_manager.clone(),
             Arc::clone(&thread_manager),
             outgoing.clone(),
-            analytics_events_client.clone(),
             config_manager.clone(),
             on_effective_plugins_changed,
         );
@@ -601,7 +596,6 @@ impl MessageProcessor {
             Arc::clone(&thread_manager),
             Arc::clone(&thread_store),
             outgoing.clone(),
-            analytics_events_client.clone(),
             Arc::clone(&config),
             config_manager.clone(),
             pending_thread_unloads,
@@ -633,9 +627,7 @@ impl MessageProcessor {
         let initialize_processor = InitializeRequestProcessor::new(
             gateway_login_control,
             outgoing.clone(),
-            analytics_events_client.clone(),
             Arc::clone(&config),
-            rpc_transport,
         );
         let environment_processor =
             EnvironmentRequestProcessor::new(thread_manager.environment_manager());
@@ -1030,11 +1022,6 @@ impl MessageProcessor {
             return Err(invalid_request(experimental_required_message(reason)));
         }
         let connection_id = connection_request_id.connection_id;
-        self.initialize_processor.track_initialized_request(
-            connection_id,
-            connection_request_id.request_id.clone(),
-            &codex_request,
-        );
 
         let (turn_admission, recheck_turn_admission) = match &codex_request {
             ClientRequest::ThreadStart { .. }
@@ -1110,22 +1097,16 @@ impl MessageProcessor {
                     return;
                 }
                 let processor_for_request = Arc::clone(&processor);
-                let originator = AuthStorageOriginator::from_client_name(
-                    session.app_server_client_name().unwrap_or("none"),
-                );
                 // Keep queued requests small to avoid large stack temporaries during construction.
-                let result = originator
-                    .scope(Box::pin(
-                        processor_for_request.handle_initialized_client_request(
-                            connection_request_id,
-                            codex_request,
-                            request_context,
-                            session,
-                            event_stream_ready,
-                            search_cancel_target,
-                        ),
-                    ))
-                    .await;
+                let result = Box::pin(processor_for_request.handle_initialized_client_request(
+                    connection_request_id,
+                    codex_request,
+                    request_context,
+                    session,
+                    event_stream_ready,
+                    search_cancel_target,
+                ))
+                .await;
                 if let Err(error) = result {
                     processor.outgoing.send_error(error_request_id, error).await;
                 }

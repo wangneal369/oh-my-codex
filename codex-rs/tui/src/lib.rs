@@ -56,7 +56,6 @@ use omc_exec_server::EnvironmentManager;
 use omc_exec_server::ExecServerRuntimeOptions;
 use omc_features::Feature;
 use omc_login::AuthConfig;
-use omc_login::default_client::originator;
 use omc_login::default_client::set_default_client_residency_requirement;
 use omc_login::enforce_login_restrictions;
 use omc_protocol::ThreadId;
@@ -226,7 +225,6 @@ mod startup_presentation;
 mod startup_recovery;
 mod status;
 mod status_indicator_widget;
-mod statusline_metrics;
 mod statusline_provider;
 mod streaming;
 mod style;
@@ -241,7 +239,6 @@ pub use terminal_capabilities::stdout_supports_color;
 mod terminal_hyperlinks;
 mod terminal_palette;
 use terminal_capabilities::terminal_probe;
-mod terminal_size_telemetry;
 mod terminal_title;
 mod terminal_visualization_instructions;
 mod text_formatting;
@@ -303,7 +300,6 @@ pub use markdown_render::render_markdown_text;
 // (tests access modules directly within the crate)
 
 const TUI_LOG_FILE_NAME: &str = "codex-tui.log";
-const INTERACTIVE_OTEL_SHUTDOWN_TIMEOUT: Duration = Duration::from_millis(/*millis*/ 500);
 
 #[allow(clippy::too_many_arguments)]
 async fn start_embedded_app_server(
@@ -1047,8 +1043,6 @@ async fn run_ratatui_app(
     remote_cwd_override: Option<PathBuf>,
     initial_config: Config,
     mut local_settings: LocalSettings,
-    statusline_metrics: statusline_metrics::StatuslineMetrics,
-    _analytics_enabled: Option<bool>,
     manually_selected_oss_provider: Option<String>,
     overrides: ConfigOverrides,
     cli_kv_overrides: Vec<(String, toml::Value)>,
@@ -1130,7 +1124,6 @@ async fn run_ratatui_app(
     let requirements = initial_config.config_layer_stack.requirements_toml();
     let launch_home = requirements.sqlite_home.clone();
     let launch_logs = requirements.log_dir.clone();
-    let log_user_prompt = initial_config.otel.log_user_prompt;
     let launch_cwd = initial_config.cwd.clone();
     let launch_storage = initial_config.sqlite_config().clone();
     let (mut connected_client, network_policy) = connection.unzip();
@@ -1187,7 +1180,6 @@ async fn run_ratatui_app(
         .await;
     let mut app_server_session = match startup_app_server {
         Ok(Ok(app_server)) => {
-            tui.terminal_size_tags = crate::terminal_size_telemetry::LaunchTags::default();
             AppServerSession::new(
                 backend_id,
                 app_server,
@@ -1950,21 +1942,6 @@ async fn run_ratatui_app(
     startup_draft.apply_settings(&local_settings, config.cwd.as_path());
 
     let display = &local_settings.tui;
-    // Count launches that reach final config resolution, regardless of screen policy.
-    if tui.terminal_size_tags.analytics_enabled
-        && let Some(metrics) = omc_otel::global()
-    {
-        let _ = metrics.counter(
-            "codex.tui.fullscreen_transcript",
-            /*inc*/ 1,
-            &[("enabled", &display.fullscreen_transcript.to_string())],
-        );
-        let _ = metrics.counter(
-            "codex.tui.collapse_turn_details",
-            /*inc*/ 1,
-            &[("enabled", &display.collapse_turn_details.to_string())],
-        );
-    }
 
     // Cloud configuration and session selection can change screen policy after first paint.
     let use_alt_screen = determine_alt_screen_mode(
@@ -2221,8 +2198,6 @@ async fn run_ratatui_app(
         initial_backends,
         config,
         local_settings,
-        statusline_metrics,
-        log_user_prompt,
         current_cwd.to_path_buf(),
         backend_preference_context,
         cli_kv_overrides.clone(),

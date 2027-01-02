@@ -3,7 +3,6 @@
 
 use std::sync::Arc;
 
-use omc_analytics::GuardianApprovalRequestSource;
 use omc_app_server_protocol::GuardianRootEvidence;
 use omc_app_server_protocol::GuardianRootEvidenceMessage;
 use omc_features::Feature;
@@ -401,7 +400,6 @@ async fn prepare_attached_reviewer(
             require_guardian: true,
             require_synchronous_review: true,
             plugin_attribution_override: None,
-            approval_request_source: GuardianApprovalRequestSource::MainTurn,
             external_cancel: Some(cancellation.clone()),
         },
     };

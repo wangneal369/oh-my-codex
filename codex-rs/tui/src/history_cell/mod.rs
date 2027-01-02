@@ -56,7 +56,6 @@ use omc_app_server_protocol::McpServerStatusDetail;
 use omc_app_server_protocol::ToolRequestUserInputAnswer;
 use omc_app_server_protocol::ToolRequestUserInputQuestion;
 use omc_app_server_protocol::WebSearchAction;
-use omc_otel::RuntimeMetricsSummary;
 use omc_protocol::account::PlanType;
 use omc_protocol::approvals::ExecPolicyAmendment;
 use omc_protocol::approvals::NetworkPolicyAmendment;

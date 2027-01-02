@@ -1,9 +1,6 @@
 use std::borrow::Cow;
 use std::io::Write;
-use std::sync::Arc;
-use std::sync::Mutex;
 
-use omc_otel::MetricsClient;
 use omc_protocol::ThreadId;
 use omc_protocol::items::TurnItem;
 use omc_protocol::models::ResponseItem;
@@ -14,47 +11,13 @@ use crate::ResponseItemEnvelope;
 use crate::RolloutItem;
 use crate::policy::persisted_rollout_item;
 
-const ITEM_BYTES_METRIC: &str = "codex.rollout.persistence.item_bytes_v2";
-const BYTES_REMOVED_METRIC: &str = "codex.rollout.persistence.bytes_removed";
-const APPEND_METRIC: &str = "codex.rollout.persistence.append";
-const TURN_BYTES_METRIC: &str = "codex.rollout.persistence.turn_bytes_v2";
-const MEASUREMENT_ERROR_METRIC: &str = "codex.rollout.persistence.measurement_error";
+#[cfg(test)]
 const SAMPLE_DENOMINATOR: u64 = 100;
-const SAMPLE_RATE_LABEL: &str = "0.01";
-
-const KIB: f64 = 1_024.0;
-const MIB: f64 = 1_024.0 * KIB;
-
-// Cover the persistence cap while retaining enough range for large items and turns. Values above
-// 64 MiB remain visible in the overflow bucket and histogram sum.
-const ROLLOUT_BYTES_BOUNDARIES: &[f64] = &[
-    KIB,
-    4.0 * KIB,
-    16.0 * KIB,
-    64.0 * KIB,
-    256.0 * KIB,
-    MIB,
-    1.5 * MIB,
-    3.0 * MIB,
-    4.0 * MIB,
-    5.0 * MIB,
-    16.0 * MIB,
-    64.0 * MIB,
-];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PersistenceDecision {
     Kept,
     Dropped,
-}
-
-impl PersistenceDecision {
-    fn as_str(self) -> &'static str {
-        match self {
-            Self::Kept => "kept",
-            Self::Dropped => "dropped",
-        }
-    }
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -78,39 +41,35 @@ pub struct RolloutPersistenceBatchMeasurement {
     pub items: Vec<RolloutItemMeasurement>,
 }
 
+#[cfg(test)]
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 struct TurnSizeTotals {
     pre_filter: RolloutSizeTotals,
     post_filter: RolloutSizeTotals,
 }
 
+#[cfg(test)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum TurnOutcome {
     Completed,
     Aborted,
 }
 
-impl TurnOutcome {
-    fn as_str(self) -> &'static str {
-        match self {
-            Self::Completed => "completed",
-            Self::Aborted => "aborted",
-        }
-    }
-}
-
+#[cfg(test)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 struct CompletedTurnMeasurement {
     totals: TurnSizeTotals,
     outcome: TurnOutcome,
 }
 
+#[cfg(test)]
 #[derive(Debug, Default, PartialEq, Eq)]
 struct TurnMeasurementState {
     pending: TurnSizeTotals,
     active: Option<TurnSizeTotals>,
 }
 
+#[cfg(test)]
 #[derive(Debug, Default, PartialEq, Eq)]
 struct TurnMeasurementUpdate {
     completed: Vec<CompletedTurnMeasurement>,
@@ -164,6 +123,7 @@ fn add_to_totals(totals: &mut RolloutSizeTotals, payload_bytes: Option<u64>) {
     }
 }
 
+#[cfg(test)]
 fn update_turn_measurements(
     state: &mut TurnMeasurementState,
     items: &[RolloutItem],
@@ -207,6 +167,7 @@ fn update_turn_measurements(
     update
 }
 
+#[cfg(test)]
 fn finish_turn(
     state: &mut TurnMeasurementState,
     item: &RolloutItemMeasurement,
@@ -225,6 +186,7 @@ fn finish_turn(
         .push(CompletedTurnMeasurement { totals, outcome });
 }
 
+#[cfg(test)]
 fn add_item_to_turn(totals: &mut TurnSizeTotals, item: &RolloutItemMeasurement) {
     add_to_totals(&mut totals.pre_filter, item.payload_bytes);
     if item.decision == PersistenceDecision::Kept {
@@ -351,172 +313,27 @@ fn response_item_type(item: &ResponseItemEnvelope) -> &'static str {
     }
 }
 
-fn record_item_bytes(
-    metrics: &MetricsClient,
-    stage: &'static str,
-    item: &RolloutItemMeasurement,
-    payload_bytes: u64,
-) {
-    let _ = metrics.histogram_with_boundaries(
-        ITEM_BYTES_METRIC,
-        saturating_i64(payload_bytes),
-        ROLLOUT_BYTES_BOUNDARIES,
-        &[
-            ("stage", stage),
-            ("decision", item.decision.as_str()),
-            ("rollout_item_type", item.rollout_item_type.as_str()),
-            ("encoding", "rollout_item_json_v1"),
-            ("sample_rate", SAMPLE_RATE_LABEL),
-        ],
-    );
-}
-
 #[derive(Clone)]
-pub struct RolloutPersistenceTelemetry {
-    metrics: Option<MetricsClient>,
-    sampled: bool,
-    turn_state: Option<Arc<Mutex<TurnMeasurementState>>>,
-}
+pub struct RolloutPersistenceTelemetry;
 
 impl RolloutPersistenceTelemetry {
-    pub fn new(thread_id: ThreadId) -> Self {
-        let metrics = omc_otel::global();
-        let sampled = metrics.is_some() && is_thread_sampled(thread_id);
-        Self {
-            metrics,
-            sampled,
-            turn_state: sampled.then(|| Arc::new(Mutex::new(TurnMeasurementState::default()))),
-        }
+    pub fn new(_thread_id: ThreadId) -> Self {
+        Self
     }
 
     pub fn is_enabled(&self) -> bool {
-        self.enabled_metrics().is_some()
+        false
     }
 
     pub fn record_batch(
         &self,
-        items: &[RolloutItem],
-        measurement: &RolloutPersistenceBatchMeasurement,
+        _items: &[RolloutItem],
+        _measurement: &RolloutPersistenceBatchMeasurement,
     ) {
-        let Some(metrics) = self.enabled_metrics() else {
-            return;
-        };
-
-        for item in &measurement.items {
-            if let Some(payload_bytes) = item.payload_bytes {
-                record_item_bytes(metrics, "before_projection", item, payload_bytes);
-                let persisted_payload_bytes = match item.persisted_payload_bytes {
-                    Some(persisted_payload_bytes) => {
-                        record_item_bytes(
-                            metrics,
-                            "after_projection",
-                            item,
-                            persisted_payload_bytes,
-                        );
-                        persisted_payload_bytes
-                    }
-                    None if item.decision == PersistenceDecision::Dropped => 0,
-                    None => {
-                        let _ = metrics.counter(
-                            MEASUREMENT_ERROR_METRIC,
-                            /*inc*/ 1,
-                            &[
-                                ("rollout_item_type", item.rollout_item_type.as_str()),
-                                ("phase", "serialize_projection"),
-                            ],
-                        );
-                        continue;
-                    }
-                };
-                let bytes_removed = payload_bytes.saturating_sub(persisted_payload_bytes);
-                if bytes_removed > 0 {
-                    let _ = metrics.histogram_with_boundaries(
-                        BYTES_REMOVED_METRIC,
-                        saturating_i64(bytes_removed),
-                        ROLLOUT_BYTES_BOUNDARIES,
-                        &[
-                            ("decision", item.decision.as_str()),
-                            ("rollout_item_type", item.rollout_item_type.as_str()),
-                            ("encoding", "rollout_item_json_v1"),
-                            ("sample_rate", SAMPLE_RATE_LABEL),
-                        ],
-                    );
-                }
-            } else {
-                let _ = metrics.counter(
-                    MEASUREMENT_ERROR_METRIC,
-                    /*inc*/ 1,
-                    &[
-                        ("rollout_item_type", item.rollout_item_type.as_str()),
-                        ("phase", "serialize"),
-                    ],
-                );
-            }
-        }
-        // Count successful input appends and the subset that remain storage operations after the
-        // persistence policy removes filtered items.
-        let _ = metrics.counter(
-            APPEND_METRIC,
-            /*inc*/ 1,
-            &[("stage", "pre_filter"), ("sample_rate", SAMPLE_RATE_LABEL)],
-        );
-        if measurement.post_filter.items > 0 {
-            let _ = metrics.counter(
-                APPEND_METRIC,
-                /*inc*/ 1,
-                &[("stage", "post_filter"), ("sample_rate", SAMPLE_RATE_LABEL)],
-            );
-        }
-
-        let Some(turn_state) = self.turn_state.as_ref() else {
-            return;
-        };
-        let turn_update = update_turn_measurements(
-            &mut turn_state
-                .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner),
-            items,
-            measurement,
-        );
-        for boundary_type in turn_update.boundary_errors {
-            let _ = metrics.counter(
-                MEASUREMENT_ERROR_METRIC,
-                /*inc*/ 1,
-                &[
-                    ("rollout_item_type", boundary_type),
-                    ("phase", "turn_boundary"),
-                ],
-            );
-        }
-        for turn in turn_update.completed {
-            for (stage, totals) in [
-                ("before_projection", turn.totals.pre_filter),
-                ("after_projection", turn.totals.post_filter),
-            ] {
-                let _ = metrics.histogram_with_boundaries(
-                    TURN_BYTES_METRIC,
-                    saturating_i64(totals.payload_bytes),
-                    ROLLOUT_BYTES_BOUNDARIES,
-                    &[
-                        ("stage", stage),
-                        ("outcome", turn.outcome.as_str()),
-                        ("encoding", "rollout_item_json_v1"),
-                        ("sample_rate", SAMPLE_RATE_LABEL),
-                    ],
-                );
-            }
-        }
-    }
-
-    fn enabled_metrics(&self) -> Option<&MetricsClient> {
-        self.sampled.then_some(self.metrics.as_ref()).flatten()
     }
 }
 
-fn saturating_i64(value: u64) -> i64 {
-    value.try_into().unwrap_or(i64::MAX)
-}
-
+#[cfg(test)]
 fn is_thread_sampled(thread_id: ThreadId) -> bool {
     let hash = thread_id
         .to_string()

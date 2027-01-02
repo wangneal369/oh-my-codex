@@ -244,26 +244,16 @@ impl Housekeeper {
                 SampleOutcome::Skipped(reason) => {
                     check_active(deadline, cancellation)?;
                     self.delivery.acknowledge(snapshot, source_count)?;
-                    self.sampler.record_skipped(reason, source_count);
                     tracing::warn!(reason, source_count, "Guardian housekeeper skipped batch");
                     return Ok(source_count);
                 }
             };
-            // Measure each generated description before filtering, deduplication or truncation.
-            self.sampler.record_description_bytes(
-                output
-                    .descriptions
-                    .iter()
-                    .map(|update| update.description.len()),
-            );
             let sources = &pending[..source_count];
             let mut missing: BTreeSet<_> = sources.iter().map(|source| source.id.ordinal).collect();
             let mut assignments = BTreeMap::new();
             for route in output.routes {
                 if missing.remove(&route.id) {
                     assignments.insert(route.id, route.channels);
-                } else {
-                    self.sampler.record_output_violation("unexpected_route_id");
                 }
             }
             let mut routes: Vec<_> = sources
@@ -274,29 +264,17 @@ impl Housekeeper {
             let mut descriptions = BTreeMap::new();
             for update in output.descriptions {
                 if destinations.contains(&update.channel) {
-                    if descriptions
-                        .insert(update.channel, update.description)
-                        .is_some()
-                    {
-                        self.sampler
-                            .record_output_violation("duplicate_description");
-                    }
-                } else {
-                    self.sampler.record_output_violation("unrouted_description");
+                    descriptions.insert(update.channel, update.description);
                 }
             }
             let mut invalid = BTreeSet::new();
             for name in destinations {
-                let reason = if omc_message_board::validate_channel(name).is_err() {
-                    "invalid_channel"
-                } else if !catalog.contains_key(name) && !descriptions.contains_key(name) {
-                    "missing_description"
-                } else {
-                    continue;
-                };
-                self.sampler.record_output_violation(reason);
-                descriptions.remove(name);
-                invalid.insert(name.clone());
+                if omc_message_board::validate_channel(name).is_err()
+                    || (!catalog.contains_key(name) && !descriptions.contains_key(name))
+                {
+                    descriptions.remove(name);
+                    invalid.insert(name.clone());
+                }
             }
             if !invalid.is_empty() {
                 for route in &mut routes {
@@ -315,8 +293,6 @@ impl Housekeeper {
                 .transpose()?;
             for (channel_name, mut description) in descriptions {
                 if description.len() > ChannelDescription::MAX_BYTES {
-                    self.sampler
-                        .record_output_violation("description_truncated");
                     description = truncate_middle_with_marker(
                         &description,
                         ChannelDescription::MAX_BYTES,
@@ -370,15 +346,6 @@ impl Housekeeper {
                         .await?;
                 }
                 self.delivery.acknowledge(snapshot, /*count*/ 1)?;
-                if destinations.is_empty() {
-                    let reason = if missing.contains(&source.id.ordinal) {
-                        "missing_route"
-                    } else {
-                        "empty_route"
-                    };
-                    self.sampler.record_output_violation(reason);
-                    self.sampler.record_skipped(reason, /*count*/ 1);
-                }
             }
             self.shadow_size = next_size;
             self.sampler.commit(batch);

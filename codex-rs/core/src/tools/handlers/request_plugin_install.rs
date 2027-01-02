@@ -1,10 +1,6 @@
 use std::collections::HashSet;
 use std::sync::Arc;
 
-use omc_analytics::PluginInstallRequestSource;
-use omc_analytics::PluginInstallRequested;
-use omc_analytics::PluginInstallRequestedPlugin;
-use omc_analytics::build_track_events_context;
 use omc_config::types::ToolSuggestDisabledTool;
 use omc_core_plugins::remote::REMOTE_GLOBAL_MARKETPLACE_NAME;
 use omc_mcp::CODEX_APPS_MCP_SERVER_NAME;
@@ -219,36 +215,6 @@ impl RequestPluginInstallHandler {
         let tool_type = tool.tool_type();
 
         let suggestion_id = format!("request_plugin_install_{call_id}");
-        if let DiscoverableTool::Plugin(plugin) = &tool {
-            let source = match self.presentation {
-                ToolSuggestPresentation::ListTool => PluginInstallRequestSource::LegacyDiscovery,
-                ToolSuggestPresentation::RecommendationContext => {
-                    PluginInstallRequestSource::EndpointRecommendation
-                }
-            };
-            session
-                .services
-                .analytics_events_client
-                .track_plugin_install_requested(
-                    build_track_events_context(
-                        step_context.settings.model_info.slug.clone(),
-                        session.thread_id.to_string(),
-                        turn.sub_id.clone(),
-                        turn.originator.clone(),
-                        /*turn_metadata*/ None,
-                    ),
-                    PluginInstallRequested {
-                        suggestion_id: suggestion_id.clone(),
-                        plugins: vec![PluginInstallRequestedPlugin {
-                            plugin_id: plugin.id.clone(),
-                            remote_plugin_id: plugin.remote_plugin_id.clone(),
-                            plugin_name: plugin.name.clone(),
-                            connector_ids: plugin.app_connector_ids.clone(),
-                        }],
-                        source,
-                    },
-                );
-        }
 
         let request =
             build_request_plugin_install_elicitation_request(suggest_reason, &tool, &suggestion_id);
@@ -285,28 +251,6 @@ impl RequestPluginInstallHandler {
                 .merge_connector_selection(HashSet::from([connector.id.clone()]))
                 .await;
         }
-
-        let telemetry_tool_type = match tool_type {
-            DiscoverableToolType::Connector => "connector",
-            DiscoverableToolType::Plugin => "plugin",
-        };
-        let response_action = match response.as_ref().map(|response| &response.action) {
-            Some(ElicitationAction::Accept) => "accept",
-            Some(ElicitationAction::Decline) => "decline",
-            Some(ElicitationAction::Cancel) => "cancel",
-            Some(_) => "unknown",
-            None => "unavailable",
-        };
-        step_context
-            .session_telemetry
-            .record_plugin_install_suggestion(
-                telemetry_tool_type,
-                tool.id(),
-                tool.name(),
-                response_action,
-                user_confirmed,
-                completed,
-            );
 
         let content = serde_json::to_string(&RequestPluginInstallResult {
             completed,

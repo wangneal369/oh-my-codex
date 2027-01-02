@@ -49,11 +49,11 @@ use std::sync::OnceLock;
 use std::sync::Weak;
 use std::time::Duration;
 
-use crate::analytics_utils::analytics_events_client_from_config;
 use crate::config_manager::ConfigManager;
 use crate::error_code::OVERLOADED_ERROR_CODE;
 use crate::error_code::internal_error;
 use crate::error_code::invalid_request;
+use crate::message_processor::AppServerRpcTransport;
 use crate::message_processor::ConnectionSessionState;
 use crate::message_processor::MessageProcessor;
 use crate::message_processor::MessageProcessorArgs;
@@ -69,7 +69,6 @@ use crate::transport::MCP_INPUT_SLOTS;
 use crate::transport::OutboundConnectionState;
 use crate::transport::route_outgoing_envelope;
 pub use bootstrap::EmbeddedNetworkPolicy;
-use omc_analytics::AppServerRpcTransport;
 use omc_app_server_protocol::AgentMessageDelivery;
 use omc_app_server_protocol::ClientNotification;
 use omc_app_server_protocol::ClientRequest;
@@ -598,17 +597,10 @@ async fn start_uninitialized(mut args: InProcessStartArgs) -> IoResult<InProcess
 
     let runtime_handle = tokio::spawn(async move {
         let (outgoing_tx, outgoing_rx) = mpsc::channel::<OutgoingEnvelope>(channel_capacity);
-        let analytics_events_client = analytics_events_client_from_config(
-            Arc::clone(&auth_manager),
-            args.config.as_ref(),
-            runtime_auth_slot.clone(),
-        );
-        let analytics_events_flush_client = analytics_events_client.clone();
         // A client can be waiting for process/kill while nobody is polling next_event.
         let (process_reply_tx, mut process_reply_rx) = mpsc::channel(channel_capacity);
         let outgoing_message_sender = Arc::new(
-            OutgoingMessageSender::new(outgoing_tx, analytics_events_client.clone())
-                .with_process_reply_sender(process_reply_tx),
+            OutgoingMessageSender::new(outgoing_tx).with_process_reply_sender(process_reply_tx),
         );
 
         let log_write_warning =
@@ -645,7 +637,6 @@ async fn start_uninitialized(mut args: InProcessStartArgs) -> IoResult<InProcess
             let processor = Arc::new(MessageProcessor::new(MessageProcessorArgs {
                 cloud_skill_provider: None,
                 outgoing: Arc::clone(&processor_outgoing),
-                analytics_events_client,
                 arg0_paths: args.arg0_paths,
                 config: args.config,
                 startup_cwd,
@@ -958,8 +949,6 @@ async fn start_uninitialized(mut args: InProcessStartArgs) -> IoResult<InProcess
             outbound_handle.abort();
             let _ = outbound_handle.await;
         }
-
-        analytics_events_flush_client.flush().await;
 
         if let Some(done_tx) = shutdown_ack {
             let _ = done_tx.send(());

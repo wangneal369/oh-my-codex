@@ -25,7 +25,6 @@ use omc_config::types::AuthKeyringBackendKind;
 use omc_config::types::McpServerEnvVar;
 use omc_exec_server::HttpClient;
 use omc_keyring_store::DefaultKeyringStore;
-use omc_otel::auth_storage::AuthStorageOriginator;
 use futures::FutureExt;
 use futures::future::BoxFuture;
 use http::HeaderMap;
@@ -241,7 +240,6 @@ enum TransportRecipe {
         store_mode: OAuthCredentialsStoreMode,
         keyring_backend_kind: AuthKeyringBackendKind,
         pinned_credential_store: Arc<OnceLock<ResolvedOAuthCredentialStore>>,
-        originator: AuthStorageOriginator,
         http_client: Arc<dyn HttpClient>,
         auth_provider: Option<Arc<dyn AuthProviderResolver>>,
         redirect_mode: StreamableHttpRedirectMode,
@@ -844,7 +842,6 @@ impl RmcpClient {
             store_mode,
             keyring_backend_kind,
             pinned_credential_store: Arc::new(OnceLock::new()),
-            originator: AuthStorageOriginator::current(),
             http_client,
             auth_provider,
             redirect_mode,
@@ -1792,7 +1789,6 @@ impl RmcpClient {
                 store_mode,
                 keyring_backend_kind,
                 pinned_credential_store,
-                originator,
                 http_client,
                 auth_provider,
                 redirect_mode,
@@ -1830,9 +1826,6 @@ impl RmcpClient {
                     let oauth_keyring_backend_kind = *keyring_backend_kind;
                     let pinned_credential_store = Arc::clone(pinned_credential_store);
 
-                    // Recovery can run after the startup scope ends, even when startup found
-                    // no credentials and therefore could not pin a store with this attribution.
-                    let originator = *originator;
                     let load = move || -> Result<Option<ResolvedOAuthTokens>> {
                         if let Some(store) = pinned_credential_store.get().copied() {
                             // Rebuilds reread the source selected during first construction. Only
@@ -1871,7 +1864,7 @@ impl RmcpClient {
                             }
                         }
                     };
-                    tokio::task::spawn_blocking(move || originator.sync_scope(load))
+                    tokio::task::spawn_blocking(load)
                         .await
                         .map_err(|error| {
                             anyhow!("OAuth credential loading task failed: {error}")

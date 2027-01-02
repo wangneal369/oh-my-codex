@@ -41,10 +41,6 @@ use omc_extension_api::TurnInputContext;
 use omc_extension_api::WorldStateContributionInput;
 use omc_extension_api::WorldStateSectionContribution;
 use omc_models_manager::model_info::model_info_from_slug;
-use omc_otel::THREAD_SKILLS_DESCRIPTION_TRUNCATED_CHARS_METRIC;
-use omc_otel::THREAD_SKILLS_ENABLED_TOTAL_METRIC;
-use omc_otel::THREAD_SKILLS_KEPT_TOTAL_METRIC;
-use omc_otel::THREAD_SKILLS_TRUNCATED_METRIC;
 use omc_protocol::capabilities::CapabilityRootLocation;
 use omc_protocol::capabilities::SelectedCapabilityRoot;
 use omc_protocol::openai_models::ModelInfo;
@@ -3343,22 +3339,22 @@ fn expected_catalog_metric_samples(catalog_surface: &str, count: i64) -> Vec<Rec
     let tags = vec![("catalog_surface".to_string(), catalog_surface.to_string())];
     vec![
         RecordedHistogram {
-            name: THREAD_SKILLS_ENABLED_TOTAL_METRIC.to_string(),
+            name: "codex.thread.skills.enabled_total".to_string(),
             value: count,
             tags: tags.clone(),
         },
         RecordedHistogram {
-            name: THREAD_SKILLS_KEPT_TOTAL_METRIC.to_string(),
+            name: "codex.thread.skills.kept_total".to_string(),
             value: count,
             tags: tags.clone(),
         },
         RecordedHistogram {
-            name: THREAD_SKILLS_TRUNCATED_METRIC.to_string(),
+            name: "codex.thread.skills.truncated".to_string(),
             value: 0,
             tags: tags.clone(),
         },
         RecordedHistogram {
-            name: THREAD_SKILLS_DESCRIPTION_TRUNCATED_CHARS_METRIC.to_string(),
+            name: "codex.thread.skills.description_truncated_chars".to_string(),
             value: 0,
             tags,
         },

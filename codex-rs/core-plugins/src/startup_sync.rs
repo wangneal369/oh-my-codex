@@ -10,8 +10,6 @@ use self::http_client::StartupSyncHttpClient;
 use omc_http_client::HttpClientFactory;
 use omc_http_client::RequestBuilder;
 use omc_login::default_client::default_headers;
-use omc_otel::CURATED_PLUGINS_STARTUP_SYNC_FINAL_METRIC;
-use omc_otel::CURATED_PLUGINS_STARTUP_SYNC_METRIC;
 use http::Method;
 use serde::Deserialize;
 use tempfile::TempDir;
@@ -106,32 +104,19 @@ fn sync_openai_plugins_repo_with_transport_overrides(
     };
 
     match git_sync_result {
-        Ok(remote_sha) => {
-            emit_curated_plugins_startup_sync_metric("git", "success");
-            emit_curated_plugins_startup_sync_final_metric("git", "success");
-            Ok(remote_sha)
-        }
+        Ok(remote_sha) => Ok(remote_sha),
         Err(err) => {
             if git_binary.is_some() {
-                emit_curated_plugins_startup_sync_metric("git", "failure");
                 warn!(
                     error = %err,
                     "git sync failed for curated plugin sync; falling back to GitHub HTTP"
                 );
             }
             match sync_openai_plugins_repo_via_http(codex_home, api_base_url, http_client_factory) {
-                Ok(remote_sha) => {
-                    emit_curated_plugins_startup_sync_metric("http", "success");
-                    emit_curated_plugins_startup_sync_final_metric("http", "success");
-                    Ok(remote_sha)
-                }
-                Err(http_err) => {
-                    emit_curated_plugins_startup_sync_metric("http", "failure");
-                    emit_curated_plugins_startup_sync_final_metric("http", "failure");
-                    Err(format!(
-                        "git sync failed for curated plugin sync: {err}; GitHub HTTP sync failed for curated plugin sync: {http_err}"
-                    ))
-                }
+                Ok(remote_sha) => Ok(remote_sha),
+                Err(http_err) => Err(format!(
+                    "git sync failed for curated plugin sync: {err}; GitHub HTTP sync failed for curated plugin sync: {http_err}"
+                )),
             }
         }
     }
@@ -454,34 +439,6 @@ fn remove_stale_curated_repo_temp_dirs(parent: &Path, max_age: Duration) {
             );
         }
     }
-}
-
-fn emit_curated_plugins_startup_sync_metric(transport: &'static str, status: &'static str) {
-    emit_curated_plugins_startup_sync_counter(
-        CURATED_PLUGINS_STARTUP_SYNC_METRIC,
-        transport,
-        status,
-    );
-}
-
-fn emit_curated_plugins_startup_sync_final_metric(transport: &'static str, status: &'static str) {
-    emit_curated_plugins_startup_sync_counter(
-        CURATED_PLUGINS_STARTUP_SYNC_FINAL_METRIC,
-        transport,
-        status,
-    );
-}
-
-fn emit_curated_plugins_startup_sync_counter(
-    metric_name: &str,
-    transport: &'static str,
-    status: &'static str,
-) {
-    let Some(metrics) = omc_otel::global() else {
-        return;
-    };
-    let tags = [("transport", transport), ("status", status)];
-    let _ = metrics.counter(metric_name, /*inc*/ 1, &tags);
 }
 
 fn ensure_marketplace_manifest_exists(repo_path: &Path) -> Result<(), String> {

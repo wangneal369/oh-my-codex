@@ -1777,8 +1777,7 @@ async fn load_auth(
 
 // Blocking keyring access must not prevent an async caller's deadline from firing.
 async fn load_stored_auth(storage: Arc<CommittedStorage>) -> std::io::Result<Option<AuthDotJson>> {
-    let originator = omc_otel::auth_storage::AuthStorageOriginator::current();
-    tokio::task::spawn_blocking(move || originator.sync_scope(|| storage.load()))
+    tokio::task::spawn_blocking(move || storage.load())
         .await
         .map_err(|_| std::io::Error::other("credential storage read failed"))?
 }
@@ -2961,12 +2960,9 @@ impl AuthManager {
         let home = self.codex_home.clone();
         let mode = self.auth_credentials_store_mode;
         let backend = self.keyring_backend_kind;
-        let originator = omc_otel::auth_storage::AuthStorageOriginator::current();
         let stored = tokio::task::spawn_blocking(move || {
-            originator.sync_scope(|| {
-                let _commit = auth_storage_commit_guard()?;
-                create_auth_storage(home, mode, backend).load_account_grant()
-            })
+            let _commit = auth_storage_commit_guard()?;
+            create_auth_storage(home, mode, backend).load_account_grant()
         })
         .await
         .map_err(|_| std::io::Error::other("Account credential read failed."))?
@@ -3902,18 +3898,15 @@ impl AuthManager {
         let result: Result<(), RefreshTokenError> = async {
             let (refresh_response, provenance) = refresh_saved_oauth(auth, &tokens, reason).await?;
             let storage = Arc::clone(auth.storage());
-            let originator = omc_otel::auth_storage::AuthStorageOriginator::current();
             tokio::task::spawn_blocking(move || {
-                originator.sync_scope(|| {
-                    persist_tokens(
-                        &storage,
-                        &tokens,
-                        provenance,
-                        refresh_response.id_token,
-                        refresh_response.access_token,
-                        refresh_response.refresh_token,
-                    )
-                })
+                persist_tokens(
+                    &storage,
+                    &tokens,
+                    provenance,
+                    refresh_response.id_token,
+                    refresh_response.access_token,
+                    refresh_response.refresh_token,
+                )
             })
             .await
             .map_err(|_| {

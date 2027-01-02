@@ -1,4 +1,4 @@
-use omc_analytics::IncompleteReason;
+use crate::turn_timing::IncompleteReason;
 use omc_features::Feature;
 use std::collections::HashMap;
 use std::sync::Arc;

@@ -15,7 +15,6 @@ use omc_protocol::protocol::SessionSource;
 use futures::future::BoxFuture;
 use std::sync::Arc;
 use std::sync::Mutex;
-#[cfg(not(target_os = "windows"))]
 use tokio::sync::Notify;
 
 #[derive(Clone, Copy)]
@@ -32,6 +31,7 @@ pub(super) struct HostGuardianContext {
     evidence: GuardianRootEvidence,
     worker_path: AgentPath,
     pub(super) read: Mutex<HostRead>,
+    pub(super) unavailable_read: Notify,
     #[cfg(not(target_os = "windows"))]
     pub(super) stalled: Notify,
 }
@@ -44,6 +44,7 @@ impl AgentGuardianContext for HostGuardianContext {
             match read {
                 HostRead::Current => {}
                 HostRead::Unavailable => {
+                    self.unavailable_read.notify_one();
                     return Err(CodexErr::Fatal("root context unavailable".into()));
                 }
                 // Keep every counter unchanged across a root reload.
@@ -87,6 +88,7 @@ impl HostGuardianContext {
             evidence,
             worker_path: AgentPath::try_from("/root/worker").expect("worker path"),
             read: Mutex::new(HostRead::Current),
+            unavailable_read: Notify::new(),
             #[cfg(not(target_os = "windows"))]
             stalled: Notify::new(),
         });

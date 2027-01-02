@@ -371,7 +371,6 @@ wire_api = 'responses'
             .with_codex_home(self.home.path())
             .with_args(args)
             .with_env_overrides(&env)
-            .with_json_logging("omc_app_server::otel_reloader=info")
             .build_initialized()
             .await
     }

@@ -338,14 +338,6 @@ async fn queued_plugin_refresh_reloads_after_an_unchanged_partial_reply() -> any
 #[tokio::test]
 async fn prewarm_waits_but_step_retries_and_refreshes_keep_serving_discovery() -> anyhow::Result<()>
 {
-    use omc_otel::MetricsConfig;
-    use omc_otel::SessionTelemetry;
-    use omc_protocol::ThreadId;
-    use omc_protocol::protocol::SessionSource;
-    use opentelemetry_sdk::metrics::InMemoryMetricExporter;
-    use opentelemetry_sdk::metrics::data::AggregatedMetrics;
-    use opentelemetry_sdk::metrics::data::MetricData;
-
     let ReconcileExecutor {
         environment,
         request: a,
@@ -354,23 +346,7 @@ async fn prewarm_waits_but_step_retries_and_refreshes_keep_serving_discovery() -
         reply,
         _server,
     } = reconcile_executor().await?;
-    let telemetry = SessionTelemetry::new(
-        ThreadId::new(),
-        "test",
-        "test",
-        /*account_id*/ None,
-        /*account_email*/ None,
-        /*auth_mode*/ None,
-        "test".to_string(),
-        /*log_user_prompts*/ false,
-        "tty".to_string(),
-        SessionSource::Exec,
-    )
-    .with_metrics_config(
-        MetricsConfig::in_memory("test", "test", "1", InMemoryMetricExporter::default())
-            .with_runtime_reader(),
-    )?;
-    let cache = crate::ExecutorCapabilityDiscoveryV2Cache::with_telemetry(telemetry.clone());
+    let cache = crate::ExecutorCapabilityDiscoveryV2Cache::default();
     let discover =
         |request, mode| cache.discover_with_reconciliation("executor", &environment, request, mode);
     let b = DiscoverV2CapabilitiesRequest {
@@ -442,34 +418,5 @@ async fn prewarm_waits_but_step_retries_and_refreshes_keep_serving_discovery() -
     assert!(Arc::ptr_eq(&refreshed, &discover(a, Background).await?));
     assert!(calls.try_recv().is_err());
 
-    // Shared, disabled and cached lookups did not add attempts.
-    let snapshot = telemetry.snapshot_metrics()?;
-    let metric = snapshot
-        .scope_metrics()
-        .flat_map(opentelemetry_sdk::metrics::data::ScopeMetrics::metrics)
-        .find(|metric| metric.name() == "codex.plugins.executor.reconcile.result")
-        .expect("reconciliation counter");
-    let AggregatedMetrics::U64(MetricData::Sum(sum)) = metric.data() else {
-        panic!("expected a counter");
-    };
-    let mut outcomes = sum
-        .data_points()
-        .map(|point| {
-            let outcome = point
-                .attributes()
-                .find(|tag| tag.key.as_str() == "outcome")
-                .expect("outcome tag");
-            (outcome.value.to_string(), point.value())
-        })
-        .collect::<Vec<_>>();
-    outcomes.sort();
-    assert_eq!(
-        outcomes,
-        [
-            ("complete".into(), 2),
-            ("failure".into(), 1),
-            ("partial".into(), 1)
-        ]
-    );
     Ok(())
 }

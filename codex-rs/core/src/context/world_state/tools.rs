@@ -10,11 +10,7 @@ use super::WorldStateContextFragment;
 use super::WorldStateSection;
 use super::WorldStateUpdate;
 use crate::context::ContextualUserFragment;
-use omc_extension_api::ExtensionMetrics;
 use omc_extension_api::RenderedWorldStateFragment;
-use omc_otel::THREAD_TOOLS_FRAGMENT_BYTES_METRIC;
-use omc_otel::THREAD_TOOLS_METRIC_BUCKETS;
-use omc_otel::THREAD_TOOLS_NAMESPACES_TOTAL_METRIC;
 use omc_protocol::models::ContentItemKind;
 use omc_protocol::models::ContentItemMetadata;
 use omc_protocol::models::ContentItemNamespace;
@@ -22,7 +18,6 @@ use omc_protocol::models::input_text;
 use omc_protocol::protocol::TOOLS_CLOSE_TAG;
 use omc_protocol::protocol::TOOLS_OPEN_TAG;
 use std::collections::BTreeMap;
-use std::sync::Arc;
 
 #[path = "tools_budget.rs"]
 mod budget;
@@ -84,39 +79,12 @@ fn omitted_checkpoint(format: NamespaceFormat, old: Option<&String>) -> &'static
 pub(crate) struct ToolsState {
     deferred_namespaces: BTreeMap<String, String>,
     format: NamespaceFormat,
-    metrics: Arc<dyn ExtensionMetrics>,
-}
-
-struct FragmentSize {
-    namespaces: usize,
-    bytes: usize,
-}
-
-struct RenderedNamespaces {
-    body: String,
-    before: FragmentSize,
-    after: FragmentSize,
-}
-
-impl RenderedNamespaces {
-    fn new(body: String, before: FragmentSize, kept: usize) -> Self {
-        let after = FragmentSize {
-            namespaces: kept,
-            bytes: TOOLS_OPEN_TAG.len() + body.len() + TOOLS_CLOSE_TAG.len(),
-        };
-        Self {
-            body,
-            before,
-            after,
-        }
-    }
 }
 
 impl ToolsState {
     pub(crate) fn new(
         deferred_namespaces: impl IntoIterator<Item = (String, String)>,
         format: NamespaceFormat,
-        metrics: Arc<dyn ExtensionMetrics>,
     ) -> Self {
         Self {
             deferred_namespaces: deferred_namespaces
@@ -150,7 +118,6 @@ impl ToolsState {
                 })
                 .collect(),
             format,
-            metrics,
         }
     }
 }
@@ -255,7 +222,6 @@ impl WorldStateSection for ToolsState {
                 LISTED_NAMES_ONLY.clone_into(value);
             }
         }
-        record_fragment_metrics(self.metrics.as_ref(), previous, &rendered);
         (
             Some(current),
             vec![WorldStateUpdate::fragment(
@@ -263,7 +229,7 @@ impl WorldStateSection for ToolsState {
                     fragment: RenderedWorldStateFragment::new(
                         "developer",
                         (TOOLS_OPEN_TAG, TOOLS_CLOSE_TAG),
-                        input_text(rendered.body),
+                        input_text(rendered),
                     ),
                     content_kind: ContentItemKind("tools.deferred_namespaces".to_string()),
                 }
@@ -280,33 +246,23 @@ fn render_namespace_groups(
     current: &mut BTreeMap<String, String>,
     tracked: Option<&BTreeMap<String, String>>,
     format: NamespaceFormat,
-) -> RenderedNamespaces {
+) -> String {
     let empty_state = current.is_empty().then_some(NO_NAMESPACES_REMAIN);
     let framing =
         TOOLS_OPEN_TAG.len() + TOOLS_CLOSE_TAG.len() + 1 + empty_state.map_or(0, str::len);
     let mut fixed_bytes = framing;
     let mut omission_reserve_bytes = 0;
-    let mut namespaces_total = 0;
     let mut name_bytes = 0;
-    let mut description_bytes = 0;
     for (label, namespaces) in groups {
         if namespaces.is_empty() {
             continue;
         }
         fixed_bytes += label.len() + ":\n".len();
         omission_reserve_bytes += OMITTED_LINE_RESERVE_BYTES;
-        namespaces_total += namespaces.len();
-        for (name, description) in *namespaces {
+        for name in namespaces.keys() {
             name_bytes += "- ".len() + name.len() + "\n".len();
-            if !description.is_empty() {
-                description_bytes += ": ".len() + description.len();
-            }
         }
     }
-    let before = FragmentSize {
-        namespaces: namespaces_total,
-        bytes: fixed_bytes + name_bytes + description_bytes,
-    };
     let mut entry_budget = format.max_bytes().saturating_sub(fixed_bytes);
     // Try shorter headings first. If all names now fit, spend the remaining
     // space on descriptions during rollback.
@@ -324,13 +280,7 @@ fn render_namespace_groups(
             .sum::<usize>();
         entry_budget = format.max_bytes().saturating_sub(framing + headings);
         if name_bytes > entry_budget {
-            return render_compact_changes(
-                previous,
-                added.keys().collect(),
-                current,
-                format,
-                before,
-            );
+            return render_compact_changes(previous, added.keys().collect(), current, format);
         }
         (
             &compact[..],
@@ -345,7 +295,6 @@ fn render_namespace_groups(
 
     let mut entries = entries.into_iter();
     let mut rendered = "\n".to_string();
-    let mut kept = 0;
 
     for (label, namespaces) in groups {
         if namespaces.is_empty() {
@@ -367,7 +316,6 @@ fn render_namespace_groups(
                 }
             }
         }
-        kept += namespaces.len() - omitted;
         if omitted > 0 {
             rendered.push_str("... ");
             rendered.push_str(&omitted.to_string());
@@ -377,7 +325,7 @@ fn render_namespace_groups(
     if let Some(empty_state) = empty_state {
         rendered.push_str(empty_state);
     }
-    RenderedNamespaces::new(rendered, before, kept)
+    rendered
 }
 
 fn render_compact_changes(
@@ -385,8 +333,7 @@ fn render_compact_changes(
     added: Vec<&String>,
     current: &mut BTreeMap<String, String>,
     format: NamespaceFormat,
-    before: FragmentSize,
-) -> RenderedNamespaces {
+) -> String {
     // Search can expose even an omitted namespace. Report its removal too,
     // but give names previously shown in the hint first claim on space.
     let mut removed = previous
@@ -406,7 +353,6 @@ fn render_compact_changes(
     let row_bytes = |name: &str| "- ".len() + name.len() + "\n".len();
     // Removal rows take priority over either count. Once a name leaves
     // the checkpoint we cannot report its disconnection on a later turn.
-    let mut kept = 0;
     for (verb, names) in [("Removed", removed), ("Added", added)] {
         if names.is_empty() {
             continue;
@@ -431,7 +377,6 @@ fn render_compact_changes(
                 body.push_str(name);
                 body.push('\n');
                 remaining -= bytes;
-                kept += 1;
             } else {
                 omitted += 1;
                 if let Some(checkpoint) = current.get_mut(name) {
@@ -447,34 +392,7 @@ fn render_compact_changes(
         }
     }
     body.push_str(footer);
-    RenderedNamespaces::new(body, before, kept)
-}
-
-// Measures the rendered namespace block before/after the byte cap, after description normalization.
-fn record_fragment_metrics(
-    metrics: &dyn ExtensionMetrics,
-    previous: PreviousSectionState<'_, BTreeMap<String, String>>,
-    rendered: &RenderedNamespaces,
-) {
-    let kind = match previous {
-        PreviousSectionState::Absent | PreviousSectionState::Unknown => "snapshot",
-        PreviousSectionState::Known(_) => "delta",
-    };
-    for (stage, size) in [("before", &rendered.before), ("after", &rendered.after)] {
-        let tags = [("stage", stage), ("kind", kind)];
-        metrics.histogram_with_boundaries(
-            THREAD_TOOLS_NAMESPACES_TOTAL_METRIC,
-            i64::try_from(size.namespaces).unwrap_or(i64::MAX),
-            THREAD_TOOLS_METRIC_BUCKETS.as_slice(),
-            &tags,
-        );
-        metrics.histogram_with_boundaries(
-            THREAD_TOOLS_FRAGMENT_BYTES_METRIC,
-            i64::try_from(size.bytes).unwrap_or(i64::MAX),
-            THREAD_TOOLS_METRIC_BUCKETS.as_slice(),
-            &tags,
-        );
-    }
+    body
 }
 
 #[cfg(test)]

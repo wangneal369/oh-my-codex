@@ -1,4 +1,4 @@
-//! Subtle completion timestamps, elapsed durations, and runtime metrics for transcript history.
+//! Subtle completion timestamps and elapsed durations for transcript history.
 
 use super::*;
 use crate::clock_format::ClockFormat;
@@ -29,7 +29,6 @@ pub(crate) enum CompletionBoundary {
 pub struct FinalMessageSeparator {
     pub(crate) turn_id: Option<String>,
     elapsed_seconds: Option<u64>,
-    runtime_metrics: Option<RuntimeMetricsSummary>,
     completed_at: Option<DateTime<Local>>,
     display_date: NaiveDate,
     clock_format: ClockFormat,
@@ -66,7 +65,7 @@ impl FinalMessageSeparator {
         rendered_completion_turn_ids.insert(turn.id.clone(), boundary);
         let cell = Self {
             turn_id: Some(turn.id.clone()),
-            ..Self::new(elapsed_seconds, /*runtime_metrics*/ None)
+            ..Self::new(elapsed_seconds)
         };
         Some(match completed_at {
             Some(completed_at) => cell.with_completed_at(completed_at, ClockFormat::system()),
@@ -75,14 +74,10 @@ impl FinalMessageSeparator {
     }
 
     /// Creates completion metadata using the protocol turn duration when available.
-    pub(crate) fn new(
-        elapsed_seconds: Option<u64>,
-        runtime_metrics: Option<RuntimeMetricsSummary>,
-    ) -> Self {
+    pub(crate) fn new(elapsed_seconds: Option<u64>) -> Self {
         Self {
             turn_id: None,
             elapsed_seconds,
-            runtime_metrics,
             completed_at: None,
             display_date: Local::now().date_naive(),
             clock_format: ClockFormat::TwelveHour,
@@ -96,14 +91,6 @@ impl FinalMessageSeparator {
     ) -> Self {
         self.completed_at = Some(completed_at);
         self.clock_format = clock_format;
-        self
-    }
-
-    pub(crate) fn with_runtime_metrics(
-        mut self,
-        runtime_metrics: Option<RuntimeMetricsSummary>,
-    ) -> Self {
-        self.runtime_metrics = runtime_metrics;
         self
     }
 
@@ -142,9 +129,6 @@ impl FinalMessageSeparator {
                 completed_at.format(self.clock_format.time_format()),
             ));
         }
-        if let Some(metrics_label) = self.runtime_metrics.and_then(runtime_metrics_label) {
-            label_parts.push(metrics_label);
-        }
         (!label_parts.is_empty()).then(|| label_parts.join(" • "))
     }
 }
@@ -177,102 +161,3 @@ impl HistoryCell for FinalMessageSeparator {
 #[cfg(test)]
 #[path = "separators_tests.rs"]
 mod tests;
-
-pub(crate) fn runtime_metrics_label(summary: RuntimeMetricsSummary) -> Option<String> {
-    let mut parts = Vec::new();
-    if summary.tool_calls.count > 0 {
-        let duration = format_duration_ms(summary.tool_calls.duration_ms);
-        let calls = pluralize(summary.tool_calls.count, "call", "calls");
-        parts.push(format!(
-            "Local tools: {} {calls} ({duration})",
-            summary.tool_calls.count
-        ));
-    }
-    if summary.api_calls.count > 0 {
-        let duration = format_duration_ms(summary.api_calls.duration_ms);
-        let calls = pluralize(summary.api_calls.count, "call", "calls");
-        parts.push(format!(
-            "Inference: {} {calls} ({duration})",
-            summary.api_calls.count
-        ));
-    }
-    if summary.websocket_calls.count > 0 {
-        let duration = format_duration_ms(summary.websocket_calls.duration_ms);
-        parts.push(format!(
-            "WebSocket: {} events send ({duration})",
-            summary.websocket_calls.count
-        ));
-    }
-    if summary.streaming_events.count > 0 {
-        let duration = format_duration_ms(summary.streaming_events.duration_ms);
-        let stream_label = pluralize(summary.streaming_events.count, "Stream", "Streams");
-        let events = pluralize(summary.streaming_events.count, "event", "events");
-        parts.push(format!(
-            "{stream_label}: {} {events} ({duration})",
-            summary.streaming_events.count
-        ));
-    }
-    if summary.websocket_events.count > 0 {
-        let duration = format_duration_ms(summary.websocket_events.duration_ms);
-        parts.push(format!(
-            "{} events received ({duration})",
-            summary.websocket_events.count
-        ));
-    }
-    if summary.responses_api_overhead_ms > 0 {
-        let duration = format_duration_ms(summary.responses_api_overhead_ms);
-        parts.push(format!("Responses API overhead: {duration}"));
-    }
-    if summary.responses_api_inference_time_ms > 0 {
-        let duration = format_duration_ms(summary.responses_api_inference_time_ms);
-        parts.push(format!("Responses API inference: {duration}"));
-    }
-    if summary.responses_api_engine_iapi_ttft_ms > 0
-        || summary.responses_api_engine_service_ttft_ms > 0
-    {
-        let mut ttft_parts = Vec::new();
-        if summary.responses_api_engine_iapi_ttft_ms > 0 {
-            let duration = format_duration_ms(summary.responses_api_engine_iapi_ttft_ms);
-            ttft_parts.push(format!("{duration} (iapi)"));
-        }
-        if summary.responses_api_engine_service_ttft_ms > 0 {
-            let duration = format_duration_ms(summary.responses_api_engine_service_ttft_ms);
-            ttft_parts.push(format!("{duration} (service)"));
-        }
-        parts.push(format!("TTFT: {}", ttft_parts.join(" ")));
-    }
-    if summary.responses_api_engine_iapi_tbt_ms > 0.0
-        || summary.responses_api_engine_service_tbt_ms > 0.0
-    {
-        let mut tbt_parts = Vec::new();
-        if summary.responses_api_engine_iapi_tbt_ms > 0.0 {
-            let duration =
-                format_duration_ms(summary.responses_api_engine_iapi_tbt_ms.round() as u64);
-            tbt_parts.push(format!("{duration} (iapi)"));
-        }
-        if summary.responses_api_engine_service_tbt_ms > 0.0 {
-            let duration =
-                format_duration_ms(summary.responses_api_engine_service_tbt_ms.round() as u64);
-            tbt_parts.push(format!("{duration} (service)"));
-        }
-        parts.push(format!("TBT: {}", tbt_parts.join(" ")));
-    }
-    if parts.is_empty() {
-        None
-    } else {
-        Some(parts.join(" • "))
-    }
-}
-
-fn format_duration_ms(duration_ms: u64) -> String {
-    if duration_ms >= 1_000 {
-        let seconds = duration_ms as f64 / 1_000.0;
-        format!("{seconds:.1}s")
-    } else {
-        format!("{duration_ms}ms")
-    }
-}
-
-fn pluralize(count: u64, singular: &'static str, plural: &'static str) -> &'static str {
-    if count == 1 { singular } else { plural }
-}

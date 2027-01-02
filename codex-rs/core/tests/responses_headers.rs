@@ -5,12 +5,9 @@ use omc_core::ModelClient;
 use omc_core::Prompt;
 use omc_core::ResponseEvent;
 use omc_features::Feature;
-use omc_login::CodexAuth;
 use omc_login::auth::AgentIdentityAuthPolicy;
 use omc_model_provider_info::ModelProviderInfo;
 use omc_model_provider_info::WireApi;
-use omc_otel::SessionTelemetry;
-use omc_otel::TelemetryAuthMode;
 use omc_protocol::ThreadId;
 use omc_protocol::config_types::ReasoningSummary;
 use omc_protocol::models::ContentItem;
@@ -112,23 +109,10 @@ async fn responses_stream_includes_subagent_header_on_review() {
     let config = Arc::new(config);
 
     let thread_id = ThreadId::new();
-    let auth_mode = TelemetryAuthMode::Chatgpt;
     let session_source = SessionSource::SubAgent(SubAgentSource::Review);
     let model_info =
         omc_core::test_support::construct_model_info_offline(model.as_str(), &config);
     let expected_window_id = format!("{thread_id}:0");
-    let session_telemetry = SessionTelemetry::new(
-        thread_id,
-        model.as_str(),
-        model_info.slug.as_str(),
-        /*account_id*/ None,
-        Some("test@test.com".to_string()),
-        Some(auth_mode),
-        "test_originator".to_string(),
-        /*log_user_prompts*/ false,
-        "test".to_string(),
-        session_source.clone(),
-    );
 
     let client = ModelClient::new(
         omc_model_provider::create_model_provider(provider.clone(), /*auth_manager*/ None),
@@ -170,7 +154,6 @@ async fn responses_stream_includes_subagent_header_on_review() {
         .stream(
             &Arc::new(prompt),
             &model_info,
-            &session_telemetry,
             effort,
             summary.unwrap_or(model_info.default_reasoning_summary),
             /*service_tier*/ None,
@@ -263,23 +246,9 @@ async fn responses_stream_includes_subagent_header_on_other() {
     let config = Arc::new(config);
 
     let thread_id = ThreadId::new();
-    let auth_mode = TelemetryAuthMode::Chatgpt;
     let session_source = SessionSource::SubAgent(SubAgentSource::Other("my-task".to_string()));
     let model_info =
         omc_core::test_support::construct_model_info_offline(model.as_str(), &config);
-
-    let session_telemetry = SessionTelemetry::new(
-        thread_id,
-        model.as_str(),
-        model_info.slug.as_str(),
-        /*account_id*/ None,
-        Some("test@test.com".to_string()),
-        Some(auth_mode),
-        "test_originator".to_string(),
-        /*log_user_prompts*/ false,
-        "test".to_string(),
-        session_source.clone(),
-    );
 
     let client = ModelClient::new(
         omc_model_provider::create_model_provider(provider.clone(), /*auth_manager*/ None),
@@ -321,7 +290,6 @@ async fn responses_stream_includes_subagent_header_on_other() {
         .stream(
             &Arc::new(prompt),
             &model_info,
-            &session_telemetry,
             effort,
             summary.unwrap_or(model_info.default_reasoning_summary),
             /*service_tier*/ None,
@@ -396,26 +364,10 @@ async fn responses_respects_model_info_overrides_from_config() {
     let config = Arc::new(config);
 
     let thread_id = ThreadId::new();
-    let auth_mode =
-        omc_core::test_support::auth_manager_from_auth(CodexAuth::from_api_key("Test API Key"))
-            .auth_mode()
-            .map(TelemetryAuthMode::from);
     let session_source =
         SessionSource::SubAgent(SubAgentSource::Other("override-check".to_string()));
     let model_info =
         omc_core::test_support::construct_model_info_offline(model.as_str(), &config);
-    let session_telemetry = SessionTelemetry::new(
-        thread_id,
-        model.as_str(),
-        model_info.slug.as_str(),
-        /*account_id*/ None,
-        Some("test@test.com".to_string()),
-        auth_mode,
-        "test_originator".to_string(),
-        /*log_user_prompts*/ false,
-        "test".to_string(),
-        session_source.clone(),
-    );
 
     let client = ModelClient::new(
         omc_model_provider::create_model_provider(provider.clone(), /*auth_manager*/ None),
@@ -457,7 +409,6 @@ async fn responses_respects_model_info_overrides_from_config() {
         .stream(
             &Arc::new(prompt),
             &model_info,
-            &session_telemetry,
             effort,
             summary.unwrap_or(model_info.default_reasoning_summary),
             /*service_tier*/ None,

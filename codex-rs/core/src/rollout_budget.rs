@@ -55,7 +55,7 @@ impl ThreadBudgetPolicy {
     pub(crate) fn defer_compaction_start(
         &self,
         source: &omc_protocol::protocol::SessionSource,
-        phase: omc_analytics::CompactionPhase,
+        phase: crate::compaction::CompactionPhase,
     ) -> bool {
         work_gate::defer_compaction_start(self, source, phase)
     }

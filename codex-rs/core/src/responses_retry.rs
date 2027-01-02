@@ -6,6 +6,7 @@
 use std::time::Duration;
 
 use crate::client::ModelClientSession;
+use crate::compaction::CompactionPhase;
 use crate::context::ContentFilterGuidance;
 use crate::context::ContextualUserFragment;
 use crate::session::session::Session;
@@ -14,7 +15,6 @@ use crate::session::turn_context::TurnContext;
 use chrono::DurationRound;
 use chrono::TimeDelta;
 use chrono::Utc;
-use omc_analytics::CompactionPhase;
 use omc_client::RetryOperation;
 use omc_features::Feature;
 use omc_http_client::RetryAfter;
@@ -180,7 +180,7 @@ pub(crate) async fn handle_response_stream_error(
     }
     let requires_http_fallback = err.requires_http_fallback();
     let switched = (requires_http_fallback || retry_state.retries >= max_retries)
-        && client_session.try_switch_fallback_transport(&turn_context.session_telemetry, &err);
+        && client_session.try_switch_fallback_transport(&err);
     if switched {
         // Changing transport must not bypass the server's retry deadline.
         if let Some(retry_after) = retry_after {

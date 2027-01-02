@@ -30,7 +30,6 @@ use crate::shell_snapshot::ShellSnapshot;
 use crate::shell_snapshot::SnapshotCredentialBrokerState;
 use crate::thread_manager::RequiredResumeSessionId;
 use crate::turn_metadata::ExecutionMetadata;
-use omc_analytics::ThreadProductUpdate;
 use omc_attachment_store::AttachmentStore;
 use omc_exec_server::ExecutorCapabilityDiscoveryV2Cache;
 use omc_extension_api::ExtensionDataInit;
@@ -866,7 +865,7 @@ impl Session {
             history_initialization: Some(self.history_initialization),
             window_number: Some(window_number),
             context_window_id: Some(context_window_id),
-            analytics_enabled: Some(self.services.analytics_events_client.is_enabled()),
+            analytics_enabled: Some(turn_context.config.analytics_enabled != Some(false)),
             history_ingest_requested: turn_context.config.history_notes().history.then_some(true),
             forked_from_ordinal_exclusive: self
                 .forked_from_ordinal_exclusive
@@ -911,7 +910,6 @@ impl Session {
         environment_manager: Arc<EnvironmentManager>,
         inherited_environments: Option<TurnEnvironmentSnapshot>,
         inherited_model_id_mapping: Option<Arc<SessionModelIdMapping>>,
-        analytics_events_client: Option<AnalyticsEventsClient>,
         image_store: Arc<dyn AttachmentStore>,
         thread_store: Arc<dyn ThreadStore>,
         create_preparation: Option<ThreadStoreCreatePreparation>,
@@ -1221,11 +1219,6 @@ impl Session {
         let thread_extension_data = omc_extension_api::ExtensionData::new_with_init(
             thread_id.to_string(),
             thread_extension_init,
-        );
-        crate::agent::turn_metrics::register_thread(
-            &thread_extension_data,
-            &session_source,
-            &initial_history,
         );
         if let Some(required) = &required_cyber_access_programs {
             thread_extension_data.insert(
@@ -1576,9 +1569,16 @@ impl Session {
                 post_session_configured_events.push(event);
             }
             let telemetry_auth = auth.as_ref();
-            let auth_mode = telemetry_auth
-                .map(CodexAuth::auth_mode)
-                .map(TelemetryAuthMode::from);
+            let auth_mode = telemetry_auth.map(|auth| match auth.auth_mode() {
+                omc_protocol::auth::AuthMode::ApiKey
+                | omc_protocol::auth::AuthMode::BedrockApiKey
+                | omc_protocol::auth::AuthMode::BedrockAccessKeys => "ApiKey",
+                omc_protocol::auth::AuthMode::Chatgpt
+                | omc_protocol::auth::AuthMode::ChatgptAuthTokens
+                | omc_protocol::auth::AuthMode::Headers
+                | omc_protocol::auth::AuthMode::AgentIdentity
+                | omc_protocol::auth::AuthMode::PersonalAccessToken => "Chatgpt",
+            });
             let account_id = telemetry_auth.and_then(CodexAuth::get_account_id);
             let account_email = telemetry_auth.and_then(CodexAuth::get_account_email);
             let originator = session_configuration.originator.clone();
@@ -1588,94 +1588,17 @@ impl Session {
                 .collaboration_mode
                 .model()
                 .to_string();
-            let auth_env_telemetry = collect_auth_env_telemetry(
-                session_configuration.provider.info(),
-                auth_manager.codex_api_key_env_enabled(),
-            );
-            let mut session_telemetry = SessionTelemetry::new(
-                thread_id,
-                session_model.as_str(),
-                session_model.as_str(),
-                account_id.clone(),
-                account_email.clone(),
-                auth_mode,
-                originator.clone(),
-                config.otel.log_user_prompt,
-                terminal_type.clone(),
-                session_configuration.session_source.clone(),
-            )
-            .with_auth_env(auth_env_telemetry.to_otel_metadata())
-            .with_product_sku(config.apps_mcp_product_sku.as_deref())
-            .with_user_id(telemetry_auth.and_then(CodexAuth::get_chatgpt_user_id))
-            .with_tool_result_log_config(config.otel.tool_result);
-            if !config.otel.log_sse_deltas {
-                session_telemetry = session_telemetry.without_sse_delta_logs();
-            }
-            if let Some(metrics) = thread_extension_data.get::<omc_otel::MetricsClient>() {
-                session_telemetry = session_telemetry.with_metrics(metrics.as_ref().clone());
-            }
-            if let Some(service_name) = session_configuration.metrics_service_name.as_deref() {
-                session_telemetry = session_telemetry.with_metrics_service_name(service_name);
-            }
             let network_proxy_audit_metadata = NetworkProxyAuditMetadata {
                 conversation_id: Some(thread_id.to_string()),
                 app_version: Some(env!("CARGO_PKG_VERSION").to_string()),
                 user_account_id: account_id,
-                auth_mode: auth_mode.map(|mode| mode.to_string()),
+                auth_mode: auth_mode.map(str::to_owned),
                 originator: Some(originator),
                 user_email: account_email,
                 terminal_type: Some(terminal_type),
                 model: Some(session_model.clone()),
                 slug: Some(session_model),
             };
-            crate::config::emit_session_start_metrics(config.as_ref(), &session_telemetry);
-            let is_worktree = session_configuration
-                .cwd()
-                .canonicalize()
-                .ok()
-                .and_then(|cwd| {
-                    omc_git_utils::repository_identity(&cwd).and_then(|_| {
-                        get_git_repo_root(&cwd).map(|root| root.join(".git").is_file())
-                    })
-                });
-            let is_worktree_tag = match is_worktree {
-                Some(true) => "true",
-                Some(false) => "false",
-                None => "unknown",
-            };
-            let is_git_tag = if get_git_repo_root(session_configuration.cwd()).is_some() {
-                "true"
-            } else {
-                "false"
-            };
-            session_telemetry.counter(
-                THREAD_STARTED_METRIC,
-                /*inc*/ 1,
-                &[("is_git", is_git_tag), ("is_worktree", is_worktree_tag)],
-            );
-
-            let mcp_server_names =
-                omc_mcp::effective_mcp_servers(&mcp_projection.config, auth.as_ref())
-                    .into_iter()
-                    .filter_map(|(key, server)| server.enabled().then(|| key.name().to_owned()))
-                    .collect::<Vec<_>>();
-            session_telemetry.conversation_starts(
-                config.model_provider.name.as_str(),
-                session_configuration
-                    .step_settings
-                    .collaboration_mode
-                    .reasoning_effort(),
-                config
-                    .model_reasoning_summary
-                    .unwrap_or(ReasoningSummaryConfig::Auto),
-                config.model_context_window,
-                config.model_auto_compact_token_limit,
-                config.permissions.approval_policy.value(),
-                &config.permissions.effective_permission_profile(),
-                session_configuration.cwd().as_path(),
-                mcp_server_names.iter().map(String::as_str).collect(),
-                &crate::config::legacy_multi_agent_disabled_sources(&config.config_layer_stack),
-            );
 
             let default_shell = match session_configuration.user_shell_override.clone() {
                 Some(shell) => shell,
@@ -1722,7 +1645,6 @@ impl Session {
                 ShellSnapshot::new(
                     config.codex_home.clone(),
                     thread_id,
-                    session_telemetry.clone(),
                     state_db_ctx.clone(),
                     snapshot_credential_broker,
                     prefer_executor_shell_snapshots,
@@ -1736,9 +1658,7 @@ impl Session {
             .then(|| {
                 super::ExecutorDiscoveryPrewarm::new(
                     &config,
-                    thread_extension_data.get_or_init(|| {
-                        ExecutorCapabilityDiscoveryV2Cache::with_telemetry(session_telemetry.clone())
-                    }),
+                    thread_extension_data.get_or_init(ExecutorCapabilityDiscoveryV2Cache::default),
                 )
             });
             let turn_environments = Arc::new(ThreadEnvironments::from_selections(
@@ -1950,21 +1870,6 @@ impl Session {
                 });
             }
 
-            let analytics_events_client = if config.analytics_enabled == Some(false) {
-                if let Some(client) = &analytics_events_client {
-                    client.update_thread_product_sku(thread_id, ThreadProductUpdate::Clear);
-                }
-                AnalyticsEventsClient::disabled()
-            } else {
-                analytics_events_client.unwrap_or_else(AnalyticsEventsClient::disabled)
-            };
-            analytics_events_client.update_thread_product_sku(
-                thread_id,
-                match &config.apps_mcp_product_sku {
-                    Some(product) => ThreadProductUpdate::Set(product.clone()),
-                    None => ThreadProductUpdate::Clear,
-                },
-            );
             for item in initial_history.get_rollout_items() {
                 match item {
                     RolloutItem::Compacted(compacted) => {
@@ -1992,11 +1897,7 @@ impl Session {
             }
             let session_extension_data =
                 omc_extension_api::ExtensionData::new(session_id.to_string());
-            session_extension_data.insert(analytics_events_client.clone());
-            session_extension_data.insert(session_telemetry.clone());
             let mcp_resource_client = Arc::new(McpResourceClient::new(Arc::clone(&mcp_runtime)));
-            let extension_metrics =
-                extension_metrics::from_session_telemetry(session_telemetry.clone());
             let workspace_routing =
                 thread_extension_data.get_or_init(|| config.workspace_routing_context());
             for contributor in extensions.thread_lifecycle_contributors() {
@@ -2007,7 +1908,7 @@ impl Session {
                         persistent_thread_state_available: state_db_ctx.is_some(),
                         environments: environment_selections,
                         mcp_resource_client: Some(Arc::clone(&mcp_resource_client)),
-                        extension_metrics: Some(Arc::clone(&extension_metrics)),
+                        extension_metrics: None,
                         session_store: &session_extension_data,
                         thread_store: &thread_extension_data,
                     })
@@ -2158,9 +2059,9 @@ impl Session {
                     config.background_terminal_max_timeout,
                 ),
                 elicitations: crate::elicitation::ElicitationService::new(),
-                analytics_events_client,
                 hooks: arc_swap::ArcSwap::from_pointee(hooks),
                 rollout_thread_trace,
+                analytics_enabled: config.analytics_enabled != Some(false),
                 user_shell: Arc::new(default_shell),
                 show_raw_agent_reasoning: config.show_raw_agent_reasoning,
                 exec_policy,
@@ -2184,7 +2085,6 @@ impl Session {
                     )
                     .with_legacy_custom_ca_fallback()
                 },
-                session_telemetry,
                 models_manager: Arc::clone(&models_manager),
                 git_root_discovery,
                 tool_approvals: Mutex::new(ApprovalStore::default()),

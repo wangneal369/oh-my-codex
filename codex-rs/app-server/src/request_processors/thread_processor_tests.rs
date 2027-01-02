@@ -1275,10 +1275,7 @@ mod thread_processor_behavior_tests {
         let connection_id = ConnectionId(7);
 
         let (outgoing_tx, mut outgoing_rx) = tokio::sync::mpsc::channel(8);
-        let outgoing = Arc::new(OutgoingMessageSender::new(
-            outgoing_tx,
-            omc_analytics::AnalyticsEventsClient::disabled(),
-        ));
+        let outgoing = Arc::new(OutgoingMessageSender::new(outgoing_tx));
         let thread_outgoing = ThreadScopedOutgoingMessageSender::new(
             outgoing.clone(),
             vec![connection_id],
@@ -1403,10 +1400,7 @@ mod thread_processor_behavior_tests {
         let thread_id = test.session_configured.thread_id;
         let connection_id = ConnectionId(7);
         let (tx, mut rx) = tokio::sync::mpsc::channel(crate::CHANNEL_CAPACITY);
-        let outgoing = Arc::new(OutgoingMessageSender::new(
-            tx,
-            omc_analytics::AnalyticsEventsClient::disabled(),
-        ));
+        let outgoing = Arc::new(OutgoingMessageSender::new(tx));
         let thread_state_manager = ThreadStateManager::new();
         thread_state_manager
             .connection_initialized(connection_id, ConnectionCapabilities::default())

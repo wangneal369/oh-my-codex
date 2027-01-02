@@ -2,9 +2,28 @@
 //! completed assessments from failures without assigning risk to errors.
 
 use crate::GuardianAssessment;
-use omc_analytics::GuardianReviewFailureReason;
 use omc_protocol::protocol::CodexErrorInfo;
+use serde::Serialize;
 use tokio::time::Instant;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum GuardianReviewFailureReason {
+    StaleAuthorization,
+    Timeout,
+    Cancelled,
+    PromptBuildError,
+    SessionError,
+    ParseError,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum GuardianReviewSessionKind {
+    TrunkNew,
+    TrunkReused,
+    EphemeralForked,
+}
 
 #[derive(Debug)]
 pub enum GuardianReviewOutcome {

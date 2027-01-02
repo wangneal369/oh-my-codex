@@ -24,7 +24,6 @@ use crate::tools::sandboxing::executor_windows_sandbox_selection;
 use crate::turn_metadata::TurnGitEnrichment;
 use arc_swap::ArcSwap;
 use omc_core_plugins::PluginCommandAttribution;
-use omc_core_plugins::ResolvedPluginMetricsOperation;
 use omc_core_plugins::TrustedPluginRoots;
 use omc_exec_server::Environment;
 use omc_exec_server::ExecutorFileSystem;
@@ -411,8 +410,6 @@ pub struct TurnContext {
     /// Exposing the `ArcSwap` would let any caller with `&TurnContext` write without
     /// the active-turn lock. Use `publish_next_step_settings` with `&mut RunningTurn`.
     next_step_settings: ArcSwap<ResolvedStepSettings>,
-    /// Turn-wide telemetry; model-attributed step work should use `StepContext::session_telemetry`.
-    pub(crate) session_telemetry: SessionTelemetry,
     pub(crate) provider: SharedModelProvider,
     pub(crate) session_source: SessionSource,
     pub(crate) root_capabilities_restricted: bool,
@@ -515,7 +512,6 @@ impl TurnContext {
         available_models: Vec<ModelPreset>,
         turn_metadata_state: Arc<TurnMetadataState>,
     ) -> Self {
-        let session_telemetry = step_settings.telemetry(&self.session_telemetry);
         let extension_data = Arc::new(omc_extension_api::ExtensionData::new(sub_id.clone()));
         extension_data.insert_arc(self.skills_snapshot());
         if let Some(discovery) = self.extension_data.get::<HostSkillDiscovery>() {
@@ -526,7 +522,7 @@ impl TurnContext {
             sub_id,
             history_sequence_at_start: self.history_sequence_at_start,
             client_turn_id: None,
-            trace_id: current_span_trace_id(),
+            trace_id: None,
             realtime_active: self.realtime_active,
             code_mode_available: self.code_mode_available,
             overridden_direct_only_tool_namespaces: None,
@@ -539,7 +535,6 @@ impl TurnContext {
             disabled_plugin_ids: self.disabled_plugin_ids.clone(),
             active_host_plugin_identities: None,
             next_step_settings: ArcSwap::from(step_settings),
-            session_telemetry,
             provider: self.provider.clone(),
             session_source: self.session_source.clone(),
             root_capabilities_restricted: self.root_capabilities_restricted,
@@ -865,26 +860,6 @@ impl TurnContext {
         }
     }
 
-    pub(crate) async fn plugin_metrics_operation_for_command(
-        &self,
-        command: &[String],
-        cwd: &PathUri,
-        environment: &Environment,
-    ) -> Option<ResolvedPluginMetricsOperation> {
-        let trusted_roots = self.extension_data.get::<TrustedPluginRoots>()?;
-        if environment.is_remote() {
-            trusted_roots
-                .resolve_metrics_operation_in_filesystem(
-                    command,
-                    cwd,
-                    environment.get_filesystem().as_ref(),
-                )
-                .await
-        } else {
-            trusted_roots.resolve_metrics_operation(command, &cwd.to_abs_path().ok()?)
-        }
-    }
-
     /// Returns the thread's permissions unless its sole selected environment is ready.
     pub(crate) fn permission_profile(&self) -> PermissionProfile {
         self.initial_environments
@@ -1000,7 +975,6 @@ impl TurnContext {
             &config.features,
         ));
         config.service_tier = step_settings.service_tier.clone();
-        let session_telemetry = step_settings.telemetry(&self.session_telemetry);
 
         Self {
             sub_id: self.sub_id.clone(),
@@ -1020,7 +994,6 @@ impl TurnContext {
             disabled_plugin_ids: self.disabled_plugin_ids.clone(),
             active_host_plugin_identities: self.active_host_plugin_identities.clone(),
             next_step_settings: ArcSwap::from(step_settings),
-            session_telemetry,
             provider: self.provider.clone(),
             session_source: self.session_source.clone(),
             root_capabilities_restricted: self.root_capabilities_restricted,
@@ -1212,7 +1185,6 @@ impl Session {
         session_id: SessionId,
         session_grants: Arc<StdMutex<HashMap<String, AdditionalPermissionProfile>>>,
         auth_manager: Option<Arc<AuthManager>>,
-        session_telemetry: &SessionTelemetry,
         provider: SharedModelProvider,
         session_configuration: &SessionConfiguration,
         multi_agent_version: MultiAgentVersion,
@@ -1226,12 +1198,6 @@ impl Session {
         skills_snapshot: HostSkillsSnapshot,
     ) -> TurnContext {
         let model_info = &step_settings.model_info;
-        let session_telemetry_for_context = step_settings
-            .telemetry(session_telemetry)
-            .with_app_server_client(
-                session_configuration.app_server_client_name.clone(),
-                session_configuration.app_server_client_version.clone(),
-            );
         let session_source = session_configuration.session_source.clone();
         let available_models = models_manager.try_list_models().unwrap_or_default();
 
@@ -1320,7 +1286,7 @@ impl Session {
             sub_id,
             history_sequence_at_start: 0,
             client_turn_id: None,
-            trace_id: current_span_trace_id(),
+            trace_id: None,
             realtime_active: false,
             code_mode_available: true,
             config: per_turn_config,
@@ -1332,7 +1298,6 @@ impl Session {
             disabled_plugin_ids: session_configuration.disabled_plugin_ids.clone(),
             active_host_plugin_identities: None,
             next_step_settings: ArcSwap::from(step_settings),
-            session_telemetry: session_telemetry_for_context,
             provider,
             session_source,
             root_capabilities_restricted: session_configuration.root_capabilities_restricted,
@@ -1616,7 +1581,6 @@ impl Session {
             self.session_id(),
             Arc::clone(&self.services.granted_permissions_by_environment_id),
             Some(Arc::clone(&self.services.auth_manager)),
-            &self.services.session_telemetry,
             session_configuration.provider.clone(),
             &session_configuration,
             multi_agent_version,

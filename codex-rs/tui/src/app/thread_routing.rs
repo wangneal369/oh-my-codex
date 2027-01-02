@@ -2357,21 +2357,6 @@ impl App {
     }
 
     pub(super) fn handle_thread_event_now(&mut self, event: ThreadBufferedEvent) {
-        // Replay has its own handler; suppress repeated notifications for the current turn.
-        if !self.terminal_size_tags.labels.is_empty()
-            && let ThreadBufferedEvent::Notification(notification) = &event
-            && let ServerNotification::TurnStarted(started) = notification.as_ref()
-            && self
-                .active_thread_id()
-                .is_some_and(|id| id.to_string() == started.thread_id)
-            && self.thread_ledger.current_mut().chat_widget.last_turn_id() != Some(started.turn.id.as_str())
-        {
-            crate::terminal_size_telemetry::record(
-                &self.terminal_size_tags,
-                "turn_start",
-                crate::terminal_size_telemetry::read_size(),
-            );
-        }
         let needs_refresh = matches!(
             &event,
             ThreadBufferedEvent::Notification(notification)

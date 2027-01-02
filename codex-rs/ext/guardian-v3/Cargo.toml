@@ -12,7 +12,6 @@ workspace = true
 
 [dependencies]
 anyhow = { workspace = true }
-omc-analytics = { workspace = true }
 omc-api = { workspace = true }
 omc-context-fragments = { workspace = true }
 omc-core = { workspace = true }

@@ -228,7 +228,6 @@ async fn fetch_signing_keys(
     request: RequestBuilder,
     key_url: &str,
 ) -> Result<CachedSigningKeys, ArchiveVerificationFailure> {
-    let started = Instant::now();
     let result = async {
         let mut response = request
             .send()
@@ -292,23 +291,6 @@ async fn fetch_signing_keys(
         Ok(CachedSigningKeys { keys, expires_at })
     }
     .await;
-    if let Some(metrics) = omc_otel::global() {
-        let outcome = match &result {
-            Ok(_) => "success",
-            Err(failure) => failure.as_str(),
-        };
-        let tags = [("outcome", outcome)];
-        let _ = metrics.counter(
-            "codex.plugins.archive_signing_keys.fetch",
-            /*inc*/ 1,
-            &tags,
-        );
-        let _ = metrics.record_duration(
-            "codex.plugins.archive_signing_keys.fetch.duration_ms",
-            started.elapsed(),
-            &tags,
-        );
-    }
     result
 }
 

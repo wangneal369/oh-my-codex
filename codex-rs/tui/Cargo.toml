@@ -54,7 +54,6 @@ omc-message-history = { workspace = true }
 omc-model-provider = { workspace = true }
 omc-model-provider-info = { workspace = true }
 omc-models-manager = { workspace = true }
-omc-otel = { workspace = true }
 omc-plugin = { workspace = true }
 omc-protocol = { workspace = true }
 omc-realtime-webrtc = { workspace = true }

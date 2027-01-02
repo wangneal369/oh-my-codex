@@ -197,7 +197,7 @@ impl Session {
         }
         let turn = self.history_injection_context().await?;
         // The parent already prepared the images and their dimension notices.
-        self.record_prepared_conversation_items(&turn, turn.model_info(), items, Vec::new())
+        self.record_prepared_conversation_items(&turn, turn.model_info(), items)
             .await;
         self.flush_rollout().await?;
         Ok(())
@@ -346,16 +346,11 @@ impl Session {
         turn_context: &TurnContext,
         items: Vec<ResponseItemEnvelope>,
     ) -> std::io::Result<u64> {
-        let (items, images) = self
+        let items = self
             .prepare_input_items(turn_context, turn_context.model_info(), items)
             .await?;
         Ok(self
-            .record_prepared_conversation_items(
-                turn_context,
-                turn_context.model_info(),
-                items,
-                images,
-            )
+            .record_prepared_conversation_items(turn_context, turn_context.model_info(), items)
             .await)
     }
 
@@ -413,8 +408,8 @@ impl Session {
         items: Vec<ResponseItemEnvelope>,
         source: HistorySource<'_>,
     ) -> u64 {
-        let (items, images) = self.prepare_history_media(turn, model, items, source).await;
-        self.record_prepared_conversation_items(turn, model, items, images)
+        let items = self.prepare_history_media(turn, model, items, source).await;
+        self.record_prepared_conversation_items(turn, model, items)
             .await
     }
 
@@ -434,14 +429,13 @@ impl Session {
             self.try_ensure_rollout_materialized(PersistContext::Standard)
                 .await?;
         }
-        let (items, images) = self
+        let items = self
             .prepare_input_items(turn, model_info, vec![item])
             .await?;
         self.record_prepared_items(
             turn,
             model_info,
             items,
-            images,
             sealed_chunk.then_some(DurableRecord::RealtimeChunk),
             Some(origin),
         )

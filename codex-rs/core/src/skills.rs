@@ -4,11 +4,6 @@ use crate::session::session::Session;
 use crate::session::turn_context::TurnContext;
 use crate::session::turn_context::TurnEnvironment;
 use crate::tools::sandboxing::configured_windows_sandbox_selection;
-use omc_analytics::InvocationType;
-use omc_analytics::SkillInvocation;
-use omc_analytics::SkillInvocationLocation;
-use omc_analytics::TrackEventsContext;
-use omc_analytics::build_track_events_context;
 use omc_core_plugins::PluginsManager;
 use omc_exec_server::FileSystemSandboxContext;
 use omc_extension_api::SkillInvocationInput;
@@ -16,9 +11,6 @@ use omc_extension_api::SkillInvocationKind;
 use omc_features::Feature;
 use omc_file_system::EnvironmentAccess;
 use omc_file_system::EnvironmentAccessKey;
-use omc_otel::SkillInvocationEvent;
-use omc_otel::SkillInvocationType;
-use omc_otel::sanitize_metric_tag_value;
 use omc_protocol::openai_models::ModelInfo;
 use omc_protocol::protocol::SkillScope;
 use omc_skills::SkillMetadata;
@@ -26,6 +18,8 @@ use omc_skills_extension::HostSkillsLoadInput;
 use omc_skills_extension::HostSkillsRead;
 use omc_skills_extension::HostSkillsSnapshot;
 use omc_skills_extension::InjectedHostSkillPrompts;
+use omc_skills_extension::SkillInvocation;
+use omc_skills_extension::SkillInvocationLocation;
 use omc_skills_extension::detect_implicit_skill_invocation;
 use omc_skills_extension::record_plugin_turn_usage;
 use omc_utils_absolute_path::AbsolutePathBuf;
@@ -207,39 +201,18 @@ pub(crate) async fn emit_explicit_skill_invocations(
     turn_context: &TurnContext,
     mentioned_skills: &[SkillMetadata],
     injected_skills: &[SkillMetadata],
-    tracking: TrackEventsContext,
 ) {
     let injected_skill_paths = injected_skills
         .iter()
         .map(|skill| &skill.path_to_skills_md)
         .collect::<HashSet<_>>();
-    let model_slug_tag = sanitize_metric_tag_value(turn_context.model_info().slug.as_str());
-    let reasoning_effort = turn_context.effective_reasoning_effort_for_tracing();
     for skill in mentioned_skills {
-        let skill_name_tag = sanitize_metric_tag_value(skill.name.as_str());
-        let plugin_id_tag =
-            sanitize_metric_tag_value(skill.plugin_id.as_deref().unwrap_or("unattributed"));
-        let status = if injected_skill_paths.contains(&skill.path_to_skills_md) {
+        if injected_skill_paths.contains(&skill.path_to_skills_md) {
             record_plugin_turn_usage(
                 turn_context.extension_data.as_ref(),
                 skill.plugin_id.as_deref(),
             );
-            "ok"
-        } else {
-            "error"
-        };
-        turn_context.session_telemetry.counter(
-            "codex.skill.injected",
-            /*inc*/ 1,
-            &[
-                ("status", status),
-                ("skill", skill_name_tag.as_str()),
-                ("invoke_type", "explicit"),
-                ("plugin_id", plugin_id_tag.as_str()),
-                ("model_slug", model_slug_tag.as_str()),
-                ("reasoning_effort", reasoning_effort.as_str()),
-            ],
-        );
+        }
     }
 
     let injected_host_skill_prompts = turn_context
@@ -253,15 +226,6 @@ pub(crate) async fn emit_explicit_skill_invocations(
         {
             continue;
         }
-        turn_context
-            .session_telemetry
-            .skill_invocation(SkillInvocationEvent {
-                turn_id: &turn_context.sub_id,
-                skill_name: &skill.name,
-                scope: Some(skill.scope),
-                plugin_id: skill.plugin_id.as_deref(),
-                invocation_type: SkillInvocationType::Explicit,
-            });
         for contributor in sess.services.extensions.skill_invocation_contributors() {
             contributor
                 .on_skill_invocation(SkillInvocationInput {
@@ -275,23 +239,6 @@ pub(crate) async fn emit_explicit_skill_invocations(
                 .await;
         }
     }
-
-    let invocations = injected_skills
-        .iter()
-        .map(|skill| SkillInvocation {
-            skill_name: skill.name.clone(),
-            location: SkillInvocationLocation::Host {
-                path: skill.path_to_skills_md.clone(),
-                scope: skill.scope,
-            },
-            plugin_id: skill.plugin_id.clone(),
-            remote_plugin_id: skill.remote_plugin_id.clone(),
-            invocation_type: InvocationType::Explicit,
-        })
-        .collect();
-    sess.services
-        .analytics_events_client
-        .track_skill_invocations(tracking, invocations);
 }
 
 pub(crate) async fn maybe_emit_implicit_skill_invocation(
@@ -346,23 +293,6 @@ async fn emit_implicit_skill_invocation(
     if !inserted {
         return;
     }
-    turn_context
-        .session_telemetry
-        .skill_invocation(SkillInvocationEvent {
-            turn_id: &turn_context.sub_id,
-            skill_name: &skill_name,
-            scope: match &invocation.location {
-                SkillInvocationLocation::Host { scope, .. } => Some(*scope),
-                SkillInvocationLocation::Resource { scope, .. } => *scope,
-            },
-            plugin_id: invocation.plugin_id.as_deref(),
-            invocation_type: SkillInvocationType::Implicit,
-        });
-    let skill_name_tag = sanitize_metric_tag_value(skill_name.as_str());
-    let plugin_id_tag =
-        sanitize_metric_tag_value(invocation.plugin_id.as_deref().unwrap_or("unattributed"));
-    let model_slug_tag = sanitize_metric_tag_value(turn_context.model_info().slug.as_str());
-    let reasoning_effort = turn_context.effective_reasoning_effort_for_tracing();
     record_plugin_turn_usage(
         turn_context.extension_data.as_ref(),
         invocation.plugin_id.as_deref(),
@@ -380,31 +310,6 @@ async fn emit_implicit_skill_invocation(
             })
             .await;
     }
-
-    turn_context.session_telemetry.counter(
-        "codex.skill.injected",
-        /*inc*/ 1,
-        &[
-            ("status", "ok"),
-            ("skill", skill_name_tag.as_str()),
-            ("invoke_type", "implicit"),
-            ("plugin_id", plugin_id_tag.as_str()),
-            ("model_slug", model_slug_tag.as_str()),
-            ("reasoning_effort", reasoning_effort.as_str()),
-        ],
-    );
-    sess.services
-        .analytics_events_client
-        .track_skill_invocations(
-            build_track_events_context(
-                turn_context.model_info().slug.clone(),
-                sess.thread_id.to_string(),
-                turn_context.sub_id.clone(),
-                turn_context.originator.clone(),
-                Some(turn_context.turn_metadata_state.clone()),
-            ),
-            vec![invocation],
-        );
 }
 
 #[cfg(test)]

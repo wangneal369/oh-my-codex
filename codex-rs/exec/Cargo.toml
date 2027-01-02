@@ -35,7 +35,6 @@ omc-git-utils = { workspace = true }
 omc-history = { workspace = true }
 omc-login = { workspace = true }
 omc-model-provider-info = { workspace = true }
-omc-otel = { workspace = true }
 omc-protocol = { workspace = true }
 omc-rollout = { workspace = true }
 omc-user-input = { workspace = true }

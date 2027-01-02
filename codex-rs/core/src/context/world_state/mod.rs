@@ -32,9 +32,6 @@ use omc_extension_api::PreviousWorldStateSection;
 use omc_extension_api::RenderedWorldStateFragment;
 use omc_extension_api::WorldStateSectionContribution;
 use omc_features::Feature;
-use omc_otel::AdditionalContextKeyEvent;
-use omc_otel::SessionTelemetry;
-use omc_otel::WorldStateKeyEvent;
 use omc_protocol::ThreadId;
 use omc_protocol::models::ContentItem;
 use omc_protocol::models::ContentItemKind;
@@ -559,34 +556,8 @@ pub(crate) struct WorldState {
     pub(crate) with_input: bool,
     pub(crate) deferred: Option<DeferredWorldState>,
     input_step: Option<Arc<WorldState>>,
-    coverage: Option<Box<SectionCoverage>>,
     // Initialized only when the step leaves an environment update for input.
     input_roster: std::sync::OnceLock<Option<String>>,
-}
-
-/// The static section ID survives here, before fragments from different sections are merged.
-/// The submitted additional-context map never supplies an ID to this path.
-struct SectionCoverage {
-    telemetry: SessionTelemetry,
-    turn_id: String,
-    slug: String,
-    listed: Option<Vec<String>>,
-    getter_enabled: bool,
-}
-
-impl SectionCoverage {
-    fn record(&self, key: &'static str, can_defer: bool, byte_count: usize) {
-        let listed = is_listed(self.listed.as_deref(), key);
-        self.telemetry.world_state_key(WorldStateKeyEvent {
-            turn_id: &self.turn_id,
-            key,
-            slug: &self.slug,
-            listed,
-            getter_enabled: self.getter_enabled,
-            can_defer,
-            byte_count,
-        });
-    }
 }
 
 type DeferredValues = BTreeMap<String, Arc<str>>;
@@ -649,37 +620,16 @@ impl DeferredWorldState {
     }
 }
 
-/// Keep an absent catalog distinct from an empty list in both telemetry paths.
 fn is_listed(keys: Option<&[String]>, key: &str) -> Option<bool> {
     keys.map(|keys| keys.iter().any(|listed| listed == key))
 }
 
-/// Report catalog membership and eligibility independently, even with the getter off.
-fn should_defer_key(
-    turn: &TurnContext,
-    model: &ModelInfo,
-    log_key: bool,
-    key: &str,
-    can_defer: bool,
-    submitted_value_bytes: Option<usize>,
-) -> bool {
+fn should_defer_key(turn: &TurnContext, model: &ModelInfo, key: &str, can_defer: bool) -> bool {
     let listed = is_listed(model.injected_additional_context_keys.as_deref(), key);
     let getter_enabled = turn
         .config
         .features
         .enabled(Feature::AdditionalContextGetter);
-    if log_key {
-        turn.session_telemetry
-            .additional_context_key(AdditionalContextKeyEvent {
-                turn_id: &turn.sub_id,
-                slug: &model.slug,
-                getter_enabled,
-                key,
-                listed,
-                can_defer,
-                submitted_value_bytes,
-            });
-    }
     getter_enabled && can_defer && listed != Some(true)
 }
 
@@ -947,32 +897,10 @@ impl WorldState {
     }
 
     pub(crate) async fn defer_unlisted(&mut self, turn: &TurnContext, model: &ModelInfo) {
-        self.coverage = turn
-            .session_telemetry
-            .world_state_telemetry_enabled()
-            .then(|| {
-                Box::new(SectionCoverage {
-                    telemetry: turn.session_telemetry.clone(),
-                    turn_id: turn.sub_id.clone(),
-                    slug: model.slug.clone(),
-                    listed: model.injected_additional_context_keys.clone(),
-                    getter_enabled: turn
-                        .config
-                        .features
-                        .enabled(Feature::AdditionalContextGetter),
-                })
-            });
         let sections = self
             .sections
             .extract_if(.., |key, section| {
-                should_defer_key(
-                    turn,
-                    model,
-                    /*log_key*/ true,
-                    key,
-                    section.can_defer(),
-                    /*submitted_value_bytes*/ None,
-                )
+                should_defer_key(turn, model, key, section.can_defer())
             })
             .collect::<Vec<_>>();
         let Some(mut deferred) = DeferredWorldState::current(turn) else {
@@ -985,9 +913,6 @@ impl WorldState {
                 section.render_diff(PreviousSectionState::Absent, /*retained*/ None);
             self.resolve_host_roster(&mut updates).await;
             if updates.is_empty() {
-                if let Some(coverage) = &self.coverage {
-                    coverage.record(key, section.can_defer(), /*byte_count*/ 0);
-                }
                 continue;
             }
             let value = updates
@@ -1001,9 +926,6 @@ impl WorldState {
                 })
                 .collect::<Vec<_>>()
                 .join("\n");
-            if let Some(coverage) = &self.coverage {
-                coverage.record(key, section.can_defer(), value.len());
-            }
             deferred.step.insert(key.to_owned(), value.into());
         }
         self.deferred = Some(deferred);
@@ -1022,14 +944,7 @@ impl WorldState {
         }
         let mut eager = BTreeMap::new();
         for (key, entry) in &input.0 {
-            let defer = should_defer_key(
-                turn,
-                model,
-                /*log_key*/ !extend,
-                key,
-                /*can_defer*/ true,
-                Some(entry.value.len()),
-            );
+            let defer = should_defer_key(turn, model, key, /*can_defer*/ true);
             if let Some(state) = &mut deferred {
                 if defer {
                     state
@@ -1069,7 +984,6 @@ impl WorldState {
         AdditionalContextState::new(
             entries,
             turn.config.features.enabled(Feature::UntrustedAsToolOutput),
-            &turn.session_telemetry,
             ids,
         )
     }
@@ -1231,21 +1145,6 @@ impl WorldState {
             // new window. Keep the snapshot here so the next step sees that it was announced.
             if matches!(scope, RenderScope::FullContext) && id == TokenBudgetContext::ID {
                 continue;
-            }
-            if !INPUT_SECTIONS.contains(&id)
-                && let Some(coverage) = self
-                    .coverage
-                    .as_deref()
-                    .or_else(|| self.input_step.as_ref()?.coverage.as_deref())
-            {
-                coverage.record(
-                    id,
-                    section.can_defer(),
-                    section_updates
-                        .iter()
-                        .map(WorldStateUpdate::byte_count)
-                        .sum(),
-                );
             }
             updates.extend(section_updates);
         }

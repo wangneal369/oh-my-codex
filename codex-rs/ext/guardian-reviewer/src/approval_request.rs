@@ -1,7 +1,6 @@
 //! Owns Guardian approval-request data, classification, and assessment/reporting mappings.
 //! Request debug output excludes action arguments, which may contain credentials.
 
-use omc_analytics::GuardianReviewedAction;
 use omc_protocol::approvals::GuardianAssessmentAction;
 use omc_protocol::approvals::GuardianCommandSource;
 use omc_protocol::approvals::NetworkApprovalProtocol;
@@ -233,49 +232,6 @@ pub fn guardian_assessment_action(
             permissions: permissions.clone(),
         },
     })
-}
-
-pub fn guardian_reviewed_action(request: &GuardianApprovalRequest) -> GuardianReviewedAction {
-    match request {
-        GuardianApprovalRequest::NativeToolCall { .. } => GuardianReviewedAction::NativeToolCall {},
-        GuardianApprovalRequest::ExecCommand {
-            sandbox_permissions,
-            additional_permissions,
-            tty,
-            ..
-        } => GuardianReviewedAction::UnifiedExec {
-            sandbox_permissions: *sandbox_permissions,
-            additional_permissions: additional_permissions.as_ref().map(Into::into),
-            tty: *tty,
-        },
-        GuardianApprovalRequest::WriteStdin { tty, .. } => {
-            GuardianReviewedAction::WriteStdin { tty: *tty }
-        }
-        GuardianApprovalRequest::ApplyPatch { .. } => GuardianReviewedAction::ApplyPatch {},
-        GuardianApprovalRequest::NetworkAccess { protocol, port, .. } => {
-            GuardianReviewedAction::NetworkAccess {
-                protocol: *protocol,
-                port: *port,
-            }
-        }
-        GuardianApprovalRequest::McpToolCall {
-            server,
-            tool_name,
-            connector_id,
-            connector_name,
-            tool_title,
-            ..
-        } => GuardianReviewedAction::McpToolCall {
-            server: server.clone(),
-            tool_name: tool_name.clone(),
-            connector_id: connector_id.clone(),
-            connector_name: connector_name.clone(),
-            tool_title: tool_title.clone(),
-        },
-        GuardianApprovalRequest::RequestPermissions { .. } => {
-            GuardianReviewedAction::RequestPermissions {}
-        }
-    }
 }
 
 pub fn guardian_request_target_item_id(request: &GuardianApprovalRequest) -> Option<&str> {

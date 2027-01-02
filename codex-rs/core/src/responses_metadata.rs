@@ -2,11 +2,11 @@ use omc_protocol::RequestCountry;
 use std::collections::BTreeMap;
 use std::collections::HashMap;
 
-use omc_analytics::CompactionImplementation;
-use omc_analytics::CompactionPhase;
-use omc_analytics::CompactionReason;
-use omc_analytics::CompactionStrategy;
-use omc_analytics::CompactionTrigger;
+use crate::compaction::CompactionImplementation;
+use crate::compaction::CompactionPhase;
+use crate::compaction::CompactionReason;
+use crate::compaction::CompactionStrategy;
+use crate::compaction::CompactionTrigger;
 use omc_git_utils::SanitizedGitUrl;
 use omc_protocol::ContextWindowId;
 use omc_protocol::ThreadId;

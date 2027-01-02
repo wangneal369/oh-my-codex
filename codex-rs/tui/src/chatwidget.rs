@@ -123,8 +123,6 @@ use omc_git_utils::current_branch_name;
 use omc_git_utils::get_git_repo_root;
 use omc_git_utils::local_git_branches;
 use omc_git_utils::recent_commits;
-use omc_otel::RuntimeMetricsSummary;
-use omc_otel::SessionTelemetry;
 use omc_plugin::PluginCapabilitySummary;
 use omc_protocol::ThreadId;
 use omc_protocol::account::PlanType;
@@ -516,7 +514,6 @@ pub(crate) struct ChatWidgetInit {
     pub(crate) status_line_invalid_items_warned: Arc<AtomicBool>,
     // Shared latch so we only warn once about invalid terminal-title item IDs.
     pub(crate) terminal_title_invalid_items_warned: Arc<AtomicBool>,
-    pub(crate) session_telemetry: SessionTelemetry,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -601,7 +598,6 @@ pub(crate) struct ChatWidget {
     worktree_popup_request_id: Option<uuid::Uuid>,
     permission_profiles_menu_opened: bool,
     model_popup_model_ids: Vec<String>,
-    session_telemetry: SessionTelemetry,
     session_header: SessionHeader,
     pub(crate) initial_user_message: Option<UserMessage>,
     status_account_display: Option<StatusAccountDisplay>,
@@ -796,8 +792,6 @@ pub(crate) struct ChatWidget {
     /// We require the second press to match this key so `Ctrl+C` followed by
     /// `Ctrl+D` (or vice versa) doesn't quit accidentally.
     quit_shortcut_key: Option<KeyBinding>,
-    // Runtime metrics accumulated across delta snapshots for the active turn.
-    turn_runtime_metrics: RuntimeMetricsSummary,
     last_rendered_width: std::cell::Cell<Option<u16>>,
     // Current session rollout path (if known)
     current_rollout_path: Option<PathBuf>,
@@ -2275,15 +2269,6 @@ impl ChatWidget {
     pub(crate) fn clear_token_usage(&mut self) {
         self.token_info = None;
     }
-}
-
-fn has_websocket_timing_metrics(summary: RuntimeMetricsSummary) -> bool {
-    summary.responses_api_overhead_ms > 0
-        || summary.responses_api_inference_time_ms > 0
-        || summary.responses_api_engine_iapi_ttft_ms > 0
-        || summary.responses_api_engine_service_ttft_ms > 0
-        || summary.responses_api_engine_iapi_tbt_ms > 0.0
-        || summary.responses_api_engine_service_tbt_ms > 0.0
 }
 
 impl Drop for ChatWidget {

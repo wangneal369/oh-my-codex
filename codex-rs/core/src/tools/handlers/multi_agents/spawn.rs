@@ -8,13 +8,11 @@ use crate::agent::control::render_input_preview;
 use crate::agent::exceeds_thread_spawn_depth_limit;
 use crate::agent::helper_daybreak::turn::explicit_program_for_agent;
 use crate::agent::next_thread_spawn_depth;
-use crate::agent::role::DEFAULT_ROLE_NAME;
 use crate::agent::types::SpawnAgentForkMode;
 use crate::agent::types::SpawnAgentOptions;
 use crate::agent::types::SpawnProgramSource;
 use crate::tools::handlers::multi_agents_spec::SpawnAgentToolOptions;
 use crate::tools::handlers::multi_agents_spec::create_spawn_agent_tool_v1;
-use omc_protocol::protocol::MultiAgentVersion;
 use omc_tools::ToolSpec;
 use omc_user_input::ResolvedUserInput;
 
@@ -156,27 +154,9 @@ async fn handle_spawn_agent(
             },
         })
         .await
-        .map_err(|err| {
-            record_collab_spawn_failure(
-                &turn.session_telemetry,
-                turn.config.apps_mcp_product_sku.as_deref(),
-                &err,
-                &call_id,
-                &turn.sub_id,
-                fork_mode.as_ref(),
-                MultiAgentVersion::V1,
-            );
-            collab_spawn_error(err)
-        });
+        .map_err(collab_spawn_error);
     let (new_thread_id, status) = match &result {
-        Ok((spawned_agent, _)) => {
-            turn.session_telemetry.record_multi_agent_spawned(
-                session.session_id(),
-                &turn.sub_id,
-                spawned_agent.thread_id,
-            );
-            (Some(spawned_agent.thread_id), spawned_agent.status.clone())
-        }
+        Ok((spawned_agent, _)) => (Some(spawned_agent.thread_id), spawned_agent.status.clone()),
         Err(_) => (None, AgentStatus::NotFound),
     };
     let agent_snapshot = result.as_ref().ok().map(|(_, config)| config);
@@ -222,12 +202,6 @@ async fn handle_spawn_agent(
         .await;
     let (spawned_agent, _) = result?;
     let new_thread_id = spawned_agent.thread_id;
-    let role_tag = role_name.unwrap_or(DEFAULT_ROLE_NAME);
-    turn.session_telemetry.counter(
-        "codex.multi_agent.spawn",
-        /*inc*/ 1,
-        &[("role", role_tag), ("version", "v1")],
-    );
 
     Ok(SpawnAgentResult {
         agent_id: new_thread_id.to_string(),

@@ -516,13 +516,10 @@ impl McpConnectionSet {
             target: "codex_otel.trace_safe",
             tracing::Level::INFO
         );
-        let product_sku = omc_otel::bounded_product_sku(Some(
-            config
-                .apps_mcp_product_sku
-                .as_deref()
-                .unwrap_or(crate::mcp::DEFAULT_CODEX_APPS_MCP_PRODUCT_SKU),
-        ))
-        .unwrap_or("unknown");
+        let product_sku = config
+            .apps_mcp_product_sku
+            .as_deref()
+            .unwrap_or(crate::mcp::DEFAULT_CODEX_APPS_MCP_PRODUCT_SKU);
         let optional_mcp_startup_grace = config.optional_mcp_startup_grace;
         let server_snapshots =
             join_all(self.servers.iter().map(|(server_name, view)| async move {

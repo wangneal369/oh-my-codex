@@ -14,7 +14,6 @@ use serde::Deserializer;
 use serde::Serialize;
 use serde_json::Value;
 use std::fmt;
-use std::time::Instant;
 
 use omc_http_client::RequestBuilder;
 use http::HeaderMap;
@@ -291,13 +290,6 @@ impl RemotePluginArchiveDownload {
         plugin_scope: &'static str,
         failure_reason: &'static str,
     ) {
-        if let Some(metrics) = omc_otel::global() {
-            let tags = [
-                ("plugin_scope", plugin_scope),
-                ("failure_reason", failure_reason),
-            ];
-            let _ = metrics.counter(ARCHIVE_DOWNLOAD_FAILED_EVENT, /*inc*/ 1, &tags);
-        }
         tracing::event!(
             name: ARCHIVE_DOWNLOAD_FAILED_EVENT,
             target: "codex_otel.log_only",
@@ -323,7 +315,6 @@ impl RemotePluginArchiveDownload {
     where
         Fut: Future<Output = Result<(RequestBuilder, HeaderMap), ArchiveVerificationFailure>>,
     {
-        let started = Instant::now();
         // The authenticated key list determines the kind. Digest and key lookup failures precede it.
         let mut archive_kind = "unknown";
         let result = async {
@@ -372,19 +363,6 @@ impl RemotePluginArchiveDownload {
                 reason
             }
         };
-        if let Some(metrics) = omc_otel::global() {
-            let tags = [
-                ("outcome", outcome),
-                ("archive_kind", archive_kind),
-                ("plugin_scope", plugin_scope),
-            ];
-            let _ = metrics.counter(ARCHIVE_VERIFICATION_EVENT, /*inc*/ 1, &tags);
-            let _ = metrics.record_duration(
-                "codex.plugins.archive_verification.duration_ms",
-                started.elapsed(),
-                &tags,
-            );
-        }
         tracing::event!(
             name: ARCHIVE_VERIFICATION_EVENT,
             target: "codex_otel.log_only",

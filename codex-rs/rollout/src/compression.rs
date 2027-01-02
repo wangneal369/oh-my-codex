@@ -1269,26 +1269,11 @@ mod metrics {
         );
     }
 
-    pub(super) fn counter(name: &str, tags: &[(&str, &str)]) {
-        let Some(metrics) = omc_otel::global() else {
-            return;
-        };
-        let _ = metrics.counter(name, /*inc*/ 1, tags);
-    }
+    pub(super) fn counter(_name: &str, _tags: &[(&str, &str)]) {}
 
-    fn histogram(name: &str, value: i64, tags: &[(&str, &str)]) {
-        let Some(metrics) = omc_otel::global() else {
-            return;
-        };
-        let _ = metrics.histogram(name, value, tags);
-    }
+    fn histogram(_name: &str, _value: i64, _tags: &[(&str, &str)]) {}
 
-    pub(super) fn duration_histogram(name: &str, duration: Duration, tags: &[(&str, &str)]) {
-        let Some(metrics) = omc_otel::global() else {
-            return;
-        };
-        let _ = metrics.record_duration(name, duration, tags);
-    }
+    pub(super) fn duration_histogram(_name: &str, _duration: Duration, _tags: &[(&str, &str)]) {}
 
     fn saturating_i64(value: impl TryInto<i64>) -> i64 {
         value.try_into().unwrap_or(i64::MAX)

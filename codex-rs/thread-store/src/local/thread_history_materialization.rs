@@ -26,8 +26,6 @@ use crate::ThreadStoreResult;
 #[path = "thread_history_materialization_pipeline.rs"]
 mod pipeline;
 
-const SQLITE_PROJECTION_METRIC: &str = "codex.thread_history.sqlite_projection";
-const SQLITE_PROJECTION_ANOMALY_METRIC: &str = "codex.thread_history.sqlite_projection.anomaly";
 const BATCH_SOURCE_BYTES: u64 = 1024 * 1024;
 const BATCH_STEPS: usize = 256;
 
@@ -457,6 +455,7 @@ fn read_projection_batches(
 }
 
 #[derive(Clone, Copy)]
+#[allow(dead_code)]
 enum ProjectionAnomaly {
     MalformedJson,
     UnknownLine,
@@ -466,41 +465,9 @@ enum ProjectionAnomaly {
     InvalidTimestamp,
 }
 
-impl ProjectionAnomaly {
-    fn tag(self) -> &'static str {
-        match self {
-            Self::MalformedJson => "malformed_json",
-            Self::UnknownLine => "unknown_line",
-            Self::MissingOrdinal => "missing_ordinal",
-            Self::DuplicateOrRegressedOrdinal => "duplicate_or_regressed_ordinal",
-            Self::ForwardOrdinalGap => "forward_ordinal_gap",
-            Self::InvalidTimestamp => "invalid_timestamp",
-        }
-    }
-}
+fn record_projection_outcome(_result: &ThreadStoreResult<()>) {}
 
-fn record_projection_outcome(result: &ThreadStoreResult<()>) {
-    let Some(metrics) = omc_otel::global() else {
-        return;
-    };
-    let outcome = if result.is_ok() { "success" } else { "error" };
-    let _ = metrics.counter(
-        SQLITE_PROJECTION_METRIC,
-        /*inc*/ 1,
-        &[("outcome", outcome)],
-    );
-}
-
-fn record_projection_anomaly(anomaly: ProjectionAnomaly) {
-    let Some(metrics) = omc_otel::global() else {
-        return;
-    };
-    let _ = metrics.counter(
-        SQLITE_PROJECTION_ANOMALY_METRIC,
-        /*inc*/ 1,
-        &[("kind", anomaly.tag())],
-    );
-}
+fn record_projection_anomaly(_anomaly: ProjectionAnomaly) {}
 
 fn thread_store_io_error(err: std::io::Error) -> ThreadStoreError {
     ThreadStoreError::Internal {

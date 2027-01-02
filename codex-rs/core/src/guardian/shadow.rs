@@ -6,7 +6,6 @@ use crate::guardian::runtime::ReviewRuntime;
 use crate::guardian_review::ShadowReviewer;
 use omc_extension_api::ExtensionData;
 use omc_features::Feature;
-use omc_guardian_reviewer::CohortSample;
 use omc_guardian_reviewer::GuardianReviewOutcome;
 use omc_guardian_reviewer::GuardianReviewSessionOutcome;
 use omc_guardian_reviewer::ReviewDeadline;
@@ -14,9 +13,7 @@ use omc_guardian_reviewer::ReviewHost;
 use omc_guardian_reviewer::ReviewerTasks;
 use omc_guardian_reviewer::run_before_review_deadline;
 use omc_protocol::approvals::GuardianReviewReason;
-use omc_protocol::protocol::ReviewDecision;
 use std::sync::Arc;
-use std::time::Instant;
 use tokio_util::sync::CancellationToken;
 use tokio_util::sync::DropGuard;
 
@@ -36,7 +33,7 @@ pub(in crate::guardian) fn start(
     live: &ReviewRuntime,
     approval_id: &str,
     reason: GuardianReviewReason,
-) -> Option<(DropGuard, CohortSample)> {
+) -> Option<DropGuard> {
     // A fresh review cannot be cut short by a late async approval.
     if reason != GuardianReviewReason::FreshRequired {
         return None;
@@ -69,15 +66,6 @@ pub(in crate::guardian) fn start(
     {
         return None;
     }
-    let telemetry = &live.context.turn().session_telemetry;
-    let category = live.request.category;
-    let posts_at_start = observer.reviewer.subscribed_post_count();
-    let [baseline, candidate] = CohortSample::start(
-        telemetry,
-        category,
-        observer.variant.label(),
-        Instant::now(),
-    );
     let deadline = ReviewDeadline::from_timeout(config.guardian_review_timeout);
     let mut shadow = live.clone();
     if !observer.replay_actor_history {
@@ -103,13 +91,11 @@ pub(in crate::guardian) fn start(
             Ok(Ok(result)) => result,
             Err(GuardianReviewSessionOutcome::TimedOut) => {
                 tracing::debug!(%review_id, "Guardian shadow preparation timed out");
-                candidate.preparation_failed(&ReviewDecision::TimedOut, deadline);
                 return;
             }
             Err(_) => return, // Cancelled while waiting for preparation.
-            Ok(Err(decision)) => {
+            Ok(Err(_)) => {
                 tracing::debug!(%review_id, "Guardian shadow preparation failed");
-                candidate.preparation_failed(&decision, deadline);
                 return;
             }
         };
@@ -117,13 +103,12 @@ pub(in crate::guardian) fn start(
             return;
         };
         attached.config.spawn_config.feedback_enabled = false;
-        attached.posts_at_start = Some(posts_at_start);
         // Drive a single attempt to completion, including cancellation and draining the session.
         // A retry could observe instructions that arrived after the live decision.
         if shadow.history_reset.is_cancelled() || cancel.is_cancelled() {
             return;
         }
-        let (outcome, analytics) = attached
+        let outcome = attached
             .attempt(
                 &shadow.session,
                 &prepared,
@@ -139,9 +124,8 @@ pub(in crate::guardian) fn start(
         // after the verdict was validated. Keep completed verdicts in the comparison.
         if cancel.is_cancelled() && matches!(&outcome, GuardianReviewOutcome::Error(_)) {
             tracing::debug!(%review_id, "Guardian shadow review cancelled");
-            return; // Dropping the sample records cancellation.
+            return;
         }
-        candidate.finish(&outcome, &analytics);
         match outcome {
             GuardianReviewOutcome::Completed(assessment) => {
                 tracing::debug!(%review_id, outcome = ?assessment.outcome, "Guardian shadow verdict");
@@ -165,5 +149,5 @@ pub(in crate::guardian) fn start(
         drop(cancel_on_interrupt);
         review.await; // Drain the cancelled attempt before releasing its reviewer.
     });
-    Some((pending, baseline))
+    Some(pending)
 }

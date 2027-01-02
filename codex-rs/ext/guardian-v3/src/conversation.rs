@@ -5,7 +5,7 @@ use crate::LiveRetrievalBinding;
 use crate::inbox::ActorInbox;
 use crate::persistent::PersistentEvidence;
 use crate::persistent::Replies;
-use omc_analytics::GuardianReviewSessionKind;
+use omc_guardian_reviewer::GuardianReviewSessionKind;
 use omc_core::CodexThread;
 use omc_core::ThreadManager;
 use omc_core::config::Config;

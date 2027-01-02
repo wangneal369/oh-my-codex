@@ -1,9 +1,6 @@
 //! Converts reviewer outcomes into decisions and reports. The host publishes these
 //! reports and applies them only to the action whose evidence was reviewed.
 
-use omc_analytics::GuardianReviewAnalyticsResult;
-use omc_analytics::GuardianReviewDecision;
-use omc_analytics::GuardianReviewTerminalStatus;
 use omc_prompts::ResolvedModelMessages;
 use omc_prompts::render_guardian_rejection;
 use omc_protocol::openai_models::ModelInfo;
@@ -37,7 +34,6 @@ pub struct ReviewCompletion {
     /// Absent for actions reviewed without an action-specific client report.
     pub event: Option<GuardianAssessmentEvent>,
     pub warning: Option<String>,
-    pub analytics: GuardianReviewAnalyticsResult,
     /// Only completed assessments may enter the evidence cache or count as policy denials.
     pub assessment_outcome: Option<GuardianAssessmentOutcome>,
 }
@@ -47,7 +43,6 @@ pub fn complete_review(
     model: &ModelInfo,
     require_guardian: bool,
     mut event: Option<GuardianAssessmentEvent>,
-    mut analytics: GuardianReviewAnalyticsResult,
 ) -> ReviewCompletion {
     let completed_assessment = match &outcome {
         GuardianReviewOutcome::Completed(assessment) => Some(assessment.outcome),
@@ -60,127 +55,90 @@ pub fn complete_review(
                 event.decision_source = None;
                 event.rationale = Some("Approved using a current low-risk async score.".to_owned());
             }
-            analytics.decision = GuardianReviewDecision::Approved;
-            analytics.terminal_status = GuardianReviewTerminalStatus::Approved;
-            analytics.failure_reason = None;
             return ReviewCompletion {
                 decision: Some(ReviewDecision::Approved),
                 event,
                 warning: None,
-                analytics,
                 assessment_outcome: None,
             };
         }
-        GuardianReviewOutcome::Completed(assessment) => {
-            let approved = matches!(assessment.outcome, GuardianAssessmentOutcome::Allow);
-            analytics.decision = if approved {
-                GuardianReviewDecision::Approved
-            } else {
-                GuardianReviewDecision::Denied
-            };
-            analytics.terminal_status = if approved {
-                GuardianReviewTerminalStatus::Approved
-            } else {
-                GuardianReviewTerminalStatus::Denied
-            };
-            analytics.failure_reason = None;
-            analytics.risk_level = Some(assessment.risk_level);
-            analytics.user_authorization = Some(assessment.user_authorization);
-            analytics.outcome = Some(assessment.outcome);
-            assessment
-        }
-        GuardianReviewOutcome::Error(error) => {
-            analytics.failure_reason = Some(error.failure_reason());
-            match error {
-                GuardianReviewError::InputBudgetExceeded if !require_guardian => {
-                    let rationale =
-                        format!("Automatic approval review failed: {INPUT_BUDGET_MESSAGE}");
-                    analytics.decision = GuardianReviewDecision::Aborted;
-                    analytics.terminal_status = GuardianReviewTerminalStatus::Aborted;
-                    if let Some(event) = event.as_mut() {
-                        event.status = GuardianAssessmentStatus::Aborted;
-                        event.rationale = Some(rationale.clone());
-                    }
-                    return ReviewCompletion {
-                        decision: None,
-                        event,
-                        warning: Some(rationale),
-                        analytics,
-                        assessment_outcome: None,
-                    };
+        GuardianReviewOutcome::Completed(assessment) => assessment,
+        GuardianReviewOutcome::Error(error) => match error {
+            GuardianReviewError::InputBudgetExceeded if !require_guardian => {
+                let rationale = format!("Automatic approval review failed: {INPUT_BUDGET_MESSAGE}");
+                if let Some(event) = event.as_mut() {
+                    event.status = GuardianAssessmentStatus::Aborted;
+                    event.rationale = Some(rationale.clone());
                 }
-                GuardianReviewError::Timeout => {
-                    let rationale = "Automatic approval review timed out while evaluating the requested approval.".to_string();
-                    analytics.decision = GuardianReviewDecision::Denied;
-                    analytics.terminal_status = GuardianReviewTerminalStatus::TimedOut;
-                    if let Some(event) = event.as_mut() {
-                        event.status = GuardianAssessmentStatus::TimedOut;
-                        event.rationale = Some(rationale.clone());
-                    }
-                    return ReviewCompletion {
-                        decision: Some(ReviewDecision::TimedOut),
-                        event,
-                        warning: Some(rationale),
-                        analytics,
-                        assessment_outcome: None,
-                    };
-                }
-                GuardianReviewError::Cancelled => {
-                    analytics.decision = GuardianReviewDecision::Aborted;
-                    analytics.terminal_status = GuardianReviewTerminalStatus::Aborted;
-                    if let Some(event) = event.as_mut() {
-                        event.status = GuardianAssessmentStatus::Aborted;
-                    }
-                    return ReviewCompletion {
-                        decision: Some(ReviewDecision::Abort),
-                        event,
-                        warning: None,
-                        analytics,
-                        assessment_outcome: None,
-                    };
-                }
-                GuardianReviewError::StaleAuthorization
-                | GuardianReviewError::InputBudgetExceeded
-                | GuardianReviewError::PromptBuild { .. }
-                | GuardianReviewError::Session { .. }
-                | GuardianReviewError::Parse { .. } => {
-                    let message = match &error {
-                        GuardianReviewError::InputBudgetExceeded => INPUT_BUDGET_MESSAGE,
-                        GuardianReviewError::StaleAuthorization => {
-                            "authorization changed before approval could be applied"
-                        }
-                        GuardianReviewError::PromptBuild { message }
-                        | GuardianReviewError::Session { message, .. }
-                        | GuardianReviewError::Parse { message } => message,
-                        GuardianReviewError::Timeout | GuardianReviewError::Cancelled => {
-                            "guardian review failed"
-                        }
-                    };
-                    analytics.decision = GuardianReviewDecision::Denied;
-                    analytics.terminal_status = GuardianReviewTerminalStatus::FailedClosed;
-                    let rationale = format!("Automatic approval review failed: {message}");
-                    let instructions = if matches!(error, GuardianReviewError::StaleAuthorization) {
-                        STALE_AUTHORIZATION_INSTRUCTIONS
-                    } else {
-                        REVIEW_FAILURE_INSTRUCTIONS
-                    };
-                    // Keep the existing blocked status for client compatibility.
-                    if let Some(event) = event.as_mut() {
-                        event.status = GuardianAssessmentStatus::Denied;
-                        event.rationale = Some(rationale.clone());
-                    }
-                    return ReviewCompletion {
-                        decision: Some(ReviewDecision::denied(format!(
-                            "{rationale}\n{instructions}"
-                        ))),
-                        event,
-                        warning: Some(rationale),
-                        analytics,
-                        assessment_outcome: None,
-                    };
-                }
+                return ReviewCompletion {
+                    decision: None,
+                    event,
+                    warning: Some(rationale),
+                    assessment_outcome: None,
+                };
             }
-        }
+            GuardianReviewError::Timeout => {
+                let rationale = "Automatic approval review timed out while evaluating the requested approval.".to_string();
+                if let Some(event) = event.as_mut() {
+                    event.status = GuardianAssessmentStatus::TimedOut;
+                    event.rationale = Some(rationale.clone());
+                }
+                return ReviewCompletion {
+                    decision: Some(ReviewDecision::TimedOut),
+                    event,
+                    warning: Some(rationale),
+                    assessment_outcome: None,
+                };
+            }
+            GuardianReviewError::Cancelled => {
+                if let Some(event) = event.as_mut() {
+                    event.status = GuardianAssessmentStatus::Aborted;
+                }
+                return ReviewCompletion {
+                    decision: Some(ReviewDecision::Abort),
+                    event,
+                    warning: None,
+                    assessment_outcome: None,
+                };
+            }
+            GuardianReviewError::StaleAuthorization
+            | GuardianReviewError::InputBudgetExceeded
+            | GuardianReviewError::PromptBuild { .. }
+            | GuardianReviewError::Session { .. }
+            | GuardianReviewError::Parse { .. } => {
+                let message = match &error {
+                    GuardianReviewError::InputBudgetExceeded => INPUT_BUDGET_MESSAGE,
+                    GuardianReviewError::StaleAuthorization => {
+                        "authorization changed before approval could be applied"
+                    }
+                    GuardianReviewError::PromptBuild { message }
+                    | GuardianReviewError::Session { message, .. }
+                    | GuardianReviewError::Parse { message } => message,
+                    GuardianReviewError::Timeout | GuardianReviewError::Cancelled => {
+                        "guardian review failed"
+                    }
+                };
+                let rationale = format!("Automatic approval review failed: {message}");
+                let instructions = if matches!(error, GuardianReviewError::StaleAuthorization) {
+                    STALE_AUTHORIZATION_INSTRUCTIONS
+                } else {
+                    REVIEW_FAILURE_INSTRUCTIONS
+                };
+                // Keep the existing blocked status for client compatibility.
+                if let Some(event) = event.as_mut() {
+                    event.status = GuardianAssessmentStatus::Denied;
+                    event.rationale = Some(rationale.clone());
+                }
+                return ReviewCompletion {
+                    decision: Some(ReviewDecision::denied(format!(
+                        "{rationale}\n{instructions}"
+                    ))),
+                    event,
+                    warning: Some(rationale),
+                    assessment_outcome: None,
+                };
+            }
+        },
     };
     let approved = matches!(assessment.outcome, GuardianAssessmentOutcome::Allow);
     let verdict = if approved { "approved" } else { "denied" };
@@ -225,7 +183,6 @@ pub fn complete_review(
         decision: Some(decision),
         event,
         warning: Some(warning),
-        analytics,
         assessment_outcome: completed_assessment,
     }
 }

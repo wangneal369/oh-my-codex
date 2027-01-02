@@ -408,16 +408,8 @@ where
                         break TransportExitReason::OutgoingClosed;
                     };
                     messages_dequeued += 1;
-                    if let omc_exec_server_protocol::JSONRPCMessage::Request(request) = &message {
-                        // Link transport progress to the existing RPC trace without copying
-                        // its method, ID, payload or unvalidated trace carrier into fields.
+                    if let omc_exec_server_protocol::JSONRPCMessage::Request(_request) = &message {
                         let span = tracing::info_span!("codex.exec_server.noise_request_write", stream_id);
-                        if let Some(trace) = &request.trace {
-                            omc_otel::set_parent_from_w3c_trace_context(&span, trace);
-                        }
-                        // Live JSON correlation reads OtelData before this span closes.
-                        // Setting a remote parent alone leaves its trace ID lazy.
-                        let _ = omc_otel::span_w3c_trace_context(&span);
                         tracing::event!(
                             name: "codex.exec_server.request_dequeued",
                             target: "codex_otel.trace_safe",

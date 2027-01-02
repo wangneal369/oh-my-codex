@@ -1,8 +1,8 @@
 //! Background compaction eligibility and cancellation.
 
 use super::*;
-use omc_analytics::CompactionReason;
-use omc_analytics::CompactionTrigger;
+use crate::compaction::CompactionReason;
+use crate::compaction::CompactionTrigger;
 use omc_login::CodexAuth;
 use omc_protocol::models::AudioReference;
 use omc_protocol::models::ContentItem;

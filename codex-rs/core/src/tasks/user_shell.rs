@@ -59,11 +59,6 @@ pub(crate) async fn execute_user_shell_command(
     cancellation_token: CancellationToken,
     mode: UserShellCommandMode,
 ) {
-    session
-        .services
-        .session_telemetry
-        .counter("codex.task.user_shell", /*inc*/ 1, &[]);
-
     let Some((turn_environment, environment_shell)) = turn_context
         .initial_environments
         .local()

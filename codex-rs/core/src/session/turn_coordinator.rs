@@ -779,7 +779,6 @@ mod tests {
                 assert!(turn.try_bind(&turn_context.sub_id));
                 turn.install(|pending_input| RunningTurn {
                     pending_input,
-                    span_link: None,
                     kind,
                     cancellation_token: cancel_clone,
                     mcp_elicitation_cancellation: mcp_clone,
@@ -789,7 +788,6 @@ mod tests {
                     slot_released,
                     outcome_handoff: None,
                     _diagnostics_guard: TEST_ACTIVE_TURNS.track(),
-                    _timer: None,
                 });
             })
             .await;
@@ -847,7 +845,6 @@ mod tests {
                 let turn = active.as_mut().unwrap();
                 turn.install(|pending_input| RunningTurn {
                     pending_input,
-                    span_link: None,
                     kind: TurnKind::Regular,
                     cancellation_token: CancellationToken::new(),
                     mcp_elicitation_cancellation: CancellationToken::new(),
@@ -857,7 +854,6 @@ mod tests {
                     slot_released: None,
                     outcome_handoff: None,
                     _diagnostics_guard: TEST_ACTIVE_TURNS.track(),
-                    _timer: None,
                 });
             })
             .await;

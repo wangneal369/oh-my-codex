@@ -1,13 +1,12 @@
-use omc_analytics::InvocationType;
-use omc_analytics::SkillInvocation;
-use omc_analytics::SkillInvocationLocation;
 use omc_exec_server::LOCAL_ENVIRONMENT_ID;
 use omc_extension_api::ExtensionData;
+use omc_protocol::protocol::SkillScope;
 use omc_skills::ImplicitSkillAccess;
 use omc_skills::detect_implicit_skill_invocation_for_command;
 use omc_skills::implicit_skill_accesses_for_command;
 use omc_utils_absolute_path::AbsolutePathBuf;
 use omc_utils_path_uri::PathUri;
+use serde::Serialize;
 
 use crate::HostSkillsSnapshot;
 use crate::catalog::SkillAuthority;
@@ -15,6 +14,35 @@ use crate::catalog::SkillCatalogEntry;
 use crate::catalog::SkillResourceId;
 use crate::catalog::SkillSourceKind;
 use crate::catalog::SkillSourceLocation;
+
+#[derive(Clone, Debug)]
+pub struct SkillInvocation {
+    pub skill_name: String,
+    pub location: SkillInvocationLocation,
+    pub plugin_id: Option<String>,
+    pub remote_plugin_id: Option<String>,
+    pub invocation_type: InvocationType,
+}
+
+#[derive(Clone, Debug)]
+pub enum SkillInvocationLocation {
+    Host {
+        path: PathUri,
+        scope: SkillScope,
+    },
+    Resource {
+        id: String,
+        skill_id: Option<String>,
+        scope: Option<SkillScope>,
+    },
+}
+
+#[derive(Clone, Copy, Debug, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum InvocationType {
+    Explicit,
+    Implicit,
+}
 
 impl SkillCatalogEntry {
     /// Uses merged identity and scope, with plugin attribution from the route actually used.

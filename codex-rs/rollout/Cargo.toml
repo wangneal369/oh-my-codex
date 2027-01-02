@@ -23,7 +23,6 @@ omc-extension-items = { workspace = true }
 omc-file-search = { workspace = true }
 omc-git-utils = { workspace = true }
 omc-history = { workspace = true }
-omc-otel = { workspace = true }
 omc-protocol = { workspace = true }
 omc-state = { workspace = true }
 omc-utils-absolute-path = { workspace = true }

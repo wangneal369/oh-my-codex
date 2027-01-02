@@ -16,7 +16,6 @@ workspace = true
 omc-core = { workspace = true }
 omc-extension-api = { workspace = true }
 omc-features = { workspace = true }
-omc-otel = { workspace = true }
 omc-protocol = { workspace = true }
 omc-tools = { workspace = true }
 omc-utils-absolute-path = { workspace = true }

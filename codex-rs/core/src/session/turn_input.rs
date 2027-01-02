@@ -1236,7 +1236,7 @@ impl Session {
         offer: TurnOffer,
         pending: Option<TurnInput>,
         realtime: Option<&mut RealtimeHistoryState>,
-        dispatch_span: &tracing::Span,
+        _dispatch_span: &tracing::Span,
     ) -> CodexResult<(PreparedTurnInputSettings, TurnInputSubmission)> {
         let active_turn_id = &running.turn_context.sub_id;
         // Disarm recovery only when the steer and its metadata can commit.
@@ -1287,9 +1287,6 @@ impl Session {
                 is_initial_submission: false,
             }],
         );
-        if let Some(link) = running.span_link.clone() {
-            link.add_to(dispatch_span);
-        }
         let accepted = TurnInputSubmission::Steered {
             user_item_uuid,
             turn_id: active_turn_id.clone(),

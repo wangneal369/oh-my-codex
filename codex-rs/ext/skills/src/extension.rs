@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use crate::HostSkillsSnapshot;
 use crate::InjectedHostSkillPrompts;
-use omc_analytics::InvocationType;
+use crate::invocation::InvocationType;
 use omc_exec_server::LOCAL_ENVIRONMENT_ID;
 use omc_extension_api::ConfigContributor;
 use omc_extension_api::ContextContributor;
@@ -445,7 +445,7 @@ where
             }
 
             let mut injected_host_skill_prompts = InjectedHostSkillPrompts::default();
-            let analytics = SkillAnalytics::from_stores(session_store, thread_store, turn_store);
+            let analytics = SkillAnalytics::from_stores(session_store, turn_store);
             for (entry, source) in &selected_entries {
                 match self
                     .read_main_prompt(

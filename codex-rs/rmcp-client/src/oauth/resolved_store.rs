@@ -2,14 +2,13 @@
 //! Retains the originating client for later background storage observations.
 
 use super::telemetry;
+use super::telemetry::Operation;
+use super::telemetry::Store;
 use anyhow::Context;
 use anyhow::Result;
 use omc_config::types::AuthKeyringBackendKind;
 use omc_config::types::OAuthCredentialsStoreMode;
 use omc_keyring_store::KeyringStore;
-use omc_otel::auth_storage::AuthStorageOriginator;
-use omc_otel::auth_storage::Operation;
-use omc_otel::auth_storage::Store;
 use rmcp::transport::auth::AuthError;
 
 use super::EnabledStoreMode;
@@ -48,7 +47,6 @@ pub(crate) struct ResolvedOAuthCredentialStore {
     pub(super) backend: Backend,
     pub(super) mode: EnabledStoreMode,
     pub(super) kind: AuthKeyringBackendKind,
-    pub(super) originator: AuthStorageOriginator,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -71,7 +69,6 @@ impl ResolvedOAuthCredentialStore {
             backend: Backend::File,
             mode: EnabledStoreMode::File,
             kind: AuthKeyringBackendKind::Direct,
-            originator: AuthStorageOriginator::current(),
         }
     }
 
@@ -80,7 +77,6 @@ impl ResolvedOAuthCredentialStore {
             backend: Backend::Keyring(kind),
             mode: EnabledStoreMode::Keyring,
             kind,
-            originator: AuthStorageOriginator::current(),
         }
     }
 
@@ -101,7 +97,7 @@ impl ResolvedOAuthCredentialStore {
         url: &str,
     ) -> Result<Option<StoredOAuthTokens>> {
         let mut observation = telemetry::resolved(self, Operation::Load);
-        let result = self.originator.sync_scope(|| match self.backend {
+        let result = match self.backend {
             Backend::File => load_oauth_tokens_from_file(server_name, url)
                 .context("failed to reread OAuth tokens from resolved file storage"),
             Backend::Keyring(keyring_backend_kind) => load_oauth_tokens_from_keyring(
@@ -114,7 +110,7 @@ impl ResolvedOAuthCredentialStore {
             .context(
                 "failed to reread OAuth tokens from resolved keyring storage; refusing file fallback",
             ),
-        });
+        };
         observation.record_load_attempt(telemetry::store(self), &result);
         if matches!(self.backend, Backend::Keyring(_))
             && let Err(error) = &result
@@ -164,7 +160,7 @@ impl ResolvedOAuthCredentialStore {
         tokens: &StoredOAuthTokens,
     ) -> Result<()> {
         let mut observation = telemetry::resolved(self, Operation::Save);
-        let result = self.originator.sync_scope(|| match self.backend {
+        let result = match self.backend {
             Backend::File => save_oauth_tokens_to_file(tokens),
             Backend::Keyring(keyring_backend_kind) => save_oauth_tokens_with_keyring(
                 keyring_store,
@@ -172,7 +168,7 @@ impl ResolvedOAuthCredentialStore {
                 server_name,
                 tokens,
             ),
-        });
+        };
         observation.record_save_attempt(telemetry::store(self), &result);
         if matches!(self.backend, Backend::Keyring(_))
             && let Err(error) = &result
@@ -199,7 +195,7 @@ impl ResolvedOAuthCredentialStore {
         let result = match self.backend {
             Backend::File => {
                 let mut save = telemetry::resolved(self, Operation::Save);
-                let result = self.originator.sync_scope(|| {
+                let result = (|| -> Result<()> {
                     let _store_lock = OAuthStoreLock::acquire_for_write(
                         OAuthStore::File,
                         OAuthStoreWriteOperation::Save,
@@ -226,7 +222,7 @@ impl ResolvedOAuthCredentialStore {
                         ..FallbackTokenEntry::from(tokens)
                     };
                     write_fallback_file(&store)
-                });
+                })();
                 save.record_save_attempt(Store::File, &result);
                 result
             }
@@ -264,39 +260,37 @@ impl ResolvedOAuthCredentialStore {
         let mut observation = telemetry::resolved(self, Operation::Load);
         let mut store_lock = None;
         let mut file_key = None;
-        let current = self.originator.sync_scope(|| -> Result<_> {
-            match self.backend {
-                Backend::File => {
-                    store_lock = Some(OAuthStoreLock::acquire_for_write(
-                        OAuthStore::File,
-                        OAuthStoreWriteOperation::RetireRefreshToken,
-                    )?);
-                    Ok(
-                        load_oauth_tokens_from_file_with_lock_held(server_name, url)?.map(
-                            |(key, tokens)| {
-                                file_key = Some(key);
-                                tokens
-                            },
-                        ),
-                    )
-                }
-                Backend::Keyring(AuthKeyringBackendKind::Secrets) => {
-                    let guard = store_lock.insert(OAuthStoreLock::acquire_for_write(
-                        OAuthStore::Secrets,
-                        OAuthStoreWriteOperation::RetireRefreshToken,
-                    )?);
-                    load_oauth_tokens_from_secrets_keyring(keyring_store, server_name, url, guard)
-                        .map_err(anyhow::Error::from)
-                }
-                Backend::Keyring(AuthKeyringBackendKind::Direct) => load_oauth_tokens_from_keyring(
-                    keyring_store,
-                    AuthKeyringBackendKind::Direct,
-                    server_name,
-                    url,
+        let current: Result<_> = match self.backend {
+            Backend::File => (|| -> Result<_> {
+                store_lock = Some(OAuthStoreLock::acquire_for_write(
+                    OAuthStore::File,
+                    OAuthStoreWriteOperation::RetireRefreshToken,
+                )?);
+                Ok(
+                    load_oauth_tokens_from_file_with_lock_held(server_name, url)?.map(
+                        |(key, tokens)| {
+                            file_key = Some(key);
+                            tokens
+                        },
+                    ),
                 )
-                .map_err(anyhow::Error::from),
-            }
-        });
+            })(),
+            Backend::Keyring(AuthKeyringBackendKind::Secrets) => (|| -> Result<_> {
+                let guard = store_lock.insert(OAuthStoreLock::acquire_for_write(
+                    OAuthStore::Secrets,
+                    OAuthStoreWriteOperation::RetireRefreshToken,
+                )?);
+                load_oauth_tokens_from_secrets_keyring(keyring_store, server_name, url, guard)
+                    .map_err(anyhow::Error::from)
+            })(),
+            Backend::Keyring(AuthKeyringBackendKind::Direct) => load_oauth_tokens_from_keyring(
+                keyring_store,
+                AuthKeyringBackendKind::Direct,
+                server_name,
+                url,
+            )
+            .map_err(anyhow::Error::from),
+        };
         observation.record_load_attempt(telemetry::store(self), &current);
         if matches!(self.backend, Backend::Keyring(_))
             && let Err(error) = &current
@@ -355,7 +349,7 @@ impl ResolvedOAuthCredentialStore {
         url: &str,
     ) -> Result<bool> {
         let mut observation = telemetry::resolved(self, Operation::Delete);
-        let result = self.originator.sync_scope(|| match self.backend {
+        let result = match self.backend {
             Backend::File => compute_store_key(server_name, url)
                 .and_then(|key| delete_oauth_tokens_from_file(server_name, url, &key)),
             Backend::Keyring(AuthKeyringBackendKind::Direct) => {
@@ -364,7 +358,7 @@ impl ResolvedOAuthCredentialStore {
             Backend::Keyring(AuthKeyringBackendKind::Secrets) => {
                 delete_oauth_tokens_from_secrets_keyring(keyring_store, server_name, url)
             }
-        });
+        };
         observation.record_delete_attempt(telemetry::store(self), &result);
         if matches!(self.backend, Backend::Keyring(_))
             && let Err(error) = &result

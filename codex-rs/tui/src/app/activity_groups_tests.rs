@@ -212,7 +212,6 @@ async fn every_page_split_folds_reasoning_before_answer_and_completion_boundarie
             let separator: Arc<dyn HistoryCell> =
                 Arc::new(history_cell::FinalMessageSeparator::new(
                     /*elapsed_seconds*/ Some(65),
-                    /*runtime_metrics*/ None,
                 ));
             let mut expected = project(&app, &current.items);
             expected.push(Arc::clone(&separator));

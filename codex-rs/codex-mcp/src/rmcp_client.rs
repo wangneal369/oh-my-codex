@@ -71,7 +71,6 @@ use omc_config::types::AuthKeyringBackendKind;
 use omc_config::types::OAuthCredentialsStoreMode;
 use omc_exec_server::Environment;
 use omc_login::AuthChangeState;
-use omc_otel::auth_storage::AuthStorageOriginator;
 use omc_protocol::mcp::ClientMcpExtensions;
 use omc_protocol::mcp::McpServerInfo;
 use omc_protocol::protocol::Event;
@@ -311,7 +310,6 @@ pub(crate) fn reconnect_backoff(consecutive_failures: u32) -> Duration {
 #[derive(Clone)]
 struct ManagedClientStartup {
     ema_auth: Option<Result<crate::ema_auth::EmaConnectionAuth, StartupOutcomeError>>,
-    originator: AuthStorageOriginator,
     server_key: McpServerKey,
     server: EffectiveMcpServer,
     store_mode: OAuthCredentialsStoreMode,
@@ -348,7 +346,6 @@ impl ManagedClientStartup {
             .unwrap_or_else(std::sync::PoisonError::into_inner) = None;
         let Self {
             ema_auth,
-            originator,
             server_key,
             server,
             store_mode,
@@ -524,7 +521,7 @@ impl ManagedClientStartup {
             startup_complete.store(true, Ordering::Release);
             outcome
         };
-        originator.scope(omc_rmcp_client::McpRequestTrace::current().scope(Box::pin(startup)))
+        omc_rmcp_client::McpRequestTrace::current().scope(Box::pin(startup))
     }
 }
 
@@ -600,7 +597,6 @@ impl AsyncManagedClient {
         };
         let startup = Arc::new(ManagedClientStartup {
             ema_auth: ema_auth.clone(),
-            originator: AuthStorageOriginator::current(),
             server_key,
             server,
             store_mode,
@@ -1400,37 +1396,12 @@ pub(crate) fn discovery_tags(default: McpProtocolMode, server: &McpServerConfig)
 }
 
 fn record_protocol_discovery_metrics(
-    mode: McpProtocolMode,
-    is_codex_apps_mcp_server: bool,
-    session_tags: DiscoveryTags,
-    started_at: Instant,
-    result: &Result<ServerPeerInfo>,
+    _mode: McpProtocolMode,
+    _is_codex_apps_mcp_server: bool,
+    _session_tags: DiscoveryTags,
+    _started_at: Instant,
+    _result: &Result<ServerPeerInfo>,
 ) {
-    let Some(metrics) = omc_otel::global() else {
-        return;
-    };
-
-    let mode = match mode {
-        McpProtocolMode::Legacy => "legacy",
-        McpProtocolMode::V20260728 | McpProtocolMode::DiscoverLocalStdio => "auto",
-    };
-    let outcome = match result {
-        Ok(result) if result.protocol_version == ProtocolVersion::V_2026_07_28 => "modern",
-        Ok(_) => "legacy",
-        Err(_) => "failure",
-    };
-    let mut tags = vec![("mode", mode), ("outcome", outcome)];
-    if is_codex_apps_mcp_server {
-        tags.push(("server_kind", "openai_codex_apps"));
-    } else {
-        tags.extend(session_tags);
-    }
-    let _ = metrics.counter("codex.mcp.protocol_discovery", /*inc*/ 1, &tags);
-    let _ = metrics.record_duration(
-        "codex.mcp.protocol_discovery.duration_ms",
-        started_at.elapsed(),
-        &tags,
-    );
 }
 
 pub(crate) fn mcp_initialize_request_params(

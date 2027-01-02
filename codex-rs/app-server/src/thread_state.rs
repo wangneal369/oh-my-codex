@@ -443,10 +443,7 @@ mod tests {
 
         let thread_id = ThreadId::new();
         let (tx, mut wire) = mpsc::channel(4);
-        let outgoing = Arc::new(OutgoingMessageSender::new(
-            tx,
-            omc_analytics::AnalyticsEventsClient::disabled(),
-        ));
+        let outgoing = Arc::new(OutgoingMessageSender::new(tx));
         let connection = ConnectionId(1);
         outgoing.enable_human_approval_connection(connection).await;
         let scoped =

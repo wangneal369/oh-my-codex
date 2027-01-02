@@ -65,13 +65,6 @@ pub(crate) fn test_path_display(path: &str) -> String {
     test_path_buf(path).display().to_string()
 }
 
-pub(crate) fn session_source_cli<T>() -> T
-where
-    T: DeserializeOwned,
-{
-    from_app_server_wire(omc_app_server_protocol::SessionSource::Cli)
-}
-
 pub(crate) fn skill_scope_user<T>() -> T
 where
     T: DeserializeOwned,

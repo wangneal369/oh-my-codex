@@ -36,7 +36,7 @@ impl RolloutWorkGate {
 pub(super) fn defer_compaction_start(
     _policy: &ThreadBudgetPolicy,
     _source: &SessionSource,
-    _phase: omc_analytics::CompactionPhase,
+    _phase: crate::compaction::CompactionPhase,
 ) -> bool {
     false
 }

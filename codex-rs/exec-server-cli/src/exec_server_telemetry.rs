@@ -5,9 +5,7 @@ use std::future::Future;
 use tracing_subscriber::EnvFilter;
 use tracing_subscriber::prelude::*;
 
-const DEFAULT_ANALYTICS_ENABLED: bool = false;
-const DEFAULT_LOG_FILTER: &str = "error,opentelemetry_sdk=off,opentelemetry_otlp=off";
-const OTEL_SERVICE_NAME: &str = "codex-exec-server";
+const DEFAULT_LOG_FILTER: &str = "error";
 
 pub(crate) enum ParentLifetime {
     Independent,
@@ -20,42 +18,13 @@ pub(crate) enum ShutdownBehavior {
     Graceful(tokio::sync::oneshot::Sender<()>),
 }
 
-pub(crate) fn init(
-    config: Option<&omc_core::config::Config>,
-) -> (impl Send + Sync, omc_exec_server::ExecServerTelemetry) {
+pub(crate) fn init() -> omc_exec_server::ExecServerTelemetry {
     let fmt_layer = tracing_subscriber::fmt::layer()
         .with_writer(std::io::stderr)
         .with_filter(stderr_env_filter());
-    let otel = match config {
-        Some(config) => omc_core::otel_init::build_provider(
-            config,
-            env!("CARGO_PKG_VERSION"),
-            Some(OTEL_SERVICE_NAME),
-            DEFAULT_ANALYTICS_ENABLED,
-        )
-        .unwrap_or_else(|error| {
-            eprintln!("Could not create otel exporter: {error}");
-            None
-        }),
-        None => None,
-    };
-    let provider = otel.as_ref();
-    omc_core::otel_init::record_process_start(provider, OTEL_SERVICE_NAME);
-
-    let otel_logger_layer = provider.and_then(|otel| otel.logger_layer());
-    let otel_tracing_layer = provider.and_then(|otel| otel.tracing_layer());
-    let telemetry = provider
-        .and_then(|otel| otel.metrics())
-        .cloned()
-        .map(omc_exec_server::ExecServerTelemetry::new)
-        .unwrap_or_default();
-    let _ = tracing_subscriber::registry()
-        .with(fmt_layer)
-        .with(otel_tracing_layer)
-        .with(otel_logger_layer)
-        .try_init();
+    let _ = tracing_subscriber::registry().with(fmt_layer).try_init();
     tracing::callsite::rebuild_interest_cache();
-    (otel, telemetry)
+    omc_exec_server::ExecServerTelemetry::default()
 }
 
 pub(super) fn monitor_stdin_close() -> tokio::sync::oneshot::Receiver<()> {

@@ -1,6 +1,5 @@
 use super::*;
 use crate::tools::handlers::multi_agents_spec::create_close_agent_tool_v1;
-use omc_otel::SubagentStopAction;
 use omc_protocol::error::CodexErr;
 use omc_tools::ToolSpec;
 
@@ -96,23 +95,10 @@ async fn handle_close_agent(
         (previous_status, result)
     };
     let (status, receiver_agent) = match &result {
-        Ok(snapshot) => {
-            if snapshot.metadata().agent_id.is_some()
-                && agent_id != ThreadId::from(session.session_id())
-            {
-                turn.session_telemetry.record_multi_agent_stop_accepted(
-                    session.session_id(),
-                    agent_id,
-                    &call_id,
-                    SubagentStopAction::Close,
-                    snapshot.status(),
-                );
-            }
-            (
-                snapshot.status().cloned().unwrap_or(AgentStatus::NotFound),
-                snapshot.metadata().clone(),
-            )
-        }
+        Ok(snapshot) => (
+            snapshot.status().cloned().unwrap_or(AgentStatus::NotFound),
+            snapshot.metadata().clone(),
+        ),
         Err(_) => (previous_status, receiver_agent),
     };
     session

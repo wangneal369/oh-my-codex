@@ -22,7 +22,6 @@ omc-http-client = { workspace = true }
 omc-http-headers-helper = { workspace = true }
 omc-keyring-store = { workspace = true }
 omc-network-proxy = { workspace = true }
-omc-otel = { workspace = true }
 omc-protocol = { workspace = true }
 omc-secrets = { workspace = true }
 omc-utils-path-uri = { workspace = true }
@@ -112,7 +111,6 @@ keyring = { workspace = true, features = ["sync-secret-service"] }
 ignored-paths = [
     "src/oauth/tests/persistor_tests.rs",
     "src/oauth/tests/credential_store_tests.rs",
-    "src/oauth/tests/telemetry_tests.rs",
 ]
 
 [lib]

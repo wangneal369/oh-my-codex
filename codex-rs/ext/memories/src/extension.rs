@@ -15,7 +15,6 @@ use omc_extension_api::ThreadStartInput;
 use omc_extension_api::ToolContributor;
 use omc_extension_api::ToolExecutor;
 use omc_features::Feature;
-use omc_otel::MetricsClient;
 use omc_protocol::MemoryVersion;
 use omc_utils_absolute_path::AbsolutePathBuf;
 
@@ -25,15 +24,7 @@ use crate::tools;
 
 /// Contributes Codex memory read-path prompt context and memory read tools.
 #[derive(Clone, Default)]
-pub(crate) struct MemoriesExtension {
-    metrics_client: Option<MetricsClient>,
-}
-
-impl MemoriesExtension {
-    fn new(metrics_client: Option<MetricsClient>) -> Self {
-        Self { metrics_client }
-    }
-}
+pub(crate) struct MemoriesExtension;
 
 #[derive(Clone, Debug)]
 pub(crate) struct MemoriesExtensionConfig {
@@ -141,24 +132,18 @@ impl ToolContributor for MemoriesExtension {
             return Vec::new();
         }
 
-        tools::memory_tools(
-            LocalMemoriesBackend::from_memory_root(
-                config
-                    .codex_home
-                    .join(config.version.directory_name())
-                    .to_path_buf(),
-            ),
-            self.metrics_client.clone(),
-        )
+        tools::memory_tools(LocalMemoriesBackend::from_memory_root(
+            config
+                .codex_home
+                .join(config.version.directory_name())
+                .to_path_buf(),
+        ))
     }
 }
 
 /// Installs the memories extension contributors into the extension registry.
-pub fn install(
-    registry: &mut ExtensionRegistryBuilder<Config>,
-    metrics_client: Option<MetricsClient>,
-) {
-    let extension = Arc::new(MemoriesExtension::new(metrics_client));
+pub fn install(registry: &mut ExtensionRegistryBuilder<Config>) {
+    let extension = Arc::new(MemoriesExtension);
     registry.thread_lifecycle_contributor(extension.clone());
     registry.config_contributor(extension.clone());
     registry.prompt_contributor(extension.clone());

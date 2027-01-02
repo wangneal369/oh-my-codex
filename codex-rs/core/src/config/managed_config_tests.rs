@@ -1607,44 +1607,6 @@ async fn otel_requirements_resolve_config(
 }
 
 #[tokio::test]
-async fn analytics_disabled_preserves_managed_metrics_exporter() -> std::io::Result<()> {
-    let codex_home = TempDir::new()?;
-    std::fs::write(
-        codex_home.path().join(CONFIG_TOML_FILE),
-        r#"
-[analytics]
-enabled = false
-"#,
-    )?;
-
-    let config = load_with_enterprise_requirement(
-        &codex_home,
-        r#"
-[otel]
-metrics_exporter = { otlp-http = { endpoint = "http://127.0.0.1:1/v1/metrics", protocol = "json" } }
-"#,
-    )
-    .await?;
-
-    assert!(matches!(
-        config.otel.metrics_exporter,
-        OtelExporterKind::OtlpHttp { .. }
-    ));
-    assert!(
-        crate::otel_init::build_provider(
-            &config,
-            env!("CARGO_PKG_VERSION"),
-            /*service_name_override*/ None,
-            /*default_analytics_enabled*/ true,
-        )
-        .expect("managed metrics configuration should remain valid")
-        .is_some(),
-        "analytics.enabled=false should preserve the custom managed metrics exporter"
-    );
-    Ok(())
-}
-
-#[tokio::test]
 async fn absent_allow_login_shell_does_not_report_an_override() -> std::io::Result<()> {
     let codex_home = TempDir::new()?;
     let config = load_with_enterprise_requirement(&codex_home, "allow_login_shell = false").await?;

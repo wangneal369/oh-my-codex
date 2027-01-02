@@ -102,7 +102,6 @@ async fn guardian_saves_forwarded_user_instructions_after_interruption() -> anyh
         &turn,
         turn.model_info(),
         vec![delivery],
-        Vec::new(),
     );
     assert!(
         tokio::task::unconstrained(recording)
@@ -1396,7 +1395,6 @@ async fn guardian_subagent_does_not_inherit_parent_exec_policy_rules() {
         turn_extension_init: Default::default(),
         client_mcp_extensions: ClientMcpExtensions::default(),
         reserved_thread_id: None,
-        analytics_events_client: None,
         image_store: crate::thread_manager::passthrough_image_store(),
         thread_store,
         attestation_provider: None,

@@ -1,10 +1,8 @@
-use super::analytics::ToolCallAnalytics;
 use super::*;
 use crate::agent::api::AgentTarget;
 use crate::tools::context::FunctionToolOutput;
 use crate::tools::handlers::multi_agents_spec::create_interrupt_agent_tool_v2;
 use crate::tools::handlers::multi_agents_spec::create_stop_agent_tool;
-use omc_otel::SubagentStopAction;
 use omc_tools::ToolSpec;
 
 #[derive(Clone, Copy)]
@@ -35,23 +33,13 @@ impl ToolExecutor<ToolInvocation> for Handler {
     }
 
     fn handle(&self, invocation: ToolInvocation) -> omc_tools::ToolExecutorFuture<'_> {
-        Box::pin(async move {
-            let tool = match self {
-                Self::Interrupt => CollabAgentTool::InterruptAgent,
-                Self::Stop => CollabAgentTool::CloseAgent,
-            };
-            let mut analytics = ToolCallAnalytics::new(&invocation, tool);
-            let result = handle_interrupt_agent(*self, invocation, &mut analytics).await;
-            analytics.finish(&result);
-            result
-        })
+        Box::pin(async move { handle_interrupt_agent(*self, invocation).await })
     }
 }
 
 async fn handle_interrupt_agent(
     action: Handler,
     invocation: ToolInvocation,
-    analytics: &mut ToolCallAnalytics,
 ) -> Result<Box<dyn ToolOutput>, FunctionCallError> {
     let ToolInvocation {
         session,
@@ -64,29 +52,14 @@ async fn handle_interrupt_agent(
     let arguments = function_arguments(payload)?;
     let args: InterruptAgentArgs = parse_arguments(&arguments)?;
     let agent_id = resolve_agent_target(&session, &turn, &args.target).await?;
-    analytics.set_receiver(agent_id);
-    let accepted = |status: Option<&AgentStatus>| {
-        turn.session_telemetry.record_multi_agent_stop_accepted(
-            session.session_id(),
-            agent_id,
-            &call_id,
-            match action {
-                Handler::Interrupt => SubagentStopAction::Interrupt,
-                Handler::Stop => SubagentStopAction::Stop,
+    let accepted = |status: Option<&AgentStatus>| match action {
+        Handler::Interrupt => agent_tool_output(
+            action.name(),
+            InterruptAgentResult {
+                previous_status: status.cloned().unwrap_or(AgentStatus::NotFound),
             },
-            status,
-        );
-        match action {
-            Handler::Interrupt => agent_tool_output(
-                action.name(),
-                InterruptAgentResult {
-                    previous_status: status.cloned().unwrap_or(AgentStatus::NotFound),
-                },
-            ),
-            Handler::Stop => {
-                boxed_tool_output(FunctionToolOutput::from_text(String::new(), Some(true)))
-            }
-        }
+        ),
+        Handler::Stop => boxed_tool_output(FunctionToolOutput::from_text(String::new(), Some(true))),
     };
     if matches!(action, Handler::Stop)
         && session.thread_id == agent_id

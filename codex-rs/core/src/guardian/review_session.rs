@@ -28,13 +28,11 @@ use std::sync::atomic::Ordering;
 #[cfg(test)]
 use std::time::Duration;
 
-use omc_analytics::GuardianReviewAnalyticsResult;
-use omc_analytics::GuardianReviewSessionAnalyticsParams;
-use omc_analytics::GuardianReviewSessionKind;
 use omc_extension_api::Instructions;
 #[cfg(test)]
 use omc_guardian_reviewer::ConversationState;
 use omc_guardian_reviewer::GuardianReviewForkSnapshot;
+use omc_guardian_reviewer::GuardianReviewSessionKind;
 pub use omc_guardian_reviewer::GuardianReviewState;
 use omc_guardian_reviewer::GuardianTranscriptSource;
 use omc_guardian_reviewer::PendingNodeReplEvidenceAdmission;
@@ -43,7 +41,6 @@ use omc_guardian_reviewer::ReviewResponseSelection;
 use omc_guardian_reviewer::ReviewSessionResult;
 use omc_guardian_reviewer::ReviewTurnResult;
 use omc_guardian_reviewer::SessionDisposition;
-use omc_guardian_reviewer::token_usage_delta;
 use omc_history::InitialHistory;
 #[cfg(test)]
 use omc_history::RolloutItem;
@@ -59,8 +56,6 @@ use omc_protocol::protocol::Event;
 #[cfg(test)]
 use omc_protocol::protocol::EventMsg;
 use omc_protocol::protocol::Op;
-use omc_protocol::protocol::SubAgentSource;
-use omc_protocol::protocol::TokenUsage;
 use omc_protocol::turn_input::TurnStartOptions;
 use futures::future::BoxFuture;
 use tokio::sync::Mutex;
@@ -91,7 +86,6 @@ use omc_thread_store::PersistContext;
 use omc_utils_path_uri::PathUri;
 
 use super::ApprovalRequestReasons;
-use super::GUARDIAN_REVIEWER_NAME;
 use super::GuardianApprovalRequest;
 use super::GuardianReviewContext;
 use super::input_budget::PendingReviewContext;
@@ -136,10 +130,6 @@ pub struct GuardianReviewSession {
     cancel_token: CancellationToken,
     reuse_key: GuardianReviewSessionReuseKey,
     pub(super) state: Arc<Mutex<GuardianReviewState>>,
-}
-
-fn had_prior_review_context(prompt_mode: &GuardianPromptMode) -> bool {
-    matches!(prompt_mode, GuardianPromptMode::Delta { .. })
 }
 
 /// Opaque compatibility key derived by the existing context builder.
@@ -326,7 +316,6 @@ pub(super) fn has_full_transcript(history: &ContextManager) -> bool {
 async fn run_review_on_session(
     review_session: &GuardianReviewSession,
     params: &GuardianReviewSessionParams,
-    guardian_session_kind: GuardianReviewSessionKind,
     deadline: ReviewDeadline,
 ) -> ReviewSessionResult {
     let review_model = &params.review_model;
@@ -347,20 +336,12 @@ async fn run_review_on_session(
             &params.spawn_config.to_models_manager_config(),
         )
         .await;
-    let (prior_review_count, had_prior_context) = {
-        let state = review_session.state.lock().await;
-        (
-            state.conversation.completed_review_count(),
-            state.conversation.cursor().is_some(),
-        )
-    };
-    let mut analytics_result = review_session.analytics(
-        review_model,
-        model_info.default_reasoning_level.as_ref(),
-        &params.spawn_config.model_provider_id,
-        guardian_session_kind,
-        had_prior_context,
-    );
+    let prior_review_count = review_session
+        .state
+        .lock()
+        .await
+        .conversation
+        .completed_review_count();
     if prior_review_count > 0 {
         ensure_guardian_followup_reminder(review_session, params.deny_threshold_basis_points).await;
     }
@@ -386,14 +367,12 @@ async fn run_review_on_session(
                     retry_at: None,
                 },
                 disposition: SessionDisposition::Discard,
-                analytics: analytics_result,
             };
         }
         Err(outcome) => {
             return ReviewSessionResult {
                 outcome,
                 disposition: SessionDisposition::Discard,
-                analytics: analytics_result,
             };
         }
     }
@@ -414,7 +393,6 @@ async fn run_review_on_session(
                 return ReviewSessionResult {
                     outcome: GuardianReviewSessionOutcome::PromptBuildFailed(error.into()),
                     disposition: SessionDisposition::Discard,
-                    analytics: analytics_result,
                 };
             }
         }
@@ -443,14 +421,12 @@ async fn run_review_on_session(
                         retry_at: None,
                     },
                     disposition: SessionDisposition::Discard,
-                    analytics: analytics_result,
                 };
             }
             Err(outcome) => {
                 return ReviewSessionResult {
                     outcome,
                     disposition: SessionDisposition::Discard,
-                    analytics: analytics_result,
                 };
             }
         };
@@ -459,7 +435,6 @@ async fn run_review_on_session(
             &compact_turn_id,
             deadline,
             params.external_cancel.as_ref(),
-            &mut analytics_result,
             params.deny_threshold_basis_points,
         )
         .await;
@@ -471,7 +446,6 @@ async fn run_review_on_session(
             return ReviewSessionResult {
                 outcome: result.outcome,
                 disposition: result.disposition,
-                analytics: analytics_result,
             };
         }
 
@@ -500,7 +474,6 @@ async fn run_review_on_session(
                     "Guardian history changed; restart from the parent checkpoint"
                 )),
                 disposition: SessionDisposition::Discard,
-                analytics: analytics_result,
             };
         }
         let prompt_mode = state.transcript_mode(reviewer_has_full_transcript);
@@ -551,8 +524,6 @@ async fn run_review_on_session(
             } else {
                 GuardianPromptMode::Full
             };
-            analytics_result.had_prior_review_context =
-                Some(had_prior_review_context(&prompt_mode));
             let prompt_items = prompt_builder::build_guardian_prompt_items(
                 params,
                 review_session,
@@ -591,7 +562,6 @@ async fn run_review_on_session(
             return ReviewSessionResult {
                 outcome,
                 disposition: SessionDisposition::Discard,
-                analytics: analytics_result,
             };
         }
     };
@@ -601,14 +571,12 @@ async fn run_review_on_session(
             return ReviewSessionResult {
                 outcome: GuardianReviewSessionOutcome::PromptBuildFailed(err),
                 disposition: SessionDisposition::Discard,
-                analytics: analytics_result,
             };
         }
     };
     let node_repl_evidence_admission = (prompt_items.node_repl_evidence_sequence
         > last_admitted_node_repl_response_sequence)
         .then_some(prompt_items.node_repl_evidence_sequence);
-    let token_usage_at_review_start = review_session.token_usage_baseline().await;
     let request = review_turn(
         &params.parent_session,
         &params.parent_context,
@@ -636,7 +604,6 @@ async fn run_review_on_session(
             },
             deadline,
             params.external_cancel.as_ref(),
-            &mut analytics_result,
         )
         .await;
     let (turn_result, _) = match result {
@@ -645,17 +612,12 @@ async fn run_review_on_session(
             return ReviewSessionResult {
                 outcome,
                 disposition: SessionDisposition::Discard,
-                analytics: analytics_result,
             };
         }
     };
-    review_session
-        .record_verdict_usage(&token_usage_at_review_start, &mut analytics_result)
-        .await;
     ReviewSessionResult {
         outcome: turn_result.outcome,
         disposition: turn_result.disposition,
-        analytics: analytics_result,
     }
 }
 
@@ -810,7 +772,6 @@ impl GuardianReviewSession {
         turn: PreparedVerdictTurn,
         deadline: ReviewDeadline,
         cancel: Option<&CancellationToken>,
-        analytics: &mut GuardianReviewAnalyticsResult,
     ) -> Result<(ReviewTurnResult, Option<usize>), GuardianReviewSessionOutcome> {
         let store = &self.session.services.thread_extension_data;
         let deny_threshold_basis_points = turn.request.deny_threshold_basis_points;
@@ -821,7 +782,6 @@ impl GuardianReviewSession {
             deny_threshold_basis_points,
         ));
         store.insert_arc(Arc::clone(&selection));
-        analytics.reviewed_action_truncated = turn.evidence.context.planned_action_truncated;
         store.insert(turn.evidence);
         store.insert(super::PendingReviewRouting(context.parent_response.clone()));
         let mut observation =
@@ -849,7 +809,6 @@ impl GuardianReviewSession {
                 &id,
                 deadline,
                 cancel,
-                analytics,
                 deny_threshold_basis_points,
             )
             .await;
@@ -864,11 +823,7 @@ impl GuardianReviewSession {
         let admitted = store
             .remove::<super::AdmittedReviewInputs>()
             .map(|accepted| accepted.0);
-        let telemetry = store
-            .get::<crate::guardian_review::ShadowReviewSession>()
-            .is_none()
-            .then_some(&context.turn().session_telemetry);
-        let result = selection.finish(result?, telemetry, analytics);
+        let result = selection.finish(result?);
         let completed = matches!(result.outcome, GuardianReviewSessionOutcome::Completed(_));
         if let Some(transcript) = turn.transcript
             && (completed
@@ -884,48 +839,6 @@ impl GuardianReviewSession {
             );
         }
         Ok((result, admitted))
-    }
-
-    pub(super) fn analytics(
-        &self,
-        review_model: &ReviewModel,
-        default_effort: Option<&ReasoningEffortConfig>,
-        provider_id: &str,
-        guardian_session_kind: GuardianReviewSessionKind,
-        had_prior_context: bool,
-    ) -> GuardianReviewAnalyticsResult {
-        GuardianReviewAnalyticsResult::from_session(GuardianReviewSessionAnalyticsParams {
-            guardian_thread_id: self.session.thread_id().to_string(),
-            guardian_session_kind,
-            guardian_model: review_model.model.clone(),
-            guardian_reasoning_effort: review_model
-                .reasoning_effort
-                .as_ref()
-                .or(default_effort)
-                .map(ToString::to_string),
-            guardian_default_review_model_id: review_model.default_review_model_id.clone(),
-            guardian_catalog_contains_auto_review: review_model.catalog_contains_auto_review,
-            guardian_review_model_overridden: review_model.model_overridden,
-            guardian_review_model_override: review_model.model_override.clone(),
-            guardian_model_provider_id: provider_id.to_owned(),
-            had_prior_review_context: had_prior_context,
-        })
-    }
-
-    pub(super) async fn token_usage_baseline(&self) -> TokenUsage {
-        self.session.total_token_usage().await.unwrap_or_default()
-    }
-
-    /// Count only usage reported on the verdict thread since this attempt started.
-    /// A failed attempt may still have completed one or more model requests.
-    pub(super) async fn record_verdict_usage(
-        &self,
-        start: &TokenUsage,
-        analytics: &mut GuardianReviewAnalyticsResult,
-    ) {
-        if let Some(end) = self.session.total_token_usage().await {
-            analytics.token_usage = Some(token_usage_delta(start, &end));
-        }
     }
 }
 

@@ -1873,7 +1873,6 @@ impl App {
         // Initial messages are for freshly attached primary threads only. Thread switches and
         // resume/fork flows pass `None` so they cannot replay old history and then auto-submit a new
         // user turn by accident.
-        let new_visit = self.thread_ledger.current_mut().root_thread_id() != Some(started.session.thread_id);
         if !matches!(
             presentation,
             ThreadAttachPresentation::SessionLineageAfterClear
@@ -2002,9 +2001,6 @@ impl App {
         )
         .await?;
         self.queue_thread_replay_finished(thread_id);
-        if new_visit {
-            self.statusline_metrics.begin_visit();
-        }
         Ok(())
     }
 

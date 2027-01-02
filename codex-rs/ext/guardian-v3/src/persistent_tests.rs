@@ -1,7 +1,7 @@
 #![cfg(test)]
 
 use super::*;
-use omc_analytics::GuardianReviewFailureReason;
+use omc_guardian_reviewer::GuardianReviewFailureReason;
 use omc_core::config::Config;
 use omc_core::guardian_review::ReviewRetrieval;
 use omc_core::guardian_review::prepare_review_prewarm;

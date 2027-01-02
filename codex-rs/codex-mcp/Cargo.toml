@@ -26,7 +26,6 @@ omc-http-client = { workspace = true }
 omc-login = { workspace = true }
 omc-model-provider = { workspace = true }
 omc-network-proxy = { workspace = true }
-omc-otel = { workspace = true }
 omc-protocol = { workspace = true }
 omc-rmcp-client = { workspace = true }
 omc-runtime-agent-instance = { workspace = true }

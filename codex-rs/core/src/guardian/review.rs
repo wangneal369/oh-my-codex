@@ -7,8 +7,6 @@ pub(super) use request::PreparedApproval;
 pub(super) use request::ReviewAuthorization;
 
 use crate::guardian_review::ReviewRetrieval;
-use omc_analytics::GuardianApprovalRequestSource;
-use omc_analytics::GuardianReviewAnalyticsResult;
 use omc_core_plugins::PluginCommandAttribution;
 use omc_features::Feature;
 use omc_guardian_reviewer::GuardianAssessment;
@@ -47,7 +45,6 @@ use super::approval_request::format_guardian_action_pretty;
 use super::approval_request::guardian_assessment_action;
 use super::approval_request::guardian_request_target_item_id;
 use super::approval_request::guardian_request_turn_id;
-use super::approval_request::guardian_reviewed_action;
 use super::review_session::GuardianReviewSessionParams;
 use super::review_session::build_guardian_review_session_config;
 
@@ -97,7 +94,6 @@ pub(crate) struct GuardianReviewOptions {
     /// Requires Guardian rather than a manual approval; cached evidence may still satisfy it.
     pub(crate) require_guardian: bool,
     pub(crate) plugin_attribution_override: Option<PluginCommandAttribution>,
-    pub(crate) approval_request_source: GuardianApprovalRequestSource,
     pub(crate) external_cancel: Option<CancellationToken>,
     /// Escalate from extension fast approval to the synchronous Guardian reviewer.
     pub(crate) require_synchronous_review: bool,
@@ -329,10 +325,7 @@ async fn run_guardian_review_session_before_deadline(
             );
         }
         Err(outcome) => {
-            return (
-                outcome.into(),
-                GuardianReviewAnalyticsResult::without_session(),
-            );
+            return outcome.into();
         }
     };
     let input = ReviewInput {
@@ -343,12 +336,10 @@ async fn run_guardian_review_session_before_deadline(
         reasons,
     };
     let params = input.into_params(session_config, category, options);
-    let (session_outcome, session_analytics_result) = Box::pin(
-        super::review_session::run_guardian_review_session(pool, params),
-    )
-    .await;
+    let session_outcome =
+        Box::pin(super::review_session::run_guardian_review_session(pool, params)).await;
 
-    (session_outcome.into(), session_analytics_result)
+    session_outcome.into()
 }
 
 #[cfg(test)]
@@ -359,7 +350,7 @@ pub(super) async fn run_guardian_review_session_with_retry(
     reasons: ApprovalRequestReasons,
     external_cancel: Option<CancellationToken>,
     max_attempts: i64,
-) -> (GuardianReviewOutcome, GuardianReviewAnalyticsResult) {
+) -> GuardianReviewOutcome {
     run_guardian_review_session_with_retry_before_deadline(
         session,
         context,
@@ -382,31 +373,26 @@ async fn run_guardian_review_session_with_retry_before_deadline(
     reasons: ApprovalRequestReasons,
     external_cancel: Option<CancellationToken>,
     limits: GuardianReviewSessionLimits,
-) -> (GuardianReviewOutcome, GuardianReviewAnalyticsResult) {
+) -> GuardianReviewOutcome {
     let context = context.into();
-    let (outcome, analytics, _) = run_with_retry(
-        limits,
-        external_cancel.as_ref(),
-        /*telemetry*/ None,
-        |deadline| {
-            let attempt = run_guardian_review_session_before_deadline(
-                Arc::clone(&session),
-                context.clone(),
-                request.clone(),
-                request.guardian_scope(),
-                reasons.clone(),
-                ReviewAttemptOptions {
-                    authorization: None,
-                    external_cancel: external_cancel.clone(),
-                    deadline,
-                },
-            );
-            async move {
-                let (outcome, analytics) = attempt.await;
-                (outcome, analytics, None::<()>)
-            }
-        },
-    )
+    let (outcome, _) = run_with_retry(limits, external_cancel.as_ref(), |deadline| {
+        let attempt = run_guardian_review_session_before_deadline(
+            Arc::clone(&session),
+            context.clone(),
+            request.clone(),
+            request.guardian_scope(),
+            reasons.clone(),
+            ReviewAttemptOptions {
+                authorization: None,
+                external_cancel: external_cancel.clone(),
+                deadline,
+            },
+        );
+        async move {
+            let outcome = attempt.await;
+            (outcome, None::<()>)
+        }
+    })
     .await;
-    (outcome, analytics)
+    outcome
 }

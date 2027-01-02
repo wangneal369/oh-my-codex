@@ -242,78 +242,6 @@ async fn run_codex_thread_interactive_respects_pre_cancelled_spawn() {
 }
 
 #[tokio::test]
-async fn delegate_start_analytics_honors_child_opt_out_with_enabled_parent() {
-    use omc_analytics::AnalyticsEventsClient;
-    use omc_login::CodexAuth;
-    use wiremock::Mock;
-    use wiremock::MockServer;
-    use wiremock::ResponseTemplate;
-    use wiremock::matchers::path;
-
-    let server = MockServer::start().await;
-    Mock::given(path("/codex/analytics-events/events"))
-        .respond_with(ResponseTemplate::new(200))
-        .mount(&server)
-        .await;
-    let client = AnalyticsEventsClient::disabled();
-    let (mut parent_session, parent_ctx, _rx_events) =
-        crate::session::tests::make_session_and_context_with_rx().await;
-    Arc::get_mut(&mut parent_session)
-        .expect("parent session should be uniquely owned")
-        .services
-        .analytics_events_client = client.clone();
-    parent_session
-        .set_app_server_client_info(Some("codex-test".to_string()), Some("1.0.0".to_string()))
-        .await
-        .expect("set parent client metadata");
-
-    let mut expected_events = Vec::new();
-    for analytics_enabled in [false, true] {
-        let mut config = parent_ctx.config.as_ref().clone();
-        config.permissions.approval_policy = Constrained::allow_only(AskForApproval::Never);
-        config.analytics_enabled = Some(analytics_enabled);
-        let (session, io) = run_codex_thread_interactive(
-            config,
-            Arc::clone(&parent_session.services.auth_manager),
-            Arc::clone(&parent_session.services.models_manager),
-            Arc::clone(&parent_session),
-            Arc::clone(&parent_ctx),
-            parent_ctx.initial_environments.clone(),
-            CancellationToken::new(),
-            SubAgentSource::Review,
-            omc_extension_api::SessionIsolation::Inherit,
-            /*initial_history*/ None,
-            crate::session::GitEnrichmentPolicy::Fresh,
-            omc_sandboxing::WindowsSandboxProxySettingsMode::Reconcile,
-        )
-        .await
-        .expect("delegate session should start");
-        if analytics_enabled {
-            expected_events.push(serde_json::json!([
-                "codex_thread_initialized",
-                session.thread_id().to_string(),
-            ]));
-        }
-        io.shutdown_and_wait()
-            .await
-            .expect("delegate session should shut down");
-    }
-    client.flush().await;
-    let events = server
-        .received_requests()
-        .await
-        .expect("analytics requests")
-        .into_iter()
-        .flat_map(|request| {
-            let payload: Value = serde_json::from_slice(&request.body).expect("analytics payload");
-            payload["events"].as_array().expect("events array").clone()
-        })
-        .map(|event| serde_json::json!([event["event_type"], event["event_params"]["thread_id"]]))
-        .collect::<Vec<_>>();
-    assert_eq!(events, expected_events);
-}
-
-#[tokio::test]
 async fn delegate_isolation_does_not_depend_on_attribution() {
     let (mut parent_session, mut parent_ctx, _rx_events) =
         crate::session::tests::make_session_and_context_with_rx().await;
@@ -476,7 +404,7 @@ async fn delegate_inherits_remaining_websocket_cooldown() {
     assert!(
         parent_client
             .new_session()
-            .try_switch_fallback_transport(&context.session_telemetry, &CodexErr::Timeout)
+            .try_switch_fallback_transport(&CodexErr::Timeout)
     );
     tokio::time::pause();
     tokio::time::advance(Duration::from_mins(2)).await;

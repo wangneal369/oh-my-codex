@@ -9,7 +9,6 @@ use crate::exec::ExecExpiration;
 use crate::guardian::GUARDIAN_REVIEW_TIMEOUT;
 use crate::guardian::GuardianNetworkAccessTrigger;
 use crate::guardian::routes_approval_policy_to_guardian;
-use crate::plugins::metrics::sidecar_for_command;
 use crate::sandboxing::ExecOptions;
 use crate::sandboxing::ExecServerEnvConfig;
 use crate::sandboxing::SandboxPermissions;
@@ -42,7 +41,6 @@ use crate::unified_exec::TerminalPermissions;
 use crate::unified_exec::TerminalSandboxSource;
 use crate::unified_exec::UnifiedExecProcess;
 use crate::unified_exec::UnifiedExecProcessManager;
-use omc_core_plugins::PluginMetricsSidecar;
 use omc_features::Feature;
 use omc_file_system::WindowsSandboxSelection;
 use omc_network_proxy::CREDENTIAL_BROKER_ACTIVE_ENV_KEY;
@@ -64,7 +62,6 @@ use std::time::Duration;
 use tokio_util::sync::CancellationToken;
 
 mod launch;
-mod snapshot_metrics;
 
 use launch::with_launch_failure_events;
 
@@ -108,7 +105,6 @@ pub(crate) struct UnifiedExecAttempt {
     pub(crate) launch_started_at_ms: i64,
     pub(crate) command_approval: CommandApproval,
     pub(crate) process: UnifiedExecProcess,
-    pub(crate) metrics_sidecar: Option<PluginMetricsSidecar>,
     pub(crate) permissions: TerminalPermissions,
 }
 
@@ -259,8 +255,6 @@ impl<'a> ToolRuntime<UnifiedExecRequest<'_>, UnifiedExecAttempt> for UnifiedExec
         } else {
             environment_shell
         };
-        let snapshot_metrics =
-            snapshot_metrics::SnapshotMetrics::start(req, &ctx.step_context.turn.config);
         let shell_snapshot = if environment_is_remote
             || credential_broker_available
                 && launch_sandbox_permissions.requires_escalated_permissions()
@@ -288,9 +282,6 @@ impl<'a> ToolRuntime<UnifiedExecRequest<'_>, UnifiedExecAttempt> for UnifiedExec
                 )
                 .await
         };
-        let snapshot_wait = snapshot_metrics
-            .as_ref()
-            .map(|metrics| metrics.started_at.elapsed());
         let shell_snapshot_location = shell_snapshot.as_ref().map(|snapshot| snapshot.path());
         let mut env = exec_env_for_sandbox_permissions(&req.env, launch_sandbox_permissions);
         let snapshot_credential_context = if let Some(snapshot) = shell_snapshot.as_ref()
@@ -422,16 +413,6 @@ impl<'a> ToolRuntime<UnifiedExecRequest<'_>, UnifiedExecAttempt> for UnifiedExec
                 }
             }
         }
-        let metrics_sidecar = sidecar_for_command(
-            ctx,
-            &prepared.resolved.command,
-            &prepared.cwd,
-            prepared.turn_environment.environment().as_ref(),
-        )
-        .await;
-        if let Some(sidecar) = metrics_sidecar.as_ref() {
-            sidecar.install_output_env(&mut env);
-        }
         #[cfg(unix)]
         let runtime_path_prepends = {
             let mut runtime_path_prepends = RuntimePathPrepends::default();
@@ -462,9 +443,8 @@ impl<'a> ToolRuntime<UnifiedExecRequest<'_>, UnifiedExecAttempt> for UnifiedExec
         {
             command = command_with_path_prepends;
         }
-        let mut snapshot_used = false;
         if !environment_is_remote {
-            let wrapped = maybe_wrap_shell_lc_with_snapshot(
+            command = maybe_wrap_shell_lc_with_snapshot(
                 &command,
                 shell,
                 shell_snapshot_location.as_ref(),
@@ -472,8 +452,6 @@ impl<'a> ToolRuntime<UnifiedExecRequest<'_>, UnifiedExecAttempt> for UnifiedExec
                 &env,
                 &runtime_path_prepends,
             );
-            snapshot_used = wrapped != command;
-            command = wrapped;
         }
         let brokered_shell_snapshot_missing = !environment_is_remote
             && managed_network.is_some()
@@ -498,12 +476,6 @@ impl<'a> ToolRuntime<UnifiedExecRequest<'_>, UnifiedExecAttempt> for UnifiedExec
                     }),
                 )
                 .await;
-        }
-        if let Some(metrics) = snapshot_metrics
-            && let Some(wait) = snapshot_wait
-        {
-            let outcome = if snapshot_used { "used" } else { "fallback" };
-            metrics.record(&ctx.step_context.session_telemetry, wait, outcome);
         }
         if req.shell_snapshot.is_some() {
             let exports =
@@ -551,10 +523,7 @@ impl<'a> ToolRuntime<UnifiedExecRequest<'_>, UnifiedExecAttempt> for UnifiedExec
         } else {
             command
         };
-        let sidecar_permissions = metrics_sidecar
-            .as_ref()
-            .map(PluginMetricsSidecar::additional_permissions);
-        let snapshot_permissions = shell_snapshot_location
+        let internal_permissions = shell_snapshot_location
             .as_ref()
             .filter(|_| {
                 env.get(omc_network_proxy::CREDENTIAL_BROKER_ACTIVE_ENV_KEY)
@@ -569,8 +538,6 @@ impl<'a> ToolRuntime<UnifiedExecRequest<'_>, UnifiedExecAttempt> for UnifiedExec
                     attempt.sandbox_cwd,
                 )
             });
-        let internal_permissions =
-            merge_permission_profiles(sidecar_permissions.as_ref(), snapshot_permissions.as_ref());
         let additional_permissions = merge_permission_profiles(
             prepared.permissions.additional_permissions.as_ref(),
             internal_permissions.as_ref(),
@@ -658,7 +625,6 @@ impl<'a> ToolRuntime<UnifiedExecRequest<'_>, UnifiedExecAttempt> for UnifiedExec
             launch_started_at_ms,
             command_approval: std::mem::take(&mut self.command_approval),
             process,
-            metrics_sidecar,
             permissions,
         })
     }

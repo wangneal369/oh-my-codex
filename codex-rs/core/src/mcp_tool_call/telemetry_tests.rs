@@ -15,26 +15,6 @@ fn metric_call_tool_result(
 }
 
 #[test]
-fn mcp_call_metric_tags_include_server_name() {
-    assert_eq!(
-        mcp_call_metric_tags(
-            "error",
-            "docs server",
-            "search docs",
-            Some("connector/docs"),
-            Some("Docs connector"),
-        ),
-        vec![
-            ("status", "error".to_string()),
-            ("server", "docs_server".to_string()),
-            ("tool", "search_docs".to_string()),
-            ("connector_id", "connector/docs".to_string()),
-            ("connector_name", "Docs_connector".to_string()),
-        ],
-    );
-}
-
-#[test]
 fn mcp_call_metric_outcome_distinguishes_request_and_tool_errors() {
     assert_eq!(
         mcp_call_metric_outcome(&Ok(metric_call_tool_result(

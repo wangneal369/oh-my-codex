@@ -1,9 +1,9 @@
 #[cfg(test)]
 use super::*;
 use crate::GuardianAssessment;
+use crate::GuardianReviewFailureReason;
 use crate::GuardianReviewResponse;
 use crate::GuardianReviewSessionOutcome;
-use omc_analytics::GuardianReviewFailureReason;
 use omc_protocol::protocol::GuardianAssessmentOutcome;
 use omc_protocol::protocol::GuardianRiskLevel;
 use omc_protocol::protocol::GuardianUserAuthorization;
@@ -194,13 +194,12 @@ async fn stale_authorization_uses_the_shared_attempt_budget(
     let mut attempts = 0;
     let started_at = Instant::now();
     let deadline = ReviewDeadline::from_timeout(timeout);
-    let (outcome, analytics, evidence) = run_with_retry(
+    let (outcome, evidence) = run_with_retry(
         GuardianReviewSessionLimits {
             max_attempts: 3,
             deadline,
         },
         /*external_cancel*/ None,
-        /*telemetry*/ None,
         |attempt_deadline| {
             assert_eq!(attempt_deadline, deadline);
             attempts += 1;
@@ -212,7 +211,6 @@ async fn stale_authorization_uses_the_shared_attempt_budget(
                     } else {
                         GuardianReviewOutcome::Error(GuardianReviewError::StaleAuthorization)
                     },
-                    GuardianReviewAnalyticsResult::without_session(),
                     Some(attempt),
                 )
             }
@@ -233,27 +231,19 @@ async fn stale_authorization_uses_the_shared_attempt_budget(
         ));
     }
     let expected_attempts = success_on_attempt.min(3);
-    assert_eq!(
-        (attempts, analytics.attempt_count, evidence),
-        (
-            expected_attempts,
-            expected_attempts,
-            Some(expected_attempts)
-        )
-    );
+    assert_eq!((attempts, evidence), (expected_attempts, Some(expected_attempts)));
 }
 
 #[tokio::test]
 async fn stale_authorization_does_not_extend_the_deadline() {
     let deadline = ReviewDeadline::At(Instant::now() + Duration::from_secs(/*secs*/ 1));
     let mut attempts = 0;
-    let (outcome, analytics, _) = run_with_retry(
+    let (outcome, _) = run_with_retry(
         GuardianReviewSessionLimits {
             max_attempts: 3,
             deadline,
         },
         /*external_cancel*/ None,
-        /*telemetry*/ None,
         |attempt_deadline| {
             attempts += 1;
             assert_eq!(attempt_deadline, deadline);
@@ -261,7 +251,6 @@ async fn stale_authorization_does_not_extend_the_deadline() {
                 deadline.wait().await;
                 (
                     GuardianReviewOutcome::Error(GuardianReviewError::StaleAuthorization),
-                    GuardianReviewAnalyticsResult::without_session(),
                     None::<()>,
                 )
             }
@@ -272,5 +261,5 @@ async fn stale_authorization_does_not_extend_the_deadline() {
         outcome,
         GuardianReviewOutcome::Error(GuardianReviewError::Timeout)
     ));
-    assert_eq!((attempts, analytics.attempt_count), (1, 1));
+    assert_eq!(attempts, 1);
 }

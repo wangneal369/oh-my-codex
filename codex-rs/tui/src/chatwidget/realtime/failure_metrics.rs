@@ -35,28 +35,6 @@ impl RealtimeFailureCause {
             Some(_) => None,
         }
     }
-
-    fn as_str(self) -> &'static str {
-        match self {
-            Self::AppServerDisconnect => "app_server_disconnect",
-            Self::AppServerRequest => "app_server_request",
-            Self::AudioControls => "audio_controls",
-            Self::AudioDevices => "audio_devices",
-            Self::AudioSession => "audio_session",
-            Self::Backend => "backend",
-            Self::ConnectionUnknown => "connection_unknown",
-            Self::HelperStartup => "helper_startup",
-            Self::NegotiationTimedOut => "negotiation_timed_out",
-            Self::LocalRequest => "local_request",
-            Self::RuntimeInitialization => "runtime_initialization",
-            Self::Shutdown => "shutdown",
-            Self::SpeechDelivery => "speech_delivery",
-            Self::Transport => "transport",
-            Self::TransportClosed => "transport_closed",
-            Self::UnknownClose => "unknown_close",
-            Self::VoiceInUse => "voice_in_use",
-        }
-    }
 }
 
 impl From<omc_realtime_webrtc::ConnectionError> for RealtimeFailureCause {
@@ -81,7 +59,7 @@ impl From<omc_realtime_webrtc::ConnectionError> for RealtimeFailureCause {
 }
 
 impl ChatWidget {
-    pub(crate) fn record_realtime_failure(&mut self, cause: RealtimeFailureCause) {
+    pub(crate) fn record_realtime_failure(&mut self, _cause: RealtimeFailureCause) {
         if self.realtime_conversation.phase == RealtimeConversationPhase::Inactive
             || self.realtime_conversation.failure_recorded
         {
@@ -92,16 +70,5 @@ impl ChatWidget {
             return;
         }
         self.realtime_conversation.failure_recorded = true;
-        let phase = match self.realtime_conversation.phase {
-            RealtimeConversationPhase::Inactive => "inactive",
-            RealtimeConversationPhase::Starting => "starting",
-            RealtimeConversationPhase::Active => "active",
-            RealtimeConversationPhase::Stopping => "stopping",
-        };
-        self.session_telemetry.counter(
-            "codex.voice.session.failure",
-            /*inc*/ 1,
-            &[("cause", cause.as_str()), ("phase", phase)],
-        );
     }
 }

@@ -2,11 +2,7 @@
 
 use super::*;
 use crate::ReviewMetadata;
-use omc_analytics::AnalyticsEventsClient;
-use omc_analytics::GuardianApprovalRequestSource;
-use omc_analytics::GuardianReviewedAction;
 use omc_extension_api::ExtensionData;
-use omc_otel::SessionTelemetry;
 use omc_protocol::ThreadId;
 use omc_protocol::approvals::GuardianAssessmentAction;
 use omc_protocol::config_types::ApprovalsReviewer;
@@ -14,7 +10,6 @@ use omc_protocol::items::ModelInvocationContext;
 use omc_protocol::openai_models::CatalogModel;
 use omc_protocol::openai_models::GuardianScope;
 use omc_protocol::protocol::AskForApproval;
-use omc_protocol::protocol::SessionSource;
 use pretty_assertions::assert_eq;
 use serde_json::json;
 use std::sync::atomic::AtomicBool;
@@ -39,7 +34,7 @@ const SCORED: CachedApprovalContext = CachedApprovalContext {
 #[derive(Clone)]
 struct GatedHost {
     store: Arc<ExtensionData>,
-    shadow: Option<(CancellationToken, SessionTelemetry)>,
+    shadow: Option<CancellationToken>,
     started: Arc<Notify>,
     cleaning: Arc<Notify>,
     cleanup: Arc<Semaphore>,
@@ -62,19 +57,9 @@ impl ReviewHost for GatedHost {
     fn validate_action(&self) -> Result<(&str, Option<&str>), ReviewDecision> {
         Ok(("turn", Some("call")))
     }
-    fn start_shadow(
-        &self,
-        _: &str,
-        _: GuardianReviewReason,
-    ) -> Option<(DropGuard, crate::CohortSample)> {
-        let (cancel, telemetry) = self.shadow.as_ref()?;
-        let [live, _] = crate::CohortSample::start(
-            telemetry,
-            GuardianScope::Permissions,
-            "dedicated_turn",
-            std::time::Instant::now(),
-        );
-        Some((cancel.clone().drop_guard(), live))
+    fn start_shadow(&self, _: &str, _: GuardianReviewReason) -> Option<DropGuard> {
+        let cancel = self.shadow.as_ref()?;
+        Some(cancel.clone().drop_guard())
     }
     async fn prepare(
         &self,
@@ -88,22 +73,16 @@ impl ReviewHost for GatedHost {
         Ok((
             deadline,
             ReviewReport::new(ReviewMetadata {
-                thread_id: "thread".into(),
                 turn_id: "turn".into(),
-                root_turn_id: None,
-                turn_trigger: None,
                 review_id: approval_id.into(),
                 target_item_id: Some("call".into()),
                 plugin_id: None,
                 script_path: None,
-                approval_request_source: GuardianApprovalRequestSource::MainTurn,
-                reviewed_action: GuardianReviewedAction::RequestPermissions {},
                 action: Some(GuardianAssessmentAction::RequestPermissions {
                     reason: None,
                     permissions: Default::default(),
                 }),
                 review_reason: reason,
-                timeout: Some(crate::REVIEW_TIMEOUT),
                 model_context: ModelInvocationContext {
                     model_slug: "test".into(),
                     reasoning_effort: None,
@@ -116,11 +95,7 @@ impl ReviewHost for GatedHost {
         preparation_deadline: &Self::Prepared,
         deadline: ReviewDeadline,
         cancellation: &CancellationToken,
-    ) -> (
-        GuardianReviewOutcome,
-        GuardianReviewAnalyticsResult,
-        Option<()>,
-    ) {
+    ) -> (GuardianReviewOutcome, Option<()>) {
         assert_eq!(deadline, *preparation_deadline);
         if matches!(self.state, ApprovalState::RecoveredDenial) {
             deadline.wait().await;
@@ -143,7 +118,6 @@ impl ReviewHost for GatedHost {
                 )
                 .unwrap(),
             ),
-            GuardianReviewAnalyticsResult::without_session(),
             Some(()),
         )
     }
@@ -225,19 +199,6 @@ async fn review_handles_async_approval_and_timeout(state: ApprovalState) {
         "truncation_policy":{"mode":"bytes","limit":10000}, "experimental_supported_tools":[]
     }))
     .unwrap();
-    let telemetry = SessionTelemetry::new(
-        thread_id,
-        "test",
-        "test",
-        /*account_id*/ None,
-        /*account_email*/ None,
-        /*auth_mode*/ None,
-        "test".into(),
-        /*log_user_prompts*/ false,
-        "test".into(),
-        SessionSource::Exec,
-    );
-    let analytics = AnalyticsEventsClient::disabled();
     let action = json!({});
     let request = ReviewRequest {
         turn_id: "turn",
@@ -267,9 +228,6 @@ async fn review_handles_async_approval_and_timeout(state: ApprovalState) {
             model: Arc::new(model),
             origin: omc_protocol::openai_models::ModelOrigin::ExplicitConfig,
         }),
-        telemetry: &telemetry,
-        log_assessments: false,
-        analytics: &analytics,
         metrics: None,
     };
     store.insert_arc(Arc::clone(&request.model));
@@ -286,7 +244,7 @@ async fn review_handles_async_approval_and_timeout(state: ApprovalState) {
             let shadow = CancellationToken::new();
             let mut request = request;
             request.cancellation = turn.child_token();
-            request.host.shadow = Some((shadow.clone(), telemetry.clone()));
+            request.host.shadow = Some(shadow.clone());
             let review = request.review(
                 GuardianReviewReason::FreshRequired,
                 /*async_approval*/ None,

@@ -6,20 +6,6 @@ use tokio::io::AsyncReadExt;
 
 use crate::fs_helper::FsHelperOpenMode;
 
-#[cfg(windows)]
-pub(crate) fn is_file_lock_error(error: &io::Error) -> bool {
-    use windows_sys::Win32::Foundation::ERROR_LOCK_VIOLATION;
-    use windows_sys::Win32::Foundation::ERROR_SHARING_VIOLATION;
-
-    error.raw_os_error() == Some(ERROR_SHARING_VIOLATION as i32)
-        || error.raw_os_error() == Some(ERROR_LOCK_VIOLATION as i32)
-}
-
-#[cfg(not(windows))]
-pub(crate) fn is_file_lock_error(_: &io::Error) -> bool {
-    false
-}
-
 pub(crate) async fn open(path: &Path, mode: FsHelperOpenMode) -> io::Result<tokio::fs::File> {
     let mode = match mode {
         FsHelperOpenMode::Read => RegularFileMode::Read,

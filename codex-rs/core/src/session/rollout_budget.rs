@@ -86,7 +86,7 @@ impl Session {
     pub(crate) fn defer_compaction_start(
         &self,
         turn: &TurnContext,
-        phase: omc_analytics::CompactionPhase,
+        phase: crate::compaction::CompactionPhase,
     ) -> bool {
         self.services
             .budget_policy
@@ -96,10 +96,10 @@ impl Session {
     pub(crate) fn finish_compaction(
         &self,
         turn: &TurnContext,
-        phase: omc_analytics::CompactionPhase,
+        phase: crate::compaction::CompactionPhase,
         result: CodexResult<bool>,
     ) -> CodexResult<bool> {
-        let standalone = matches!(phase, omc_analytics::CompactionPhase::StandaloneTurn);
+        let standalone = matches!(phase, crate::compaction::CompactionPhase::StandaloneTurn);
         match result {
             Ok(installed) => {
                 if standalone {

@@ -1,8 +1,5 @@
 #![cfg(not(target_os = "windows"))]
 
-#[path = "guardian_automation_metrics_tests.rs"]
-mod automation_metrics;
-
 use anyhow::Context;
 use anyhow::Result;
 use chrono::DateTime;
@@ -33,8 +30,6 @@ use omc_login::AuthHeaders;
 use omc_login::CodexAuth;
 use omc_models_manager::ModelOrigin;
 use omc_models_manager::manager::RefreshStrategy;
-use omc_otel::MetricsClient;
-use omc_otel::MetricsConfig;
 use omc_prompts::TENANT_POLICY_CONFIG_PLACEHOLDER;
 use omc_protocol::ThreadId;
 use omc_protocol::config_types::ApprovalsReviewer;
@@ -109,7 +104,6 @@ use wiremock::matchers::method;
 use wiremock::matchers::path;
 use wiremock::matchers::path_regex;
 
-use super::guardian_mcp_elicitation::guardian_blocking_samples;
 use super::network_approval::guardian_parent_catalog;
 use super::rmcp_client::remote_aware_environment_id;
 use super::rmcp_client::remote_aware_stdio_server_bin;
@@ -3527,16 +3521,7 @@ async fn yielded_code_mode_denials_interrupt_the_servicing_turn() -> Result<()> 
             config.permissions.approval_policy = Constrained::allow_any(AskForApproval::OnRequest);
             config.approvals_reviewer = ApprovalsReviewer::AutoReview;
         });
-    let mut test = builder.build_with_auto_env(&server).await?;
-    let metrics = MetricsClient::new(
-        MetricsConfig::in_memory("test", "test", "1", Default::default()).with_runtime_reader(),
-    )?;
-    let mut options = test.start_thread_options().await;
-    options.history_mode = Some(omc_protocol::protocol::ThreadHistoryMode::Legacy);
-    options.thread_extension_init.insert(metrics.clone());
-    let thread = test.thread_manager.start_thread(options).await?;
-    test.codex.shutdown_and_wait().await?;
-    test.codex = thread.thread;
+    let test = builder.build_with_auto_env(&server).await?;
     let barrier = r#"await tools.test_sync_tool({barrier: {
         id: "guardian-origin", participants: 2, timeout_ms: 60000
     }});"#;
@@ -3681,10 +3666,6 @@ for (let index = 0; index < 6; index++) {{
         );
     }
     test.codex.shutdown_and_wait().await?;
-    let mut samples = guardian_blocking_samples(&metrics, "outcome")?;
-    assert_eq!(samples.remove("completed"), Some(0.0));
-    assert!(samples.remove("aborted").unwrap() > 0.0);
-    assert!(samples.is_empty());
     Ok(())
 }
 
@@ -3753,19 +3734,10 @@ text(await tools.exec_command({
             info.tool_mode = Some(omc_protocol::openai_models::ToolMode::CodeMode);
         });
     }
-    let mut test = builder
+    let test = builder
         .with_model("gpt-5.4")
         .build_with_auto_env(&server)
         .await?;
-    let metrics = MetricsClient::new(
-        MetricsConfig::in_memory("test", "test", "1", Default::default()).with_runtime_reader(),
-    )?;
-    let mut options = test.start_thread_options().await;
-    options.history_mode = Some(omc_protocol::protocol::ThreadHistoryMode::Legacy);
-    options.thread_extension_init.insert(metrics.clone());
-    let thread = test.thread_manager.start_thread(options).await?;
-    test.codex.shutdown_and_wait().await?;
-    test.codex = thread.thread;
 
     test.codex
         .start_or_steer_turn(TurnInputRequest::user_input(vec![UserInput::Text {
@@ -3815,10 +3787,6 @@ text(await tools.exec_command({
     })
     .await;
     test.codex.shutdown_and_wait().await?;
-    let samples = guardian_blocking_samples(&metrics, "model")?;
-    assert_eq!(samples.len(), 2);
-    assert!(samples["gpt-5.4"] > 0.0);
-    assert!(samples["gpt-5.2"] > 0.0);
     streaming.shutdown().await;
     Ok(())
 }

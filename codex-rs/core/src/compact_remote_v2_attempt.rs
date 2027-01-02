@@ -14,8 +14,11 @@ use super::RemoteCompactionV2Output;
 use super::run_remote_compaction_request_v2;
 use crate::Prompt;
 use crate::client::ModelClientSession;
-use crate::compact::CompactionAnalyticsDetails;
 use crate::compact_remote_history::trim_function_call_history_to_fit_context_window;
+use crate::compaction::CompactionImplementation;
+use crate::compaction::CompactionPhase;
+use crate::compaction::CompactionReason;
+use crate::compaction::CompactionTrigger;
 use crate::context::world_state::WorldState;
 use crate::context_manager::ContextManager;
 use crate::context_manager::rejected_audio;
@@ -24,10 +27,6 @@ use crate::responses_metadata::CompactionTurnMetadata;
 use crate::session::CompactionPrefix;
 use crate::session::session::Session;
 use crate::session::step_context::StepContext;
-use omc_analytics::CompactionImplementation;
-use omc_analytics::CompactionPhase;
-use omc_analytics::CompactionReason;
-use omc_analytics::CompactionTrigger;
 use omc_history::CodexHarnessMetadata;
 use omc_protocol::error::CodexErr;
 use omc_protocol::error::Result as CodexResult;
@@ -79,7 +78,6 @@ pub(super) async fn run_remote_compact_v2_attempt(
     step_context: &Arc<StepContext>,
     compaction_trace: &CompactionTraceContext,
     compaction_metadata: CompactionTurnMetadata,
-    analytics_details: &mut CompactionAnalyticsDetails,
     input: RemoteCompactV2AttemptInput<'_>,
 ) -> CodexResult<RemoteCompactV2Attempt> {
     let turn_context = &step_context.turn;
@@ -108,7 +106,7 @@ pub(super) async fn run_remote_compact_v2_attempt(
             } else {
                 sess.get_prompt_base_instructions(model_info).await
             };
-            let (rewritten_outputs, estimated_deleted_tokens) =
+            let (rewritten_outputs, _estimated_deleted_tokens) =
                 trim_function_call_history_to_fit_context_window(
                     &mut history,
                     turn_context,
@@ -121,15 +119,6 @@ pub(super) async fn run_remote_compact_v2_attempt(
                     rewritten_outputs,
                     "rewrote history outputs before remote compaction v2"
                 );
-            }
-            if estimated_deleted_tokens > 0 {
-                let max_local_deleted_tokens = sess.estimated_tokens_since_last_usage().await;
-                analytics_details.active_context_tokens_before = analytics_details
-                    .active_context_tokens_before
-                    .map(|active_context_tokens_before| {
-                        active_context_tokens_before
-                            .saturating_sub(estimated_deleted_tokens.min(max_local_deleted_tokens))
-                    });
             }
             let trace_input_history = compaction_trace
                 .is_enabled()
@@ -445,7 +434,6 @@ pub(crate) async fn run_background_compaction(
         &step_context,
         &CompactionTraceContext::disabled(),
         metadata,
-        &mut CompactionAnalyticsDetails::default(),
         RemoteCompactV2AttemptInput::Background(Box::new(prepared_input)),
     )
     .await?;

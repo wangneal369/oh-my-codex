@@ -347,10 +347,11 @@ async fn guardian_inherits_temporary_websocket_fallback(retrieval: ReviewRetriev
 
     let (parent, turn) = crate::session::tests::make_session_and_context().await;
     let client = &parent.services.model_client;
-    assert!(client.new_session().try_switch_fallback_transport(
-        &turn.session_telemetry,
-        &omc_protocol::error::CodexErr::Timeout,
-    ));
+    assert!(
+        client
+            .new_session()
+            .try_switch_fallback_transport(&omc_protocol::error::CodexErr::Timeout)
+    );
     let manager = parent
         .guardian_review_session()
         .expect("Guardian pool installed");
@@ -784,7 +785,6 @@ async fn run_review_on_reused_session_waits_for_submitted_turn() {
         run_review_on_session(
             &review_session,
             &params,
-            GuardianReviewSessionKind::TrunkReused,
             omc_guardian_reviewer::ReviewDeadline::At(
                 tokio::time::Instant::now() + Duration::from_secs(1),
             ),
@@ -815,7 +815,6 @@ async fn run_review_on_reused_session_waits_for_submitted_turn() {
     let ReviewSessionResult {
         outcome,
         disposition,
-        analytics: analytics_result,
     } = review.await.expect("review task should complete");
     let GuardianReviewSessionOutcome::Completed(Ok(last_agent_message)) = outcome else {
         panic!("expected submitted turn completion");
@@ -824,7 +823,6 @@ async fn run_review_on_reused_session_waits_for_submitted_turn() {
         last_agent_message.as_ref().map(GuardianReviewResponse::raw),
         Some("fresh")
     );
-    assert_eq!(analytics_result.time_to_first_token_ms, Some(42));
     assert_eq!(disposition, SessionDisposition::Reusable);
 }
 
@@ -874,7 +872,7 @@ async fn run_review_removes_trunk_when_event_stream_is_broken() {
         .expect("reply to guardian submission");
     drop(tx_event);
 
-    let (outcome, _) = review.await.expect("review task should complete");
+    let outcome = review.await.expect("review task should complete");
 
     assert!(matches!(
         outcome,
@@ -906,7 +904,6 @@ async fn wait_for_guardian_review_ignores_prior_turn_errors() {
         .await
         .expect("queue current turn completion");
 
-    let mut analytics_result = GuardianReviewAnalyticsResult::without_session();
     let omc_guardian_reviewer::ReviewTurnResult {
         outcome,
         disposition,
@@ -918,7 +915,6 @@ async fn wait_for_guardian_review_ignores_prior_turn_errors() {
             tokio::time::Instant::now() + Duration::from_secs(1),
         ),
         /*external_cancel*/ None,
-        &mut analytics_result,
         /*deny_threshold_basis_points*/ None,
     )
     .await;
@@ -927,7 +923,6 @@ async fn wait_for_guardian_review_ignores_prior_turn_errors() {
         panic!("expected current turn completion");
     };
     assert!(last_agent_message.is_none());
-    assert_eq!(analytics_result.time_to_first_token_ms, Some(42));
     assert_eq!(disposition, SessionDisposition::Reusable);
     assert!(turn_completed);
 }
@@ -955,7 +950,6 @@ async fn wait_for_guardian_review_preserves_structured_session_error() {
         .await
         .expect("queue current turn completion");
 
-    let mut analytics_result = GuardianReviewAnalyticsResult::without_session();
     let omc_guardian_reviewer::ReviewTurnResult {
         outcome,
         disposition,
@@ -967,7 +961,6 @@ async fn wait_for_guardian_review_preserves_structured_session_error() {
             tokio::time::Instant::now() + Duration::from_secs(1),
         ),
         /*external_cancel*/ None,
-        &mut analytics_result,
         /*deny_threshold_basis_points*/ None,
     )
     .await;
@@ -1008,7 +1001,6 @@ fn optional_sync_verdict_falls_back_only_for_local_input_exhaustion(
         &model_info_from_slug("active-model"),
         /*require_guardian*/ false,
         /*event*/ None,
-        GuardianReviewAnalyticsResult::without_session(),
     );
     match completion.decision {
         None => assert!(expect_user_approval),
@@ -1039,7 +1031,6 @@ async fn wait_for_guardian_review_ignores_prior_turn_aborts() {
         .await
         .expect("queue current turn completion");
 
-    let mut analytics_result = GuardianReviewAnalyticsResult::without_session();
     let omc_guardian_reviewer::ReviewTurnResult {
         outcome,
         disposition,
@@ -1051,7 +1042,6 @@ async fn wait_for_guardian_review_ignores_prior_turn_aborts() {
             tokio::time::Instant::now() + Duration::from_secs(1),
         ),
         /*external_cancel*/ None,
-        &mut analytics_result,
         /*deny_threshold_basis_points*/ None,
     )
     .await;
@@ -1063,7 +1053,6 @@ async fn wait_for_guardian_review_ignores_prior_turn_aborts() {
         last_agent_message.as_ref().map(GuardianReviewResponse::raw),
         Some("fresh")
     );
-    assert_eq!(analytics_result.time_to_first_token_ms, Some(42));
     assert_eq!(disposition, SessionDisposition::Reusable);
     assert!(turn_completed);
 }
@@ -1085,7 +1074,6 @@ async fn wait_for_guardian_review_timeout_drains_expected_turn_after_stale_termi
             .expect("queue current turn abort");
     });
 
-    let mut analytics_result = GuardianReviewAnalyticsResult::without_session();
     let omc_guardian_reviewer::ReviewTurnResult {
         outcome,
         disposition,
@@ -1097,7 +1085,6 @@ async fn wait_for_guardian_review_timeout_drains_expected_turn_after_stale_termi
             tokio::time::Instant::now() + Duration::from_millis(10),
         ),
         /*external_cancel*/ None,
-        &mut analytics_result,
         /*deny_threshold_basis_points*/ None,
     )
     .await;
@@ -1129,7 +1116,6 @@ async fn wait_for_guardian_review_cancel_drains_expected_turn_after_stale_termin
     let external_cancel = CancellationToken::new();
     external_cancel.cancel();
 
-    let mut analytics_result = GuardianReviewAnalyticsResult::without_session();
     let omc_guardian_reviewer::ReviewTurnResult {
         outcome,
         disposition,
@@ -1141,7 +1127,6 @@ async fn wait_for_guardian_review_cancel_drains_expected_turn_after_stale_termin
             tokio::time::Instant::now() + Duration::from_secs(1),
         ),
         Some(&external_cancel),
-        &mut analytics_result,
         /*deny_threshold_basis_points*/ None,
     )
     .await;
@@ -1173,7 +1158,6 @@ async fn interrupt_and_drain_turn_ignores_prior_turn_completion() {
         "current-turn",
         omc_guardian_reviewer::ReviewDeadline::At(tokio::time::Instant::now()),
         Some(&cancellation),
-        &mut GuardianReviewAnalyticsResult::without_session(),
         /*deny_threshold_basis_points*/ None,
     )
     .await;
@@ -1250,7 +1234,7 @@ async fn parent_checkpoint_recovery_stops_after_one_restart() {
             })
         },
     ));
-    let (outcome, _) = setup::run_guardian_review_session(Arc::clone(&pool), params).await;
+    let outcome = setup::run_guardian_review_session(Arc::clone(&pool), params).await;
     assert!(matches!(
         outcome,
         GuardianReviewSessionOutcome::PromptBuildFailed(_)
@@ -1282,7 +1266,6 @@ async fn compaction_and_review_submissions_share_execution_observer() {
         run_review_on_session(
             &review_session,
             &params,
-            GuardianReviewSessionKind::TrunkReused,
             omc_guardian_reviewer::ReviewDeadline::At(
                 tokio::time::Instant::now() + Duration::from_secs(30),
             ),

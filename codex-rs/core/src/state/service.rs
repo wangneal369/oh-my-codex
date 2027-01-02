@@ -25,7 +25,6 @@ use crate::turn_timing::CriticalPathBlockers;
 use crate::unified_exec::UnifiedExecProcessManager;
 use arc_swap::ArcSwap;
 use arc_swap::ArcSwapOption;
-use omc_analytics::AnalyticsEventsClient;
 use omc_attachment_store::AttachmentStore;
 use omc_core_plugins::PluginsManager;
 use omc_extension_api::ExtensionData;
@@ -36,7 +35,6 @@ use omc_http_client::RouteAwareClientPool;
 use omc_login::AuthManager;
 use omc_mcp::McpRuntime;
 use omc_models_manager::manager::SharedModelsManager;
-use omc_otel::SessionTelemetry;
 use omc_protocol::capabilities::SelectedCapabilityRoot;
 use omc_protocol::mcp::ClientMcpExtensions;
 use omc_protocol::models::AdditionalPermissionProfile;
@@ -58,9 +56,9 @@ pub(crate) struct SessionServices {
     pub(crate) mcp_handler_cache: McpHandlerCache,
     pub(crate) unified_exec_manager: UnifiedExecProcessManager,
     pub(crate) elicitations: ElicitationService,
-    pub(crate) analytics_events_client: AnalyticsEventsClient,
     pub(crate) hooks: ArcSwap<Hooks>,
     pub(crate) rollout_thread_trace: ThreadTraceContext,
+    pub(crate) analytics_enabled: bool,
     pub(crate) user_shell: Arc<crate::shell::Shell>,
     pub(crate) show_raw_agent_reasoning: bool,
     pub(crate) exec_policy: Arc<ExecPolicyManager>,
@@ -70,7 +68,6 @@ pub(crate) struct SessionServices {
     pub(crate) openai_file_upload_client_pool: RouteAwareClientPool,
     pub(crate) models_manager: SharedModelsManager,
     pub(crate) git_root_discovery: Arc<GitRootDiscovery>,
-    pub(crate) session_telemetry: SessionTelemetry,
     pub(crate) tool_approvals: Mutex<ApprovalStore>,
     /// Shared with captured steps so later calls observe newly approved permissions.
     pub(crate) granted_permissions_by_environment_id:

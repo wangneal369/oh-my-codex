@@ -844,10 +844,6 @@ impl ChatWidget {
             self.maybe_restore_status_indicator_after_stream_idle();
             self.app_event_tx.send(AppEvent::StopCommitAnimation);
         }
-
-        if self.turn_lifecycle.agent_turn_running {
-            self.refresh_runtime_metrics();
-        }
     }
 
     pub(super) fn flush_interrupt_queue(&mut self) {

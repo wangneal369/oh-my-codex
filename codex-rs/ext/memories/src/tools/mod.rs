@@ -7,7 +7,6 @@ use omc_extension_api::ToolExecutor;
 use omc_extension_api::ToolName;
 use omc_extension_api::ToolSpec;
 use omc_extension_api::parse_tool_input_schema;
-use omc_otel::MetricsClient;
 use omc_tools::ResponsesApiNamespace;
 use omc_tools::ResponsesApiNamespaceTool;
 use omc_tools::default_namespace_description;
@@ -25,30 +24,21 @@ mod list;
 mod read;
 mod search;
 
-pub(crate) fn memory_tools<B>(
-    backend: B,
-    metrics_client: Option<MetricsClient>,
-) -> Vec<Arc<dyn ToolExecutor>>
+pub(crate) fn memory_tools<B>(backend: B) -> Vec<Arc<dyn ToolExecutor>>
 where
     B: MemoriesBackend,
 {
     vec![
         Arc::new(ad_hoc_note::AddAdHocNoteTool {
             backend: backend.clone(),
-            metrics_client: metrics_client.clone(),
         }),
         Arc::new(list::ListTool {
             backend: backend.clone(),
-            metrics_client: metrics_client.clone(),
         }),
         Arc::new(read::ReadTool {
             backend: backend.clone(),
-            metrics_client: metrics_client.clone(),
         }),
-        Arc::new(search::SearchTool {
-            backend,
-            metrics_client,
-        }),
+        Arc::new(search::SearchTool { backend }),
     ]
 }
 

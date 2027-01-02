@@ -26,12 +26,12 @@ use omc_login::default_client::create_client_for_route_async;
 use omc_model_provider_info::CHATGPT_CODEX_BASE_URL;
 use omc_model_provider_info::GatewayOAuthConfig;
 use omc_model_provider_info::ModelProviderInfo;
+#[cfg(test)]
 use omc_models_manager::CatalogLookupPurpose;
 use omc_models_manager::ModelCatalogOriginator;
 use omc_models_manager::manager::ModelsEndpointClient;
 use omc_models_manager::manager::ModelsEndpointFuture;
 use omc_models_manager::manager::ModelsEndpointResponse;
-use omc_otel::TelemetryAuthMode;
 use omc_protocol::auth::AuthMode;
 use omc_protocol::error::CodexErr;
 use omc_protocol::error::Result as CoreResult;
@@ -51,6 +51,7 @@ const MODELS_REFRESH_TIMEOUT: Duration = Duration::from_secs(5);
 const MODELS_ENDPOINT: &str = "/models";
 const FEDRAMP_CODEX_BASE_URL: &str = "https://gov.chatgpt.com/backend-api/codex";
 
+#[cfg(test)]
 fn catalog_dispatch_target(request_url: &str) -> &'static str {
     CatalogLookupPurpose::dispatch_target(|expected| {
         let (Ok(expected), Ok(request)) = (url::Url::parse(expected), url::Url::parse(request_url))
@@ -219,19 +220,6 @@ impl OpenAiModelsEndpoint {
         )
         .await?;
         let auth = resolved.credential.clone();
-        let metric_auth_mode = if self.has_provider_api_key()
-            || auth.as_ref().is_some_and(CodexAuth::is_api_key_auth)
-        {
-            "api_key"
-        } else if auth.is_some() {
-            "chatgpt"
-        } else {
-            "none"
-        };
-        let _timer = omc_otel::start_global_timer(
-            "codex.remote_models.fetch_update.duration_ms",
-            &[("auth_mode", metric_auth_mode)],
-        );
         let identity = crate::models_identity::identity(&self.provider_info, auth.as_ref())?;
         let auth_mode = auth.as_ref().map(CodexAuth::auth_mode);
         let mut api_provider = resolve_api_provider(&self.provider_info, auth.as_ref())?;
@@ -277,9 +265,8 @@ impl OpenAiModelsEndpoint {
         };
         let provider_catalog = is_provider_catalog(&self.provider_info);
         let request_telemetry: Arc<dyn RequestTelemetry> = Arc::new(ModelsRequestTelemetry {
-            target: catalog_dispatch_target(&request_url),
             include_response_debug: !provider_catalog,
-            auth_mode: auth_mode.map(|mode| TelemetryAuthMode::from(mode).to_string()),
+            auth_mode: auth_mode.map(|mode| telemetry_auth_mode(mode).to_string()),
             auth_header_attached: auth_telemetry.attached,
             auth_header_name: auth_telemetry.name,
             agent_identity_telemetry,
@@ -498,9 +485,19 @@ impl ModelsTransportBuilder for RouteAwareModelsTransportBuilder {
     }
 }
 
+fn telemetry_auth_mode(mode: AuthMode) -> &'static str {
+    match mode {
+        AuthMode::ApiKey | AuthMode::BedrockApiKey | AuthMode::BedrockAccessKeys => "ApiKey",
+        AuthMode::Chatgpt
+        | AuthMode::ChatgptAuthTokens
+        | AuthMode::Headers
+        | AuthMode::AgentIdentity
+        | AuthMode::PersonalAccessToken => "Chatgpt",
+    }
+}
+
 #[derive(Clone)]
 struct ModelsRequestTelemetry {
-    target: &'static str,
     include_response_debug: bool,
     auth_mode: Option<String>,
     auth_header_attached: bool,
@@ -510,18 +507,7 @@ struct ModelsRequestTelemetry {
 }
 
 impl RequestTelemetry for ModelsRequestTelemetry {
-    fn on_dispatch(&self) {
-        if let Some(metrics) = omc_otel::global() {
-            let _ = metrics.counter(
-                "codex.remote_models.http_get_attempt",
-                /*inc*/ 1,
-                &[
-                    ("purpose", CatalogLookupPurpose::current().as_str()),
-                    ("catalog_target", self.target),
-                ],
-            );
-        }
-    }
+    fn on_dispatch(&self) {}
 
     fn on_request(
         &self,

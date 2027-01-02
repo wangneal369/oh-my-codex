@@ -29,8 +29,6 @@ use omc_history::RolloutItem;
 use omc_history::VerifiedAnswer;
 use omc_history::VerifiedQuestionAnswer;
 use omc_login::CodexAuth;
-use omc_otel::MetricsClient;
-use omc_otel::MetricsConfig;
 use omc_protocol::ResponseItemId;
 use omc_protocol::approvals::GuardianAssessmentStatus;
 use omc_protocol::approvals::GuardianReviewReason;
@@ -66,9 +64,6 @@ use core_test_support::streaming_sse::start_streaming_sse_server;
 use core_test_support::test_codex::TestCodex;
 use core_test_support::test_codex::test_codex;
 use core_test_support::wait_for_event;
-use opentelemetry_sdk::metrics::data::AggregatedMetrics;
-use opentelemetry_sdk::metrics::data::MetricData;
-use opentelemetry_sdk::metrics::data::ScopeMetrics;
 use pretty_assertions::assert_eq;
 use serde_json::json;
 use test_case::test_case;
@@ -1022,12 +1017,8 @@ async fn delayed_score_only_covers_the_tool_call_it_classified(hosted: bool) -> 
         })
         .build_with_auto_env(&server)
         .await?;
-    let metrics = MetricsClient::new(
-        MetricsConfig::in_memory("test", "test", "1", Default::default()).with_runtime_reader(),
-    )?;
     let mut options = test.start_thread_options().await;
     options.history_mode = Some(omc_protocol::protocol::ThreadHistoryMode::Legacy);
-    options.thread_extension_init.insert(metrics.clone());
     let host = if hosted {
         options.config.multi_agent_v2.disable_native_tools = true;
         Some(HostGuardianContext::install(
@@ -1101,36 +1092,18 @@ async fn delayed_score_only_covers_the_tool_call_it_classified(hosted: bool) -> 
         Ok(())
     };
     publish_score("before-publication", first_score).await?;
-    // Save the first review's metrics before collecting classification updates.
-    let retry_metrics = if let Some(host) = host {
-        let retry_metrics = metrics.snapshot()?;
+    if let Some(host) = host {
         *host.read.lock().expect("host read mode") = HostRead::Unavailable;
+        let unavailable_observed = host.unavailable_read.notified();
         intervening_score
             .send(())
             .expect("release intervening score");
-        timeout(Duration::from_secs(30), async {
-            loop {
-                let snapshot = metrics.snapshot()?;
-                if snapshot.scope_metrics().flat_map(ScopeMetrics::metrics).any(|metric| {
-                    metric.name() == "codex.guardian_v2.classification"
-                        && matches!(metric.data(), AggregatedMetrics::U64(MetricData::Sum(points))
-                            if points.data_points().any(|point| point.attributes().any(|tag|
-                                tag.key.as_str() == "outcome" && tag.value.as_str() != "success")))
-                }) {
-                    return Ok::<_, anyhow::Error>(());
-                }
-                tokio::task::yield_now().await;
-            }
-        })
-        .await??;
+        timeout(Duration::from_secs(30), unavailable_observed).await?;
         *host.read.lock().expect("host read mode") = HostRead::Current;
         for hold in held_completions {
             hold.send(()).expect("release classifier completion");
         }
-        Some(retry_metrics)
-    } else {
-        None
-    };
+    }
     release_parent();
     timeout(Duration::from_secs(30), async {
         classifier_server.wait_for_request_count(/*count*/ 3).await;
@@ -1195,44 +1168,6 @@ async fn delayed_score_only_covers_the_tool_call_it_classified(hosted: bool) -> 
         ],
     );
     test.codex.shutdown_and_wait().await?;
-    let snapshot = metrics.snapshot()?;
-    let route = snapshot
-        .scope_metrics()
-        .flat_map(ScopeMetrics::metrics)
-        .find(|metric| metric.name() == "codex.guardian.review.route")
-        .expect("Guardian route metric");
-    let AggregatedMetrics::U64(MetricData::Sum(routes)) = route.data() else {
-        panic!("expected route counter");
-    };
-    for point in routes.data_points() {
-        let model = point
-            .attributes()
-            .find(|tag| tag.key.as_str() == "model")
-            .expect("route model attribute");
-        assert_eq!(model.value.as_str(), "guardian-publication-parent");
-    }
-    let metric = retry_metrics
-        .as_ref()
-        .unwrap_or(&snapshot)
-        .scope_metrics()
-        .flat_map(ScopeMetrics::metrics)
-        .find(|metric| metric.name() == "codex.guardian.review.retry_wait_ms")
-        .expect("Guardian retry-wait metric");
-    let AggregatedMetrics::F64(MetricData::Histogram(histogram)) = metric.data() else {
-        panic!("expected retry-wait histogram");
-    };
-    let points = histogram.data_points().collect::<Vec<_>>();
-    assert_eq!(points.len(), 1);
-    let point = points[0];
-    let tags = point
-        .attributes()
-        .map(|tag| (tag.key.as_str(), tag.value.as_str().to_string()))
-        .collect::<BTreeMap<_, _>>();
-    assert_eq!(tags["model"], "guardian-publication-parent");
-    assert_eq!(tags["failure_reason"], "parse_error");
-    assert_eq!(tags["outcome"], "retry");
-    assert_eq!(point.count(), 1);
-    assert!(point.sum() > 0.0);
     parent_server.shutdown().await;
     classifier_server.shutdown().await;
     Ok(())

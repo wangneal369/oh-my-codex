@@ -1,7 +1,7 @@
 //! Select an ordinary Blue-capable model from a single caller-scoped catalog snapshot.
 //! Discovery is necessary but never sufficient. The host still authorizes every request.
 
-use omc_analytics::ModelFallbackSkipReason as Skip;
+use super::ModelFallbackSkipReason as Skip;
 use omc_protocol::openai_models::CatalogModel;
 use omc_protocol::openai_models::DaybreakAvailability;
 use omc_protocol::openai_models::InputModality;

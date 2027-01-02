@@ -13,10 +13,9 @@ use crate::session::context_window::ContextWindowTokenStatus;
 use crate::session::session::Session;
 use crate::session::step_context::StepContext;
 use crate::session::turn_context::TurnContext;
-use omc_analytics::CompactionPhase;
+use crate::compaction::CompactionPhase;
 use omc_features::Feature;
 use omc_model_provider::RemoteCompactionSupport;
-use omc_otel::auth_storage::AuthStorageOriginator;
 use tokio::sync::oneshot;
 use tokio_util::sync::CancellationToken;
 use tokio_util::task::TaskTracker;
@@ -138,7 +137,6 @@ pub(super) async fn maybe_start(
     let task_session = Arc::clone(sess);
     let task_step = Arc::clone(step_context);
     let cutoff_world_state = Arc::clone(world_state);
-    let storage_originator = AuthStorageOriginator::from_client_name(&turn_context.originator);
     let task = async move {
         match run_background_compaction(
             &task_session,
@@ -167,7 +165,7 @@ pub(super) async fn maybe_start(
             }
         }
     };
-    tasks.spawn(storage_originator.scope(task));
+    tasks.spawn(task);
     drop(launch);
 }
 

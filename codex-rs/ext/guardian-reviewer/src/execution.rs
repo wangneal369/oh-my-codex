@@ -7,7 +7,6 @@ use std::future::Future;
 use std::time::Duration;
 
 use anyhow::anyhow;
-use omc_analytics::GuardianReviewAnalyticsResult;
 use omc_protocol::protocol::ErrorEvent;
 use omc_protocol::protocol::Event;
 use omc_protocol::protocol::EventMsg;
@@ -71,7 +70,6 @@ pub async fn wait_for_guardian_review(
     expected_turn_id: &str,
     deadline: ReviewDeadline,
     external_cancel: Option<&CancellationToken>,
-    analytics_result: &mut GuardianReviewAnalyticsResult,
     deny_threshold_basis_points: Option<u16>,
 ) -> ReviewTurnResult {
     let timeout = deadline.wait();
@@ -118,9 +116,6 @@ pub async fn wait_for_guardian_review(
                     }
                     Ok(event) => match event.msg {
                         EventMsg::TurnComplete(turn_complete) => {
-                            analytics_result.time_to_first_token_ms = turn_complete
-                                .time_to_first_token_ms
-                                .and_then(|ms| u64::try_from(ms).ok());
                             if turn_complete.last_agent_message.is_none()
                                 && let Some(error) = last_error
                             {

@@ -92,12 +92,10 @@ fn trace_from_http_headers(headers: &[HttpHeader]) -> Option<W3cTraceContext> {
             .find(|header| header.name.eq_ignore_ascii_case(name) && header.value_env_var.is_none())
             .map(|header| header.value.clone())
     };
-    let trace = W3cTraceContext {
+    Some(W3cTraceContext {
         traceparent: Some(header("traceparent")?),
         tracestate: header("tracestate"),
-    };
-    omc_otel::context_from_w3c_trace_context(&trace)
-        .and_then(|context| omc_otel::w3c_trace_context_from_context(&context))
+    })
 }
 
 impl HttpClient for ExecServerClient {

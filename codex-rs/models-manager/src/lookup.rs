@@ -1,7 +1,6 @@
 //! Measures completed full-catalog reads and initialization. Storage returns a
 //! candidate; the manager decides which snapshot actually satisfies the caller.
 
-#[cfg(test)]
 use std::future::Future;
 
 use chrono::DateTime;
@@ -10,9 +9,110 @@ use chrono::Utc;
 use crate::catalog::CatalogSelection;
 use crate::catalog::CatalogState;
 
-pub use omc_otel::CatalogLookupPurpose;
-use omc_otel::CatalogLookupResult;
-use omc_otel::CatalogLookupSource;
+tokio::task_local! {
+    static CURRENT_PURPOSE: CatalogLookupPurpose;
+    static CURRENT_ENDPOINT: String;
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum CatalogLookupPurpose {
+    #[default]
+    Foreground,
+    ThreadStart,
+    ColdResume,
+    Warmup,
+    Maintenance,
+}
+
+impl CatalogLookupPurpose {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Foreground => "foreground",
+            Self::ThreadStart => "thread_start",
+            Self::ColdResume => "cold_resume",
+            Self::Warmup => "warmup",
+            Self::Maintenance => "maintenance",
+        }
+    }
+
+    pub async fn scope<F: Future>(self, future: F) -> F::Output {
+        CURRENT_PURPOSE.scope(self, future).await
+    }
+
+    pub async fn scope_with_endpoint<F: Future>(self, endpoint: String, future: F) -> F::Output {
+        CURRENT_PURPOSE
+            .scope(self, CURRENT_ENDPOINT.scope(endpoint, future))
+            .await
+    }
+
+    pub fn dispatch_target(matches_endpoint: impl FnOnce(&str) -> bool) -> &'static str {
+        CURRENT_ENDPOINT
+            .try_with(|expected| {
+                if matches_endpoint(expected) {
+                    "configured"
+                } else {
+                    "other"
+                }
+            })
+            .unwrap_or("unclassified")
+    }
+
+    pub fn current() -> Self {
+        CURRENT_PURPOSE.try_with(|purpose| *purpose).unwrap_or_default()
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[allow(dead_code)]
+enum CatalogLookupResult {
+    Hit,
+    Miss,
+    Bypass,
+    Error,
+    Fallback,
+}
+
+#[cfg(test)]
+impl CatalogLookupResult {
+    fn as_str(self) -> &'static str {
+        match self {
+            Self::Hit => "hit",
+            Self::Miss => "miss",
+            Self::Bypass => "bypass",
+            Self::Error => "error",
+            Self::Fallback => "fallback",
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[allow(dead_code)]
+enum CatalogLookupSource {
+    CoreMemory,
+    StartupMemory,
+    SharedCache,
+    Disk,
+    OtherCache,
+    Endpoint,
+    Fallback,
+    None,
+}
+
+#[cfg(test)]
+impl CatalogLookupSource {
+    fn as_str(self) -> &'static str {
+        match self {
+            Self::CoreMemory => "core_memory",
+            Self::StartupMemory => "startup_memory",
+            Self::SharedCache => "shared_cache",
+            Self::Disk => "disk",
+            Self::OtherCache => "other_cache",
+            Self::Endpoint => "endpoint",
+            Self::Fallback => "fallback",
+            Self::None => "none",
+        }
+    }
+}
 
 /// Where the cache adapter retrieved this candidate. Only used during the read.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -46,6 +146,7 @@ pub(crate) enum Resolution {
 }
 
 #[derive(Debug, PartialEq, Eq)]
+#[allow(dead_code)]
 pub(crate) struct LookupOutcome(CatalogLookupResult, CatalogLookupSource);
 
 impl Resolution {
@@ -93,13 +194,14 @@ impl LookupOutcome {
     pub(crate) const BUSY: Self = Self(CatalogLookupResult::Error, CatalogLookupSource::None);
 
     pub(crate) fn record(self) {
-        let purpose = CatalogLookupPurpose::current();
         #[cfg(test)]
-        let _ = OBSERVED.try_with(|rows| {
-            rows.borrow_mut()
-                .push((self.0.as_str(), self.1.as_str(), purpose.as_str()))
-        });
-        omc_otel::record_model_catalog_lookup(purpose, self.0, self.1);
+        {
+            let purpose = CatalogLookupPurpose::current();
+            let _ = OBSERVED.try_with(|rows| {
+                rows.borrow_mut()
+                    .push((self.0.as_str(), self.1.as_str(), purpose.as_str()))
+            });
+        }
     }
 }
 

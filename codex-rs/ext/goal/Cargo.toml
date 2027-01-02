@@ -14,10 +14,8 @@ doctest = false
 workspace = true
 
 [dependencies]
-omc-analytics = { workspace = true }
 omc-core = { workspace = true }
 omc-extension-api = { workspace = true }
-omc-otel = { workspace = true }
 omc-prompts = { workspace = true }
 omc-protocol = { workspace = true }
 omc-rollout = { workspace = true }

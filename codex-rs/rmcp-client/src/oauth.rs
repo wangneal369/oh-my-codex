@@ -37,9 +37,9 @@ use anyhow::Error;
 use anyhow::Result;
 use omc_config::types::AuthKeyringBackendKind;
 use omc_config::types::OAuthCredentialsStoreMode;
-use omc_otel::auth_storage::Operation;
-use omc_otel::auth_storage::Store;
 use omc_secrets::LocalSecretsBackend;
+use telemetry::Operation;
+use telemetry::Store;
 use omc_secrets::LocalSecretsNamespace;
 use omc_secrets::SecretName;
 use omc_secrets::SecretScope;
@@ -1412,8 +1412,6 @@ mod tests {
     mod credential_store_tests;
     #[path = "persistor_tests.rs"]
     mod persistor_tests;
-    #[path = "telemetry_tests.rs"]
-    mod telemetry_tests;
 
     use super::test_support::TempCodexHome;
 

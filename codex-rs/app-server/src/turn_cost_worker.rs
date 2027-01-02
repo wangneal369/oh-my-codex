@@ -1,7 +1,6 @@
 use omc_core::config::Config;
 use omc_features::RuntimeAuthMode;
 use omc_login::AuthManager;
-use omc_otel::SessionTelemetry;
 use omc_protocol::ThreadId;
 use omc_protocol::protocol::Event;
 use omc_runtime_agent_instance::RuntimeAuthManager;
@@ -34,7 +33,6 @@ impl TurnCostWorkerHandle {
         _thread_id: ThreadId,
         _thread_config: &Config,
         _event: &Event,
-        _session_telemetry: impl FnOnce() -> SessionTelemetry,
     ) {
     }
 }

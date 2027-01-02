@@ -10,7 +10,6 @@ use crate::session::Submission;
 use crate::session::ThreadSettingsUpdate;
 use crate::session::inject::plaintext_agent_messages;
 use crate::session::new_submission_id;
-use crate::session::session::AppServerClientMetadata;
 use crate::session::session::Session;
 use crate::session::startup_prewarm::PrewarmEligibility;
 use crate::session::startup_prewarm::PrewarmInput;
@@ -27,8 +26,6 @@ use omc_extension_api::ThreadIdleCause;
 use omc_features::Feature;
 use omc_history::RolloutItem;
 use omc_models_manager::ModelsManagerConfig;
-use omc_otel::SessionTelemetry;
-use omc_otel::current_span_w3c_trace_context;
 use omc_protocol::RequestCountry;
 use omc_protocol::ThreadId;
 use omc_protocol::ToolName;
@@ -380,11 +377,6 @@ impl CodexThread {
             .map_err(|error| CodexErr::Io(std::io::Error::other(error)))
     }
 
-    /// Returns the session telemetry handle for thread-scoped production instrumentation.
-    pub fn session_telemetry(&self) -> SessionTelemetry {
-        self.session.services.session_telemetry.clone()
-    }
-
     /// Schedule the same background model warmup used at startup for an idle thread.
     /// The next turn consumes the warmup through the existing startup handoff.
     /// Call after installing host services such as the thread's attestation routing.
@@ -419,7 +411,7 @@ impl CodexThread {
 
     /// Whether analytics is enabled for this thread after configuration and host overrides.
     pub fn analytics_enabled(&self) -> bool {
-        self.session.services.analytics_events_client.is_enabled()
+        self.session.services.analytics_enabled
     }
 
     /// Looks up a live V2 tool invocation on a runtime with [`crate::HostToolInvocationLookup`].
@@ -530,16 +522,6 @@ impl CodexThread {
     /// Wait until the underlying session loop has terminated.
     pub async fn wait_until_terminated(&self) {
         self.io.session_loop_termination.clone().await;
-    }
-
-    pub(crate) async fn emit_subagent_session_started(
-        &self,
-        client_metadata: AppServerClientMetadata,
-        resumed_created_at: Option<DateTime<Utc>>,
-    ) {
-        self.session
-            .emit_subagent_session_started(&self.session_source, client_metadata, resumed_created_at)
-            .await;
     }
 
     pub(crate) async fn emit_thread_ready_lifecycle(&self) {
@@ -803,7 +785,7 @@ impl CodexThread {
                 id: new_submission_id(),
                 op: Op::SuspendTurnAndShutdown { reply }.into(),
                 turn_extension_init: None,
-                trace: current_span_w3c_trace_context(),
+                trace: None,
                 parent_turn_id: None,
                 root_turn_id: None,
                 residency_guard: None,

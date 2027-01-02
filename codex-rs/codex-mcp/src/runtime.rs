@@ -1520,11 +1520,7 @@ impl McpRuntimeContext {
     }
 }
 
-pub(crate) fn emit_duration(metric: &str, duration: Duration, tags: &[(&str, &str)]) {
-    if let Some(metrics) = omc_otel::global() {
-        let _ = metrics.record_duration(metric, duration, tags);
-    }
-}
+pub(crate) fn emit_duration(_metric: &str, _duration: Duration, _tags: &[(&str, &str)]) {}
 
 #[cfg(test)]
 mod tests {

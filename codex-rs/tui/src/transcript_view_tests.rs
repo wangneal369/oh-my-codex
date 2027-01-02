@@ -2067,7 +2067,7 @@ fn tool_groups_expand_independently_inside_a_completed_turn() {
     view.sync_turn_details(&cells, /*enabled*/ true, /*active*/ None);
     assert!(turn_screen(&mut view, &cells).contains("Checking stderr."));
     cells.push(Arc::new(crate::history_cell::FinalMessageSeparator::new(
-        /*elapsed_seconds*/ None, /*runtime_metrics*/ None,
+        /*elapsed_seconds*/ None,
     )));
     view.sync_turn_details(&cells, /*enabled*/ true, /*active*/ None);
     insta::assert_snapshot!(turn_screen(&mut view, &cells).trim(), @r"
@@ -2246,12 +2246,9 @@ fn legacy_progress_stays_visible_until_a_final_answer() {
     cells.extend([
         assistant_message("Fixture verified", /*phase*/ None),
         Arc::new(crate::history_cell::FinalMessageSeparator::new(
-            /*elapsed_seconds*/ None, /*runtime_metrics*/ None,
+            /*elapsed_seconds*/ None,
         )),
-        Arc::new(crate::history_cell::FinalMessageSeparator::new(
-            Some(2),
-            /*runtime_metrics*/ None,
-        )),
+        Arc::new(crate::history_cell::FinalMessageSeparator::new(Some(2))),
         cell("Code review started"),
         assistant_message("Review complete", Some(FinalAnswer)),
     ]);

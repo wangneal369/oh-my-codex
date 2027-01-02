@@ -2,14 +2,76 @@
 
 use super::TurnProfileState;
 use super::duration_to_u64_ms;
-use omc_analytics::IncompleteReason;
-use omc_analytics::TurnCriticalPath;
-use omc_analytics::TurnCriticalPathDurations;
-use omc_otel::TURN_CRITICAL_PATH_CAPTURE_METRIC;
-use omc_otel::TURN_CRITICAL_PATH_COMPONENT_METRIC;
-use omc_otel::TURN_CRITICAL_PATH_DURATION_METRIC;
 use omc_utils_critical_path::CriticalPath;
+use serde::Serialize;
 use std::time::Instant;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum IncompleteReason {
+    CodeModeUnsupported,
+    UnsupportedOperation,
+    MissingTurnStart,
+    UnattributedReview,
+    UnattributedUserWait,
+    ForcedTeardown,
+    Unclassified,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
+pub(crate) enum TurnCriticalPath {
+    #[default]
+    Disabled,
+    Incomplete(Vec<IncompleteReason>),
+    Complete(TurnCriticalPathDurations),
+}
+
+impl TurnCriticalPath {
+    pub(crate) fn status(&self) -> &'static str {
+        match self {
+            Self::Disabled => "disabled",
+            Self::Incomplete(_) => "incomplete",
+            Self::Complete(_) => "complete",
+        }
+    }
+
+    pub(crate) fn durations(&self) -> Option<&TurnCriticalPathDurations> {
+        match self {
+            Self::Complete(durations) => Some(durations),
+            Self::Disabled | Self::Incomplete(_) => None,
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub(crate) struct TurnCriticalPathDurations {
+    pub(crate) duration_ms: u64,
+    pub(crate) inference_ms: u64,
+    pub(crate) sampling_ms: u64,
+    pub(crate) sampling_engine_ttft_ms: Option<u64>,
+    pub(crate) sampling_engine_generation_ms: Option<u64>,
+    pub(crate) compaction_ms: u64,
+    pub(crate) auto_review_ms: u64,
+    pub(crate) auto_review_overhead_ms: Option<u64>,
+    pub(crate) user_wait_ms: u64,
+    pub(crate) tools_ms: u64,
+    pub(crate) overhead_ms: u64,
+    pub(crate) unknown_ms: u64,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub(crate) struct TurnProfile {
+    pub(crate) critical_path: TurnCriticalPath,
+    pub(crate) before_first_sampling_ms: u64,
+    pub(crate) sampling_ms: u64,
+    pub(crate) compaction_ms: u64,
+    pub(crate) between_sampling_overhead_ms: u64,
+    pub(crate) tool_blocking_ms: u64,
+    pub(crate) after_last_sampling_ms: u64,
+    pub(crate) sampling_request_count: u32,
+    pub(crate) sampling_retry_count: u32,
+    pub(crate) tools_change_count: u32,
+}
 
 pub(super) fn critical_path(
     state: &TurnProfileState,
@@ -48,49 +110,4 @@ pub(super) fn critical_path(
         overhead_ms: duration_to_u64_ms(totals.overhead),
         unknown_ms: duration_to_u64_ms(totals.unknown),
     })
-}
-
-pub(super) fn record_turn_profile_metrics(
-    turn: &super::TurnContext,
-    profile: &omc_analytics::TurnProfile,
-) {
-    let telemetry = &turn.session_telemetry;
-    let sku = omc_otel::bounded_product_sku(turn.config.apps_mcp_product_sku.as_deref())
-        .unwrap_or("unknown");
-    let effort = turn.effective_reasoning_effort_for_tracing();
-    telemetry.counter(
-        TURN_CRITICAL_PATH_CAPTURE_METRIC,
-        /*inc*/ 1,
-        &[
-            ("product_sku", sku),
-            ("reasoning_effort", effort.as_str()),
-            ("capture_status", profile.critical_path.status()),
-        ],
-    );
-    let Some(times) = profile.critical_path.durations() else {
-        return;
-    };
-    telemetry.record_duration(
-        TURN_CRITICAL_PATH_DURATION_METRIC,
-        std::time::Duration::from_millis(times.duration_ms),
-        &[("product_sku", sku), ("reasoning_effort", effort.as_str())],
-    );
-    for (component, ms) in [
-        ("inference", times.inference_ms),
-        ("auto_review", times.auto_review_ms),
-        ("tools", times.tools_ms),
-        ("user_wait", times.user_wait_ms),
-        ("overhead", times.overhead_ms),
-        ("unknown", times.unknown_ms),
-    ] {
-        telemetry.record_duration(
-            TURN_CRITICAL_PATH_COMPONENT_METRIC,
-            std::time::Duration::from_millis(ms),
-            &[
-                ("product_sku", sku),
-                ("reasoning_effort", effort.as_str()),
-                ("component", component),
-            ],
-        );
-    }
 }

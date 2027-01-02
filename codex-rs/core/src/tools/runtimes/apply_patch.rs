@@ -14,7 +14,6 @@ use crate::tools::sandboxing::ToolRuntime;
 use crate::tools::sandboxing::ensure_native_sandbox;
 use crate::tools::sandboxing::executor_windows_sandbox_selection;
 use omc_apply_patch::AppliedPatchDelta;
-use omc_apply_patch::AppliedPatchFileChange;
 use omc_apply_patch::ApplyPatchAction;
 use omc_apply_patch::ApplyPatchOptions;
 use omc_exec_server::FileSystemSandboxContext;
@@ -202,28 +201,6 @@ impl ToolRuntime<ApplyPatchRequest, ApplyPatchRuntimeOutput> for ApplyPatchRunti
             Ok(delta) => (0, delta),
             Err(failure) => (1, failure.into_parts().1),
         };
-        // Count committed paths, including changes made before a later patch failure.
-        for change in delta.changes() {
-            let move_path = match &change.change {
-                AppliedPatchFileChange::Update { move_path, .. } => move_path.as_ref(),
-                AppliedPatchFileChange::Add { .. } | AppliedPatchFileChange::Delete { .. } => None,
-            };
-            for path in
-                std::iter::once(&change.path).chain(move_path.filter(|path| *path != &change.path))
-            {
-                if let Some(filename @ ("agents.md" | "agents.override.md")) = path
-                    .basename()
-                    .map(|name| name.to_ascii_lowercase())
-                    .as_deref()
-                {
-                    ctx.step_context.session_telemetry.counter(
-                        "codex.agents_md.edit",
-                        /*inc*/ 1,
-                        &[("filename", filename)],
-                    );
-                }
-            }
-        }
         self.committed_delta.append(delta);
         let output = ExecToolCallOutput {
             exit_code,

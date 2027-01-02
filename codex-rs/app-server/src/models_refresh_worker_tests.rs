@@ -52,7 +52,6 @@ fn test_thread_manager(
         Arc::new(omc_exec_server::EnvironmentManager::default_for_tests()),
         omc_extension_api::empty_extension_registry(),
         Arc::new(omc_core::test_support::EmptyUserInstructionsProvider),
-        /*analytics_events_client*/ None,
         omc_core::passthrough_image_store(),
         omc_core::ThreadStoreBuilder::from_config(config, /*state_db*/ None).build(),
         /*agent_graph_store*/ None,

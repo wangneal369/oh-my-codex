@@ -1,13 +1,7 @@
-use std::collections::BTreeMap;
 use std::collections::HashMap;
 
-use omc_otel::MetricsClient;
-use omc_otel::MetricsConfig;
 use omc_protocol::config_types::ShellEnvironmentPolicyInherit;
 use omc_sandboxing::WrappedSandboxCommand;
-use opentelemetry_sdk::metrics::InMemoryMetricExporter;
-use opentelemetry_sdk::metrics::data::AggregatedMetrics;
-use opentelemetry_sdk::metrics::data::MetricData;
 use pretty_assertions::assert_eq;
 use test_case::test_case;
 
@@ -77,18 +71,8 @@ async fn snapshot_failure_retries_are_bounded_and_single_flight(
         network_proxy: None,
     };
     let cache = ShellSnapshotCache::default();
-    let metrics = MetricsClient::new(
-        MetricsConfig::in_memory(
-            "test",
-            "codex-exec-server",
-            env!("CARGO_PKG_VERSION"),
-            InMemoryMetricExporter::default(),
-        )
-        .with_runtime_reader(),
-    )?;
-    let telemetry = ExecServerTelemetry::new(metrics.clone());
+    let telemetry = ExecServerTelemetry::default();
 
-    let mut expected_commands = BTreeMap::new();
     for attempt in 1..=5 {
         if attempt == recovery_attempt {
             std::fs::write(
@@ -148,13 +132,6 @@ async fn snapshot_failure_retries_are_bounded_and_single_flight(
         };
         let (command, env) = replay(concurrent, second);
 
-        let outcome = if command != params.argv {
-            "used"
-        } else {
-            "fallback"
-        };
-        *expected_commands.entry(outcome.to_string()).or_insert(0) +=
-            if prewarming { 1 } else { 2 };
         tokio::time::pause();
         if attempt < recovery_attempt || recovery_attempt > MAX_SNAPSHOT_ATTEMPTS {
             cache
@@ -168,7 +145,6 @@ async fn snapshot_failure_retries_are_bounded_and_single_flight(
                 )
                 .await
                 .expect("capture must stay cached during backoff");
-            *expected_commands.entry("fallback".to_string()).or_insert(0) += 1;
             assert_eq!((&command, &env), (&params.argv, &params.env));
         } else {
             assert_ne!(command, params.argv);
@@ -185,103 +161,6 @@ async fn snapshot_failure_retries_are_bounded_and_single_flight(
         tokio::time::resume();
     }
 
-    let snapshot = metrics.snapshot()?;
-    let mut counters = BTreeMap::new();
-    let mut durations = BTreeMap::new();
-    let mut commands = BTreeMap::new();
-    let mut waits = BTreeMap::new();
-    for metric in snapshot
-        .scope_metrics()
-        .flat_map(opentelemetry_sdk::metrics::data::ScopeMetrics::metrics)
-    {
-        match metric.name() {
-            "codex.shell_snapshot" => {
-                let AggregatedMetrics::U64(MetricData::Sum(sum)) = metric.data() else {
-                    panic!("expected shell snapshot counter");
-                };
-                for point in sum.data_points() {
-                    let tags = point
-                        .attributes()
-                        .map(|attribute| (attribute.key.to_string(), attribute.value.to_string()))
-                        .collect::<BTreeMap<_, _>>();
-                    counters.insert(tags, point.value());
-                }
-            }
-            "codex.shell_snapshot.duration_ms" => {
-                let AggregatedMetrics::F64(MetricData::Histogram(histogram)) = metric.data() else {
-                    panic!("expected shell snapshot duration histogram");
-                };
-                for point in histogram.data_points() {
-                    let tags = point
-                        .attributes()
-                        .map(|attribute| (attribute.key.to_string(), attribute.value.to_string()))
-                        .collect::<BTreeMap<_, _>>();
-                    durations.insert(tags, point.count());
-                }
-            }
-            "codex.shell_snapshot.command" => {
-                let AggregatedMetrics::U64(MetricData::Sum(sum)) = metric.data() else {
-                    panic!("expected command counter");
-                };
-                for point in sum.data_points() {
-                    let outcome = point
-                        .attributes()
-                        .find(|tag| tag.key.as_str() == "outcome")
-                        .unwrap()
-                        .value
-                        .to_string();
-                    *commands.entry(outcome).or_insert(0) += point.value();
-                }
-            }
-            "codex.shell_snapshot.wait_ms" => {
-                let AggregatedMetrics::F64(MetricData::Histogram(histogram)) = metric.data() else {
-                    panic!("expected wait histogram");
-                };
-                for point in histogram.data_points() {
-                    let outcome = point
-                        .attributes()
-                        .find(|tag| tag.key.as_str() == "outcome")
-                        .unwrap()
-                        .value
-                        .to_string();
-                    *waits.entry(outcome).or_insert(0) += point.count();
-                }
-            }
-            _ => {}
-        }
-    }
-    assert_eq!(
-        (commands, waits),
-        (expected_commands.clone(), expected_commands)
-    );
-    let mut expected_counters = BTreeMap::new();
-    let mut expected_durations = BTreeMap::new();
-    let captures = prewarm_fails_first
-        .then_some(("prewarm", 1))
-        .into_iter()
-        .chain(
-            (1..=recovery_attempt.min(MAX_SNAPSHOT_ATTEMPTS)).map(|attempt| ("execution", attempt)),
-        );
-    for (purpose, attempt) in captures {
-        let success = purpose == "execution" && attempt == recovery_attempt;
-        let mut tags = BTreeMap::from([
-            ("version".to_string(), "v2".to_string()),
-            ("success".to_string(), success.to_string()),
-            ("purpose".to_string(), purpose.to_string()),
-            ("attempt".to_string(), attempt.to_string()),
-            ("shell".to_string(), "bash".to_string()),
-            ("sandbox".to_string(), "none".to_string()),
-        ]);
-        if !success {
-            tags.insert("failure_reason".to_string(), "nonzero_exit".to_string());
-        }
-        expected_durations.insert(tags.clone(), /*value*/ 1);
-        expected_counters.insert(tags, /*value*/ 1);
-    }
-    assert_eq!(
-        (counters, durations),
-        (expected_counters, expected_durations)
-    );
     Ok(())
 }
 

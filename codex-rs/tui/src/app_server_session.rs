@@ -168,7 +168,6 @@ use omc_app_server_protocol::TurnSteerParams;
 use omc_app_server_protocol::TurnSteerResponse;
 use omc_app_server_protocol::UserInput;
 use omc_context_fragments::SideConversationPolicy;
-use omc_otel::TelemetryAuthMode;
 use omc_protocol::ThreadId;
 use omc_protocol::approvals::GuardianAssessmentEvent;
 use omc_protocol::models::ActivePermissionProfile;
@@ -398,7 +397,7 @@ pub(crate) fn is_method_unsupported(source: &JSONRPCErrorError, method: &str) ->
 pub(crate) struct AppServerBootstrap {
     pub(crate) duration: Duration,
     pub(crate) account_email: Option<String>,
-    pub(crate) auth_mode: Option<TelemetryAuthMode>,
+    pub(crate) auth_mode: Option<AuthMode>,
     pub(crate) status_account_display: Option<StatusAccountDisplay>,
     pub(crate) plan_type: Option<omc_protocol::account::PlanType>,
     /// Whether the configured model provider needs OpenAI-style auth. Combined
@@ -4098,7 +4097,7 @@ mod tests {
             ),
             (
                 Some("teammate@openai.com"),
-                Some(TelemetryAuthMode::Chatgpt),
+                Some(AuthMode::Chatgpt),
                 Some(omc_protocol::account::PlanType::Plus),
                 FeedbackAudience::OpenAiEmployee,
                 true,

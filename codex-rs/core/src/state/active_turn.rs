@@ -226,7 +226,6 @@ pub(crate) enum TurnAdmission {
 
 pub(crate) struct RunningTurn {
     pub(crate) pending_input: TurnInputQueue,
-    pub(crate) span_link: Option<omc_otel::SpanLink>,
     pub(crate) kind: TurnKind,
     pub(crate) cancellation_token: CancellationToken,
     /// MCP reviews can span sampling attempts and must stop even while the sampler drains.
@@ -239,8 +238,6 @@ pub(crate) struct RunningTurn {
     /// Follows the turn into whichever finalizer claims its terminal event.
     pub(crate) outcome_handoff: Option<TaskTrackerToken>,
     pub(crate) _diagnostics_guard: GaugeGuard,
-    // Recorded when the running turn drops.
-    pub(crate) _timer: Option<omc_otel::Timer>,
 }
 
 #[cfg(test)]

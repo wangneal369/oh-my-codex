@@ -100,7 +100,6 @@ mod guardian_cached_score;
 #[path = "guardian_checkpoint_migration_tests.rs"]
 mod guardian_checkpoint_migration;
 mod guardian_host;
-mod reasoning_replay_metrics;
 // Uses the same command-approval harness as guardian_review below.
 mod builtin_model_catalog;
 mod canonical_plugin_connectors;
@@ -173,7 +172,6 @@ mod multi_agent_v1_ownership;
 mod multi_exec_server_sandbox;
 mod network_approval;
 mod openai_file_mcp;
-mod otel;
 mod output_token_replay;
 mod override_updates;
 mod pending_input;
@@ -242,13 +240,11 @@ mod token_usage_rollout;
 mod tool_harness;
 mod tool_lifecycle;
 mod tool_parallelism;
-mod tool_registration_metrics;
 mod tools;
 mod truncation;
 #[path = "turn_error_details_tests.rs"]
 mod turn_error_details;
 mod turn_input_submission;
-mod turn_phase_trace;
 mod turn_state;
 mod unified_exec;
 #[path = "unified_exec_launch_failure_tests.rs"]

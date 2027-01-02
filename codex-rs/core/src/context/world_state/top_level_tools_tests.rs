@@ -3,32 +3,21 @@
 use super::*;
 use crate::context::world_state::test_support::render_section_cases;
 use crate::context_manager::updates::merge_world_state_updates;
-use crate::session::extension_metrics::from_session_telemetry;
 use omc_code_mode::ExecDefinition;
 use omc_code_mode::ToolCatalogFormat;
 use omc_models_manager::model_info::model_info_from_slug;
-use omc_otel::MetricsClient;
-use omc_otel::MetricsConfig;
-use omc_otel::SessionTelemetry;
 use omc_prompts::ResolvedModelMessages;
-use omc_protocol::ThreadId;
-use omc_protocol::protocol::SessionSource;
 use pretty_assertions::assert_eq;
 use serde_json::json;
 
 impl TopLevelToolsState {
-    fn new(
-        messages: ResolvedIncrementalToolMessages,
-        definitions: Vec<Value>,
-        metrics: Option<Arc<dyn ExtensionMetrics>>,
-    ) -> Result<Self> {
+    fn new(messages: ResolvedIncrementalToolMessages, definitions: Vec<Value>) -> Result<Self> {
         let declarations = ToolDeclarations::new(Arc::from([]), definitions)?;
         Ok(Self {
             messages,
             declarations: Arc::new(declarations),
             tool_router: None,
             code_mode_available: false,
-            metrics,
             direct_tool_namespace_updates: false,
             retained_declarations: Vec::new(),
             incremental_exec_tools: false,
@@ -135,7 +124,6 @@ fn snapshots_catalog_transitions() {
     let original = TopLevelToolsState::new(
         /*messages*/ Default::default(),
         vec![search.clone()],
-        /*metrics*/ None,
     )
     .unwrap();
     let mut changed = search;
@@ -143,19 +131,16 @@ fn snapshots_catalog_transitions() {
     let updated = TopLevelToolsState::new(
         /*messages*/ Default::default(),
         vec![changed, web.clone()],
-        /*metrics*/ None,
     )
     .unwrap();
     let only_web = TopLevelToolsState::new(
         /*messages*/ Default::default(),
         vec![web],
-        /*metrics*/ None,
     )
     .unwrap();
     let empty = TopLevelToolsState::new(
         /*messages*/ Default::default(),
         Vec::new(),
-        /*metrics*/ None,
     )
     .unwrap();
 
@@ -179,7 +164,6 @@ fn initial_catalog_preserves_order_and_unchanged_catalog_emits_nothing() {
     let state = TopLevelToolsState::new(
         /*messages*/ Default::default(),
         definitions.clone(),
-        /*metrics*/ None,
     )
     .unwrap();
     let (snapshot, updates) = state.render_diff(PreviousSectionState::Absent);
@@ -222,7 +206,6 @@ fn initial_catalog_preserves_order_and_unchanged_catalog_emits_nothing() {
             ..Default::default()
         },
         definitions,
-        /*metrics*/ None,
     )
     .unwrap();
     let (reworded_snapshot, updates) = reworded.render_diff(PreviousSectionState::Known(&snapshot));
@@ -236,7 +219,6 @@ fn empty_catalog_is_persisted_and_can_add_tools_again() {
     let original = TopLevelToolsState::new(
         /*messages*/ Default::default(),
         definitions.clone(),
-        /*metrics*/ None,
     )
     .unwrap();
     let previous = original
@@ -246,7 +228,6 @@ fn empty_catalog_is_persisted_and_can_add_tools_again() {
     let empty = TopLevelToolsState::new(
         /*messages*/ Default::default(),
         Vec::new(),
-        /*metrics*/ None,
     )
     .unwrap();
     let (snapshot, updates) = empty.render_diff(PreviousSectionState::Known(&previous));
@@ -291,7 +272,6 @@ fn namespace_diff_contains_only_changed_and_added_tools() {
             ),
             namespace("other", vec![declaration("changed")]),
         ],
-        /*metrics*/ None,
     )
     .unwrap();
     let snapshot = original
@@ -310,7 +290,6 @@ fn namespace_diff_contains_only_changed_and_added_tools() {
             ),
             namespace("other", vec![declaration("changed")]),
         ],
-        /*metrics*/ None,
     )
     .unwrap();
     let (snapshot, updates) = current.render_diff(PreviousSectionState::Known(&snapshot));
@@ -352,8 +331,7 @@ fn name_only_return_requires_the_latest_retained_declaration_for_each_namespace(
         TopLevelToolsState::new(
             /*messages*/ Default::default(),
             definitions,
-            /*metrics*/ None,
-        )
+            )
         .unwrap()
     };
     let mut returning = state(vec![books.clone(), maps.clone(), partial.clone()]);
@@ -408,7 +386,6 @@ fn new_namespaces_share_one_notice_before_their_declarations() {
     let state = TopLevelToolsState::new(
         /*messages*/ Default::default(),
         vec![original.clone()],
-        /*metrics*/ None,
     )
     .unwrap();
     let previous = state.render_diff(PreviousSectionState::Absent).0.unwrap();
@@ -419,7 +396,6 @@ fn new_namespaces_share_one_notice_before_their_declarations() {
     let mut state = TopLevelToolsState::new(
         /*messages*/ Default::default(),
         std::iter::once(original).chain(additions.clone()).collect(),
-        /*metrics*/ None,
     )
     .unwrap();
     let (snapshot, updates) = state.render_diff(PreviousSectionState::Known(&previous));
@@ -478,7 +454,6 @@ fn namespace_description_change_does_not_repeat_unchanged_tools(
     let original = TopLevelToolsState::new(
         /*messages*/ Default::default(),
         vec![namespace("functions", vec![declaration("lookup")])],
-        /*metrics*/ None,
     )
     .unwrap();
     let snapshot = original
@@ -492,7 +467,7 @@ fn namespace_description_change_does_not_repeat_unchanged_tools(
         messages.namespace_instructions_prefix = prefix.into();
         messages.namespace_instructions_cleared = cleared_template.into();
     }
-    let current = TopLevelToolsState::new(messages, vec![updated], /*metrics*/ None).unwrap();
+    let current = TopLevelToolsState::new(messages, vec![updated]).unwrap();
     let (snapshot, updates) = current.render_diff(PreviousSectionState::Known(&snapshot));
     assert_eq!(
         merge_world_state_updates(updates),
@@ -524,7 +499,6 @@ fn tool_type_change_keeps_the_callable_name_available() {
             "functions",
             vec![declaration("lookup"), declaration("removed")],
         )],
-        /*metrics*/ None,
     )
     .unwrap();
     let snapshot = original
@@ -537,7 +511,6 @@ fn tool_type_change_keeps_the_callable_name_available() {
     let current = TopLevelToolsState::new(
         /*messages*/ Default::default(),
         vec![updated.clone()],
-        /*metrics*/ None,
     )
     .unwrap();
     let (_, updates) = current.render_diff(PreviousSectionState::Known(&snapshot));
@@ -576,7 +549,6 @@ fn namespace_removals_emit_one_notice() {
             namespace("other", vec![declaration("lookup")]),
             json!({"type": "web_search"}),
         ],
-        /*metrics*/ None,
     )
     .unwrap();
     let snapshot = original
@@ -586,7 +558,6 @@ fn namespace_removals_emit_one_notice() {
     let current = TopLevelToolsState::new(
         /*messages*/ Default::default(),
         vec![namespace("functions", vec![declaration("lookup")])],
-        /*metrics*/ None,
     )
     .unwrap();
     let (_, updates) = current.render_diff(PreviousSectionState::Known(&snapshot));
@@ -610,7 +581,6 @@ fn namespace_replaced_by_builtin_keeps_the_replacement_available() {
     let original = TopLevelToolsState::new(
         /*messages*/ Default::default(),
         vec![namespace("web_search", vec![declaration("lookup")])],
-        /*metrics*/ None,
     )
     .unwrap();
     let snapshot = original
@@ -621,7 +591,6 @@ fn namespace_replaced_by_builtin_keeps_the_replacement_available() {
     let current = TopLevelToolsState::new(
         /*messages*/ Default::default(),
         vec![replacement.clone()],
-        /*metrics*/ None,
     )
     .unwrap();
     let (_, updates) = current.render_diff(PreviousSectionState::Known(&snapshot));
@@ -659,8 +628,7 @@ fn resumed_exec_refreshes_only_when_the_catalog_format_changes() {
         let state = TopLevelToolsState::new(
             /*messages*/ Default::default(),
             vec![declaration.clone()],
-            /*metrics*/ None,
-        )
+            )
         .unwrap()
         .with_incremental_exec_tools(Some(Arc::new(definitions)));
         (state, declaration)
@@ -715,7 +683,6 @@ fn hidden_exec_is_not_reintroduced_and_returning_exec_restores_full_catalog() {
     let current = TopLevelToolsState::new(
         /*messages*/ Default::default(),
         vec![original.clone()],
-        /*metrics*/ None,
     )
     .unwrap()
     .with_incremental_exec_tools(Some(Arc::clone(&exec_definitions)));
@@ -731,7 +698,6 @@ fn hidden_exec_is_not_reintroduced_and_returning_exec_restores_full_catalog() {
     let hidden = TopLevelToolsState::new(
         /*messages*/ Default::default(),
         Vec::new(),
-        /*metrics*/ None,
     )
     .unwrap()
     .with_incremental_exec_tools(Some(exec_definitions));
@@ -785,7 +751,6 @@ fn hidden_exec_is_not_reintroduced_and_returning_exec_restores_full_catalog() {
     let without_entries = TopLevelToolsState::new(
         /*messages*/ Default::default(),
         vec![with_wait],
-        /*metrics*/ None,
     )
     .unwrap()
     .with_incremental_exec_tools(Some(make_exec_definitions(Vec::new())));
@@ -822,7 +787,6 @@ fn changed_and_added_entries_share_one_update_and_removed_entries_are_withdrawn(
     let original = TopLevelToolsState::new(
         /*messages*/ Default::default(),
         vec![definition.clone()],
-        /*metrics*/ None,
     )
     .unwrap()
     .with_incremental_exec_tools(Some(make_exec_definitions(vec![
@@ -846,7 +810,6 @@ fn changed_and_added_entries_share_one_update_and_removed_entries_are_withdrawn(
     let current = TopLevelToolsState::new(
         ResolvedModelMessages::from_model(&model).incremental_tools(),
         vec![definition],
-        /*metrics*/ None,
     )
     .unwrap()
     .with_incremental_exec_tools(Some(make_exec_definitions(vec![

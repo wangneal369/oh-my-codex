@@ -23,7 +23,6 @@ use omc_extension_api::ModelResponseInterceptor;
 use omc_extension_api::ModelResponseStream;
 use omc_extension_api::ResponseEvent;
 use omc_features::Feature;
-use omc_otel::auth_storage::AuthStorageOriginator;
 use omc_protocol::models::ContentItem;
 use omc_protocol::models::MessagePhase;
 use omc_protocol::models::ResponseItem;
@@ -101,13 +100,12 @@ pub(crate) async fn generate_sample(
         .then(|| mpsc::channel(/*buffer*/ 16))
         .unzip();
     let cancellation = task.cancellation.clone();
-    let originator = AuthStorageOriginator::current();
     tasks.spawn(async move {
         rpc_gate
-            .run(originator.scope(async move {
+            .run(async move {
                 let result = Box::pin(task.run(deadline, delta_sender)).await;
                 let _ = sender.send(result);
-            }))
+            })
             .await;
     });
     // The request owns delivery so deltas are queued before its final reply and stop on timeout.

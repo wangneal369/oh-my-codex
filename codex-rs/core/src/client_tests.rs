@@ -1,12 +1,9 @@
 #[path = "client_runtime_auth_tests.rs"]
 mod runtime_auth_tests;
 
-use super::AuthRequestTelemetryContext;
 use super::ModelClient;
 use super::NonIncrementalReason;
-use super::PendingUnauthorizedRetry;
 use super::Prompt;
-use super::UnauthorizedRecoveryExecution;
 use super::X_CODEX_INSTALLATION_ID_HEADER;
 use super::X_CODEX_PARENT_THREAD_ID_HEADER;
 use super::X_CODEX_TURN_METADATA_HEADER;
@@ -20,7 +17,6 @@ use crate::responses_metadata::CodexResponsesMetadata;
 use crate::test_support::TestCodexResponsesRequestKind;
 use crate::test_support::responses_metadata as test_responses_metadata;
 use base64::Engine;
-use omc_api::AgentIdentityTelemetry;
 use omc_api::ApiError;
 use omc_api::ResponseEvent;
 use omc_api::TransportError;
@@ -44,9 +40,7 @@ use omc_model_provider_info::ModelProviderInfo;
 use omc_model_provider_info::WireApi;
 use omc_model_provider_info::create_oss_provider_with_base_url;
 use omc_models_manager::manager::SharedModelsManager;
-use omc_otel::SessionTelemetry;
 use omc_protocol::ThreadId;
-use omc_protocol::auth::AuthMode;
 use omc_protocol::error::CodexErr;
 use omc_protocol::error::CodexErrorDetails;
 use omc_protocol::models::BaseInstructions;
@@ -528,7 +522,6 @@ async fn saved_program_rejects_a_different_request_owner(websocket: bool) {
         .stream(
             &prompt,
             &test_model_info(),
-            &test_session_telemetry(),
             /*effort*/ None,
             omc_protocol::config_types::ReasoningSummary::None,
             /*service_tier*/ None,
@@ -1218,7 +1211,6 @@ async fn responses_http_preserves_raw_tool_metadata_for_openai_custom_endpoint()
         .stream(
             &prompt,
             &test_model_info(),
-            &test_session_telemetry(),
             /*effort*/ None,
             omc_protocol::config_types::ReasoningSummary::None,
             /*service_tier*/ None,
@@ -1321,21 +1313,6 @@ fn prefix_ids_track_thread_and_payload(responses_lite: bool) -> anyhow::Result<(
         assert_ne!(independent.input[0].id(), changed_tools.input[0].id());
     }
     Ok(())
-}
-
-fn test_session_telemetry() -> SessionTelemetry {
-    SessionTelemetry::new(
-        ThreadId::new(),
-        "gpt-test",
-        "gpt-test",
-        /*account_id*/ None,
-        /*account_email*/ None,
-        /*auth_mode*/ None,
-        "test-originator".to_string(),
-        /*log_user_prompts*/ false,
-        "test-terminal".to_string(),
-        SessionSource::Cli,
-    )
 }
 
 #[test]
@@ -1818,7 +1795,6 @@ async fn websocket_reconnect_preserves_only_the_current_http_owner_token() -> an
                 .preconnect_websocket(
                     &test_model_info(),
                     /*service_tier*/ None,
-                    &test_session_telemetry(),
                     &metadata,
                 )
                 .await?
@@ -1835,18 +1811,17 @@ async fn websocket_reconnect_preserves_only_the_current_http_owner_token() -> an
 #[tokio::test(start_paused = true)]
 async fn websocket_late_warmup_size_error_cannot_restart_cooldown() {
     let (client, _) = websocket_prewarm_client("https://example.invalid");
-    let telemetry = test_session_telemetry();
     let mut warmup = client.new_session();
     assert!(
         client
             .new_session()
-            .try_switch_fallback_transport(&telemetry, &CodexErr::Timeout)
+            .try_switch_fallback_transport(&CodexErr::Timeout)
     );
     tokio::time::advance(Duration::from_mins(5)).await;
     client.retry_websocket_at_request_start();
 
     let late_error = CodexErr::new(CodexErrorDetails::WebsocketMessageTooLarge);
-    assert!(!warmup.try_switch_fallback_transport(&telemetry, &late_error));
+    assert!(!warmup.try_switch_fallback_transport(&late_error));
     assert!(client.responses_websocket_enabled());
 }
 
@@ -1869,9 +1844,8 @@ async fn websocket_late_preconnect_cannot_repopulate_cache_after_recovery() -> a
     let (client, metadata) = websocket_prewarm_client(server.uri());
     let mut startup = client.new_session();
     let model = test_model_info();
-    let telemetry = test_session_telemetry();
     let (connected, ()) = tokio::join!(
-        startup.preconnect_websocket(&model, /*service_tier*/ None, &telemetry, &metadata),
+        startup.preconnect_websocket(&model, /*service_tier*/ None, &metadata),
         async {
             assert!(
                 server
@@ -1881,7 +1855,7 @@ async fn websocket_late_preconnect_cannot_repopulate_cache_after_recovery() -> a
             assert!(
                 client
                     .new_session()
-                    .try_switch_fallback_transport(&telemetry, &CodexErr::Timeout)
+                    .try_switch_fallback_transport(&CodexErr::Timeout)
             );
             tokio::time::pause();
             tokio::time::advance(Duration::from_mins(5)).await;
@@ -1916,10 +1890,9 @@ async fn websocket_delayed_startup_cannot_claim_recovery(preconnected: bool) -> 
     let (client, metadata) = websocket_prewarm_client(server.uri());
     let mut startup = client.new_session();
     let model = test_model_info();
-    let telemetry = test_session_telemetry();
     if preconnected {
         startup
-            .preconnect_websocket(&model, /*service_tier*/ None, &telemetry, &metadata)
+            .preconnect_websocket(&model, /*service_tier*/ None, &metadata)
             .await?;
     }
 
@@ -1927,7 +1900,7 @@ async fn websocket_delayed_startup_cannot_claim_recovery(preconnected: bool) -> 
     assert!(
         client
             .new_session()
-            .try_switch_fallback_transport(&telemetry, &CodexErr::Timeout)
+            .try_switch_fallback_transport(&CodexErr::Timeout)
     );
     tokio::time::pause();
     tokio::time::advance(Duration::from_mins(5)).await;
@@ -1935,14 +1908,13 @@ async fn websocket_delayed_startup_cannot_claim_recovery(preconnected: bool) -> 
     client.retry_websocket_at_request_start();
     if !preconnected {
         startup
-            .preconnect_websocket(&model, /*service_tier*/ None, &telemetry, &metadata)
+            .preconnect_websocket(&model, /*service_tier*/ None, &metadata)
             .await?;
     }
     startup
         .prewarm_websocket(
             &Arc::new(Prompt::default()),
             &model,
-            &telemetry,
             /*effort*/ None,
             omc_protocol::config_types::ReasoningSummary::None,
             /*service_tier*/ None,
@@ -1959,7 +1931,7 @@ async fn websocket_delayed_startup_cannot_claim_recovery(preconnected: bool) -> 
     // A new startup after recovery can still preconnect.
     client
         .new_session()
-        .preconnect_websocket(&model, /*service_tier*/ None, &telemetry, &metadata)
+        .preconnect_websocket(&model, /*service_tier*/ None, &metadata)
         .await?;
     assert_eq!(server.handshakes().len(), usize::from(preconnected) + 1);
     server.shutdown().await;
@@ -1996,12 +1968,10 @@ async fn websocket_warmup_invalidated_during_header_setup_skips_upgrade() -> any
     let mut startup = client.new_session();
     let prompt = Arc::new(Prompt::default());
     let model = test_model_info();
-    let telemetry = test_session_telemetry();
     let (result, ()) = tokio::join!(
         startup.prewarm_websocket(
             &prompt,
             &model,
-            &telemetry,
             /*effort*/ None,
             omc_protocol::config_types::ReasoningSummary::None,
             /*service_tier*/ None,
@@ -2012,7 +1982,7 @@ async fn websocket_warmup_invalidated_during_header_setup_skips_upgrade() -> any
             assert!(
                 client
                     .new_session()
-                    .try_switch_fallback_transport(&telemetry, &CodexErr::Timeout)
+                    .try_switch_fallback_transport(&CodexErr::Timeout)
             );
             tokio::time::pause();
             tokio::time::advance(Duration::from_mins(5)).await;
@@ -2050,7 +2020,7 @@ async fn websocket_preconnect_during_concurrent_fallback(
             assert!(
                 concurrent
                     .new_session()
-                    .try_switch_fallback_transport(&test_session_telemetry(), &CodexErr::Timeout)
+                    .try_switch_fallback_transport(&CodexErr::Timeout)
             );
             ResponseTemplate::new(status.as_u16())
         })
@@ -2070,7 +2040,6 @@ async fn websocket_preconnect_during_concurrent_fallback(
         .preconnect_websocket(
             &test_model_info(),
             /*service_tier*/ None,
-            &test_session_telemetry(),
             &metadata,
         )
         .await?;
@@ -2150,12 +2119,11 @@ async fn websocket_git_status_published_during_handshake(warmup: bool) -> anyhow
     let mut session = client.new_session();
     let prompt = Arc::new(Prompt::default());
     let model = test_model_info();
-    let telemetry = test_session_telemetry();
     let summary = omc_protocol::config_types::ReasoningSummary::None;
     if warmup {
         session
             .prewarm_websocket(
-                &prompt, &model, &telemetry, /*effort*/ None, summary,
+                &prompt, &model, /*effort*/ None, summary,
                 /*service_tier*/ None, &metadata,
             )
             .await?;
@@ -2164,7 +2132,6 @@ async fn websocket_git_status_published_during_handshake(warmup: bool) -> anyhow
             .stream(
                 &prompt,
                 &model,
-                &telemetry,
                 /*effort*/ None,
                 summary,
                 /*service_tier*/ None,
@@ -2332,15 +2299,9 @@ fn build_ws_client_metadata_includes_window_lineage_and_turn_metadata() {
 async fn summarize_memories_returns_empty_for_empty_input() {
     let client = test_model_client(SessionSource::Cli);
     let model_info = test_model_info();
-    let session_telemetry = test_session_telemetry();
 
     let output = client
-        .summarize_memories(
-            Vec::new(),
-            &model_info,
-            /*effort*/ None,
-            &session_telemetry,
-        )
+        .summarize_memories(Vec::new(), &model_info, /*effort*/ None)
         .await
         .expect("empty summarize request should succeed");
     assert_eq!(output.len(), 0);
@@ -2361,7 +2322,6 @@ async fn untraced_http_stream_releases_completed_output_before_response_ends() {
     let mut stream = super::map_response_events(
         /*upstream_request_id*/ None,
         events,
-        test_session_telemetry(),
         InferenceTraceAttempt::disabled(),
         &test_model_client(SessionSource::Cli).state,
         /*last_response_tx*/ None,
@@ -2404,7 +2364,6 @@ async fn incomplete_response_traces_attempted_call_without_streaming_it() -> any
         let mut stream = super::map_response_events(
             /*upstream_request_id*/ None,
             api_stream,
-            test_session_telemetry(),
             attempt,
             &test_model_client(SessionSource::Cli).state,
             /*last_response_tx*/ None,
@@ -2450,7 +2409,6 @@ async fn dropped_response_stream_traces_cancelled_partial_output() -> anyhow::Re
     let mut stream = super::map_response_events(
         /*upstream_request_id*/ None,
         api_stream,
-        test_session_telemetry(),
         attempt,
         &test_model_client(SessionSource::Cli).state,
         /*last_response_tx*/ None,
@@ -2515,7 +2473,6 @@ async fn response_stream_records_last_model_feedback_ids() {
     let mut stream = super::map_response_events(
         Some("req-123".to_string()),
         api_stream,
-        test_session_telemetry(),
         InferenceTraceAttempt::disabled(),
         &test_model_client(SessionSource::Cli).state,
         /*last_response_tx*/ None,
@@ -2557,7 +2514,6 @@ async fn bedrock_unauthorized_error_uses_provider_mapping() {
         },
         &mut auth_recovery,
         &mut provider_auth_recovery_attempted,
-        &test_session_telemetry(),
         &provider,
         /*event_sender*/ None,
         /*turn_id*/ None,
@@ -2648,13 +2604,11 @@ async fn provider_owned_auth_recovery_is_bounded_and_preserves_unauthorized_fail
         };
         let mut auth_recovery = None;
         let mut provider_auth_recovery_attempted = false;
-        let telemetry = test_session_telemetry();
         let (event_sender, event_receiver) = async_channel::unbounded();
         let result = super::handle_unauthorized(
             unauthorized(),
             &mut auth_recovery,
             &mut provider_auth_recovery_attempted,
-            &telemetry,
             &provider,
             Some(&event_sender),
             Some("turn-1"),
@@ -2664,16 +2618,11 @@ async fn provider_owned_auth_recovery_is_bounded_and_preserves_unauthorized_fail
         let error = if should_fail {
             result.expect_err("failed provider recovery should return the original error")
         } else {
-            let recovered = result.expect("provider recovery should succeed without AuthManager");
-            assert_eq!(
-                (recovered.mode, recovered.phase),
-                ("provider", "provider_refresh")
-            );
+            result.expect("provider recovery should succeed without AuthManager");
             super::handle_unauthorized(
                 unauthorized(),
                 &mut auth_recovery,
                 &mut provider_auth_recovery_attempted,
-                &telemetry,
                 &provider,
                 Some(&event_sender),
                 Some("turn-1"),
@@ -2743,7 +2692,6 @@ async fn dropped_backpressured_response_stream_traces_cancelled_partial_output()
     let stream = super::map_response_events(
         /*upstream_request_id*/ None,
         api_stream,
-        test_session_telemetry(),
         attempt,
         &test_model_client(SessionSource::Cli).state,
         /*last_response_tx*/ None,
@@ -2768,48 +2716,6 @@ async fn dropped_backpressured_response_stream_traces_cancelled_partial_output()
     assert_eq!(inference.response_item_ids.len(), 1);
 
     Ok(())
-}
-
-#[test]
-fn auth_request_telemetry_context_tracks_attached_auth_and_retry_phase() {
-    let auth_context = AuthRequestTelemetryContext::new(
-        Some(AuthMode::Chatgpt),
-        &BearerAuthProvider::for_test(Some("access-token"), Some("workspace-123")),
-        /*agent_identity_telemetry*/ None,
-        PendingUnauthorizedRetry::from_recovery(UnauthorizedRecoveryExecution {
-            mode: "managed",
-            phase: "refresh_token",
-        }),
-    )
-    .unwrap();
-
-    assert!(auth_context.auth_header_attached);
-    assert_eq!(auth_context.auth_header_name, Some("authorization"));
-    assert!(auth_context.retry_after_unauthorized);
-    assert_eq!(auth_context.recovery_mode, Some("managed"));
-    assert_eq!(auth_context.recovery_phase, Some("refresh_token"));
-}
-
-#[test]
-fn auth_request_telemetry_context_tracks_agent_identity_ids() {
-    let auth_context = AuthRequestTelemetryContext::new(
-        Some(AuthMode::Chatgpt),
-        &BearerAuthProvider::for_test(/*token*/ None, /*account_id*/ None),
-        Some(AgentIdentityTelemetry {
-            agent_id: "agent-runtime-context".to_string(),
-            task_id: "task-run-context".to_string(),
-        }),
-        PendingUnauthorizedRetry::default(),
-    )
-    .unwrap();
-
-    assert_eq!(
-        auth_context.agent_identity_telemetry(),
-        Some(&AgentIdentityTelemetry {
-            agent_id: "agent-runtime-context".to_string(),
-            task_id: "task-run-context".to_string(),
-        })
-    );
 }
 
 fn model_client_with_counting_attestation(
@@ -3577,7 +3483,6 @@ async fn intercepted_output_reaches_trace_and_websocket_bookkeeping() -> anyhow:
             upstream_request_id: None,
             interrupt: None,
         },
-        telemetry: test_session_telemetry(),
         trace: attempt,
         client: Arc::clone(&test_model_client(SessionSource::Cli).state),
         interceptors: vec![Box::new(ReplaceOutput)],
@@ -3609,7 +3514,6 @@ async fn intercepted_output_reaches_trace_and_websocket_bookkeeping() -> anyhow:
 #[tokio::test]
 async fn inference_tools_changes_follow_full_specs_across_turns() {
     let client = test_model_client(SessionSource::Cli);
-    let telemetry = test_session_telemetry();
     let alpha = ResponsesApiTool {
         name: "alpha".into(),
         description: "Original".into(),
@@ -3641,7 +3545,7 @@ async fn inference_tools_changes_follow_full_specs_across_turns() {
     .enumerate()
     {
         if index == 4 {
-            session.try_switch_fallback_transport(&telemetry, &CodexErr::Timeout);
+            session.try_switch_fallback_transport(&CodexErr::Timeout);
             drop(session);
             session = client.new_session();
         }

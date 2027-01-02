@@ -249,9 +249,7 @@ use omc_app_server_protocol::UserInput;
 use omc_app_server_protocol::UserInput as AppServerUserInput;
 use omc_app_server_protocol::WarningNotification;
 use omc_history::RolloutItem;
-use omc_models_manager::test_support::construct_model_info_offline_for_tests;
 use omc_models_manager::test_support::get_model_offline_for_tests;
-use omc_otel::SessionTelemetry;
 use omc_protocol::ThreadId;
 use omc_protocol::config_types::CollaborationMode;
 use omc_protocol::config_types::CollaborationModeMask;
@@ -946,7 +944,6 @@ fn set_test_initial_prompt(app: &mut App, initial_prompt: String) {
         startup_tooltip_override: None,
         status_line_invalid_items_warned: app.status_line_invalid_items_warned.clone(),
         terminal_title_invalid_items_warned: app.terminal_title_invalid_items_warned.clone(),
-        session_telemetry: app.session_telemetry.clone(),
     });
 }
 
@@ -9159,13 +9156,10 @@ pub(super) async fn make_test_app_with_channels() -> (
     let test_codex_home = chat_widget.test_codex_home.take();
     let config = chat_widget.config_ref().clone();
     let file_search = FileSearchManager::new(config.cwd.to_path_buf(), app_event_tx.clone());
-    let model = get_model_offline_for_tests(config.model.as_deref());
-    let session_telemetry = test_session_telemetry(&config, model.as_str());
 
     (
         Box::new(App {
             statusline_picker: None,
-            statusline_metrics: Default::default(),
             provider_writes: HashMap::new(),
             realtime_call_client: Arc::default(),
             feature_write_lock: Arc::default(),
@@ -9173,8 +9167,6 @@ pub(super) async fn make_test_app_with_channels() -> (
             config_notification_test_generation: 0,
             config_notification_test_pending: None,
             model_catalog: chat_widget.model_catalog(),
-            session_telemetry,
-            terminal_size_tags: Default::default(),
             backend_event_generations: HashMap::new(),
             app_event_tx,
             model_offers: Default::default(),
@@ -10479,23 +10471,6 @@ fn lines_to_single_string(lines: &[Line<'_>]) -> String {
         })
         .collect::<Vec<_>>()
         .join("\n")
-}
-
-fn test_session_telemetry(config: &Config, model: &str) -> SessionTelemetry {
-    let model_info =
-        construct_model_info_offline_for_tests(model, &config.to_models_manager_config());
-    SessionTelemetry::new(
-        ThreadId::new(),
-        model,
-        model_info.slug.as_str(),
-        /*account_id*/ None,
-        /*account_email*/ None,
-        /*auth_mode*/ None,
-        "test_originator".to_string(),
-        /*log_user_prompts*/ false,
-        "test".to_string(),
-        crate::test_support::session_source_cli(),
-    )
 }
 
 #[test]

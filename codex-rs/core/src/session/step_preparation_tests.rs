@@ -156,7 +156,7 @@ async fn step_preparation_for_token_budget_reset_is_visible_without_retention() 
         session,
         step,
         Arc::new(world),
-        omc_analytics::CompactionTrigger::Auto,
+        crate::compaction::CompactionTrigger::Auto,
     )
     .await?;
     let logs = std::fs::read_to_string(capture.path())?;

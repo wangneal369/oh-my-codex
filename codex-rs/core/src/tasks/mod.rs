@@ -45,17 +45,8 @@ use crate::state::TurnAdmission;
 use crate::state::TurnKind;
 use crate::state::TurnState;
 use crate::turn_diff_tracker::TurnDiffTracker;
-use omc_analytics::IncompleteReason;
-use omc_analytics::TurnProfileFact;
-use omc_analytics::TurnTokenUsageFact;
+use crate::turn_timing::IncompleteReason;
 use omc_context_fragments::RenderedFragment;
-use omc_otel::SessionTelemetry;
-use omc_otel::TURN_E2E_DURATION_METRIC;
-use omc_otel::TURN_MEMORY_METRIC;
-use omc_otel::TURN_NETWORK_PROXY_METRIC;
-use omc_otel::TURN_TOOL_CALL_METRIC;
-use omc_otel::TURN_UNIFIED_EXEC_RUNNING_PROCESSES_METRIC;
-use omc_otel::auth_storage::AuthStorageOriginator;
 use omc_protocol::models::ResponseItem;
 use omc_protocol::protocol::CodexErrorInfo;
 use omc_protocol::protocol::ErrorEvent;
@@ -78,7 +69,6 @@ pub(crate) use user_shell::UserShellCommandMode;
 pub(crate) use user_shell::execute_user_shell_command;
 
 const INTERRUPTION_GRACE: Duration = Duration::from_millis(100);
-const TASK_COMPACT_METRIC: &str = "codex.task.compact";
 static ACTIVE_TURNS: Gauge = Gauge::new("core.turns.active");
 
 /// Whether turn completion should publish an interrupted turn.
@@ -135,58 +125,6 @@ pub(crate) fn interrupted_turn_history_marker(
 
 fn is_automatic_rollout_stop(cause: &CodexErrorInfo) -> bool {
     matches!(cause, CodexErrorInfo::SessionBudgetExceeded)
-}
-
-fn emit_turn_network_proxy_metric(
-    session_telemetry: &SessionTelemetry,
-    network_proxy_active: bool,
-    tmp_mem: (&str, &str),
-) {
-    let active = if network_proxy_active {
-        "true"
-    } else {
-        "false"
-    };
-    session_telemetry.counter(
-        TURN_NETWORK_PROXY_METRIC,
-        /*inc*/ 1,
-        &[("active", active), tmp_mem],
-    );
-}
-
-fn emit_turn_memory_metric(
-    session_telemetry: &SessionTelemetry,
-    feature_enabled: bool,
-    config_enabled: bool,
-    has_citations: bool,
-) {
-    let read_allowed = feature_enabled && config_enabled;
-    session_telemetry.counter(
-        TURN_MEMORY_METRIC,
-        /*inc*/ 1,
-        &[
-            ("read_allowed", bool_tag(read_allowed)),
-            ("feature_enabled", bool_tag(feature_enabled)),
-            ("config_use_memories", bool_tag(config_enabled)),
-            ("has_citations", bool_tag(has_citations)),
-        ],
-    );
-}
-
-pub(crate) fn emit_compact_metric(
-    session_telemetry: &SessionTelemetry,
-    compact_type: &'static str,
-    manual: bool,
-) {
-    session_telemetry.counter(
-        TASK_COMPACT_METRIC,
-        /*inc*/ 1,
-        &[("type", compact_type), ("manual", bool_tag(manual))],
-    );
-}
-
-fn bool_tag(value: bool) -> &'static str {
-    if value { "true" } else { "false" }
 }
 
 impl Session {
@@ -433,8 +371,6 @@ impl Session {
             codex.turn.token_usage.total_tokens = field::Empty,
             codex.turn.guardian_completion = field::Empty,
         );
-        let storage_originator = AuthStorageOriginator::from_client_name(&turn_context.originator);
-        let span_link = omc_otel::SpanLink::capture(&turn_span);
         let command = command(&worker_cancellation);
         let turn_future = async move {
             session
@@ -442,26 +378,15 @@ impl Session {
                 .await;
         }
         .instrument(turn_span);
-        if turn_kind == TurnKind::Regular {
-            crate::agent::turn_metrics::record_start(
-                &self.services.thread_extension_data,
-                &turn_context,
-            );
-        }
         // Publish selection identity under the same active-turn lock as live changes.
         self.services
             .thread_extension_data
             .insert_arc(turn_context.capture_current_model_info());
-        let handle = tokio::spawn(storage_originator.scope(turn_future));
-        let timer = turn_context
-            .session_telemetry
-            .start_timer(TURN_E2E_DURATION_METRIC, &[])
-            .ok();
+        let handle = tokio::spawn(turn_future);
         turn.install(|mut pending_input| {
             pending_input.extend(pending_items);
             RunningTurn {
                 pending_input,
-                span_link,
                 handle: AbortOnDropHandle::new(handle),
                 kind: turn_kind,
                 mcp_elicitation_cancellation: if SamplingInterrupt::enabled(&turn_context) {
@@ -475,7 +400,6 @@ impl Session {
                 slot_released: self.track_worker_slot(),
                 outcome_handoff,
                 _diagnostics_guard: ACTIVE_TURNS.track(),
-                _timer: timer,
             }
         });
                 TurnInputSubmission::Started {
@@ -717,19 +641,9 @@ impl Session {
         turn_context
             .turn_metadata_state
             .cancel_git_enrichment_task();
-        let (
-            turn_had_memory_citation,
-            turn_tool_calls,
-            token_usage_at_turn_start,
-            token_usage_by_model,
-        ) = {
-            let mut ts = turn_state.lock().await;
-            (
-                ts.has_memory_citation,
-                ts.tool_calls,
-                ts.token_usage_at_turn_start.clone(),
-                std::mem::take(&mut ts.token_usage_by_model),
-            )
+        let token_usage_at_turn_start = {
+            let ts = turn_state.lock().await;
+            ts.token_usage_at_turn_start.clone()
         };
         let record_result = run_hooks_and_record_input_entries(
             self,
@@ -796,46 +710,14 @@ impl Session {
                 err.details(),
             )
             .await;
-            self.track_turn_codex_error(turn_context.as_ref(), &err);
             self.send_event(
                 turn_context.as_ref(),
                 EventMsg::Error(err.to_error_event(/*message_prefix*/ None)),
             )
             .await;
         }
-        let turn_telemetry = &turn_context.session_telemetry;
-        // Emit token usage metrics.
+        // Record token usage on the turn span.
         {
-            // TODO(jif): drop this
-            let tmp_mem = (
-                "tmp_mem_enabled",
-                if self.enabled(Feature::MemoryTool) {
-                    "true"
-                } else {
-                    "false"
-                },
-            );
-            let network_proxy = self.services.network_proxy.load_full();
-            let network_proxy_active = match network_proxy.as_ref() {
-                Some(started_network_proxy) => {
-                    match started_network_proxy.proxy().current_cfg().await {
-                        Ok(config) => config.enabled,
-                        Err(err) => {
-                            warn!(
-                                "failed to read managed network proxy state for turn metrics: {err:#}"
-                            );
-                            false
-                        }
-                    }
-                }
-                None => false,
-            };
-            emit_turn_network_proxy_metric(turn_telemetry, network_proxy_active, tmp_mem);
-            turn_telemetry.histogram(
-                TURN_TOOL_CALL_METRIC,
-                i64::try_from(turn_tool_calls).unwrap_or(i64::MAX),
-                &[tmp_mem],
-            );
             let total_token_usage = self.total_token_usage().await.unwrap_or_default();
             let turn_token_usage = TokenUsage {
                 input_tokens: (total_token_usage.input_tokens
@@ -887,38 +769,13 @@ impl Session {
                 "codex.turn.token_usage.total_tokens",
                 turn_token_usage.total_tokens,
             );
-            self.services
-                .analytics_events_client
-                .track_turn_token_usage(TurnTokenUsageFact {
-                    turn_id: turn_context.sub_id.clone(),
-                    thread_id: self.thread_id.to_string(),
-                    token_usage: turn_token_usage,
-                });
-            token_usage_by_model.emit(turn_telemetry, tmp_mem);
         }
-        emit_turn_memory_metric(
-            turn_telemetry,
-            turn_context.config.features.enabled(Feature::MemoryTool),
-            turn_context.config.memories.use_memories,
-            turn_had_memory_citation,
-        );
-        turn_telemetry.counter(
-            TURN_UNIFIED_EXEC_RUNNING_PROCESSES_METRIC,
-            i64::try_from(self.list_background_terminals().await.len()).unwrap_or(i64::MAX),
-            &[],
-        );
         let started_at = turn_context.turn_timing_state.started_at_unix_secs().await;
         let (completed_at, duration_ms, profile) = turn_context
             .turn_timing_state
             .complete_profile_and_duration_ms()
             .await;
         crate::turn_timing::record_terminal_turn_profile(self.thread_id, &turn_context, &profile);
-        self.services
-            .analytics_events_client
-            .track_turn_profile(TurnProfileFact {
-                turn_id: turn_context.sub_id.clone(),
-                profile,
-            });
         let idle_cause = if matches!(
             abort.as_ref().map(|(reason, _)| reason),
             Some(TurnAbortReason::Interrupted | TurnAbortReason::BudgetLimited)
@@ -1151,12 +1008,6 @@ impl Session {
             &running.turn_context,
             &profile,
         );
-        self.services
-            .analytics_events_client
-            .track_turn_profile(TurnProfileFact {
-                turn_id: running.turn_context.sub_id.clone(),
-                profile,
-            });
         self.emit_turn_abort_lifecycle(
             reason.clone(),
             running.turn_context.extension_data.as_ref(),

@@ -19,7 +19,6 @@ omc-app-server-protocol = { workspace = true }
 omc-extension-items = { workspace = true }
 omc-git-utils = { workspace = true }
 omc-install-context = { workspace = true }
-omc-otel = { workspace = true }
 omc-protocol = { workspace = true }
 omc-rollout = { workspace = true }
 omc-state = { workspace = true }

@@ -15,11 +15,10 @@ use crate::client_common::SamplingEvent;
 use crate::client_common::SamplingStream;
 use crate::client_common::SamplingUsage;
 use crate::compact::CompactedHistoryMetadata;
-use crate::compact::CompactionAnalyticsDetails;
 use crate::compact_remote_history::newest_history_item_groups;
+use crate::compaction::CompactionPhase;
 use crate::compaction::MAX_RETAINED_AGENT_MESSAGE_TOKENS;
 use crate::compaction::RemoteAttemptOutcome;
-use crate::compaction::RemoteAttemptReport;
 use crate::compaction::is_retained_pending_mail;
 use crate::compaction::record_model_fallback;
 use crate::compaction::should_retry_with_current_model;
@@ -37,7 +36,6 @@ use crate::session::SamplingInterrupt;
 use crate::session::session::Session;
 use crate::session::step_context::StepContext;
 use crate::session::turn_context::TurnContext;
-use omc_analytics::CompactionPhase;
 use omc_async_utils::OrCancelExt;
 use omc_context_fragments::set_annotated_content;
 use omc_context_fragments::to_annotated_content;
@@ -142,12 +140,8 @@ pub(crate) async fn execute_remote_compaction_attempt(
     started_item: Option<&TurnItem>,
     candidate: Option<Box<BackgroundCompactionCandidate>>,
     fallback: CompactionFallback,
-) -> RemoteAttemptReport {
+) -> RemoteAttemptOutcome {
     let turn_context = &step_context.turn;
-    let mut analytics_details = CompactionAnalyticsDetails {
-        active_context_tokens_before: Some(sess.get_total_token_usage().await),
-        ..Default::default()
-    };
     // Box the combined request/install future to keep it off the turn stack.
     let result = Box::pin(run_compaction(
         sess,
@@ -156,7 +150,6 @@ pub(crate) async fn execute_remote_compaction_attempt(
         client_session,
         &world_state,
         compaction_metadata,
-        &mut analytics_details,
         started_item,
         candidate.map(|candidate| *candidate),
         fallback,
@@ -165,7 +158,7 @@ pub(crate) async fn execute_remote_compaction_attempt(
     // Keep the registration through installation, not just through receiving the summary.
     let interrupted = SamplingInterrupt::enabled(turn_context)
         && SamplingInterrupt::unregister(sess, turn_context).await;
-    let outcome = match result {
+    match result {
         Ok(installed) => RemoteAttemptOutcome::Completed {
             installed,
             interrupted,
@@ -176,13 +169,9 @@ pub(crate) async fn execute_remote_compaction_attempt(
                 error = %err,
                 "remote compaction v2 unsupported by upstream; downgrading session to local compaction"
             );
-            RemoteAttemptOutcome::UnsupportedFallback(err)
+            RemoteAttemptOutcome::UnsupportedFallback
         }
         Err(error) => RemoteAttemptOutcome::Failed { error, interrupted },
-    };
-    RemoteAttemptReport {
-        outcome,
-        analytics_details,
     }
 }
 
@@ -219,7 +208,6 @@ async fn run_remote_compaction_request_v2(
                 /*event_sender*/ None,
                 prompt,
                 &settings.model_info,
-                &step_context.session_telemetry,
                 SamplingOptions {
                     reasoning_effort: effort,
                     reasoning_summary: settings.reasoning_summary,
@@ -256,7 +244,6 @@ async fn run_remote_compaction_request_v2(
         let send = client_session.open_model_response(
             prompt,
             &settings.model_info,
-            &turn_context.session_telemetry,
             SamplingOptions {
                 reasoning_effort: sess
                     .reasoning_effort_for_request(settings, RequestEffortUsage::Compaction)

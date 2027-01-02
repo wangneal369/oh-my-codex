@@ -8,7 +8,7 @@ use std::sync::atomic::AtomicU64;
 use std::sync::atomic::Ordering;
 
 use anyhow::Context;
-use omc_analytics::GuardianReviewSessionKind;
+use omc_guardian_reviewer::GuardianReviewSessionKind;
 use omc_core::CodexThread;
 use omc_core::ThreadManager;
 use omc_core::guardian_review::AttachedReviewer;

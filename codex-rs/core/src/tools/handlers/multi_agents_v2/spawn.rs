@@ -1,15 +1,10 @@
 use super::*;
-use crate::agent::role::DEFAULT_ROLE_NAME;
 use crate::agent::types::SpawnAgentForkMode;
-use crate::codex_thread::ThreadConfigSnapshot;
 use crate::thread_spawn::ThreadSpawnError;
 use crate::thread_spawn::ThreadSpawnRequest;
-use crate::tools::handlers::multi_agents::collab_tool_call_status;
 use crate::tools::handlers::multi_agents_spec::SpawnAgentToolOptions;
 use crate::tools::handlers::multi_agents_spec::create_spawn_agent_tool_v2;
 use crate::tools::handlers::multi_agents_v2::message_tool::message_content;
-use crate::turn_timing::now_unix_timestamp_ms;
-use omc_protocol::ThreadId;
 use omc_tools::ToolSpec;
 use std::num::NonZeroUsize;
 
@@ -42,62 +37,16 @@ impl ToolExecutor<ToolInvocation> for Handler {
 
     fn handle(&self, invocation: ToolInvocation) -> omc_tools::ToolExecutorFuture<'_> {
         Box::pin(async move {
-            let analytics = invocation.session.services.analytics_events_client.clone();
-            let sender_thread_id = invocation.session.thread_id;
-            let turn_id = invocation.step_context.turn.sub_id.clone();
-            let call_id = invocation.call_id.to_string();
-            let started_at_ms = now_unix_timestamp_ms();
-            let result = handle_spawn_agent(invocation).await;
-            let completed_at_ms = now_unix_timestamp_ms();
-            let (status, receiver_thread_ids, agents_states) = match &result {
-                Ok((_, thread_id, agent_status, _)) => (
-                    collab_tool_call_status(agent_status, Some(*thread_id)),
-                    vec![*thread_id],
-                    [(*thread_id, agent_status.clone())].into_iter().collect(),
-                ),
-                Err(_) => (
-                    CollabAgentToolCallStatus::Failed,
-                    Vec::new(),
-                    Default::default(),
-                ),
-            };
-            let agent_snapshot = result.as_ref().ok().map(|(_, _, _, snapshot)| snapshot);
-
-            analytics.track_collab_tool_call(
-                turn_id,
-                CollabAgentToolCallItem {
-                    id: call_id,
-                    tool: CollabAgentTool::SpawnAgent,
-                    status,
-                    sender_thread_id,
-                    receiver_thread_ids,
-                    receiver_agents: Vec::new(),
-                    prompt: None,
-                    model: agent_snapshot.map(|snapshot| snapshot.model.clone()),
-                    reasoning_effort: agent_snapshot
-                        .and_then(|snapshot| snapshot.reasoning_effort.clone()),
-                    agents_states,
-                },
-                started_at_ms,
-                completed_at_ms,
-            );
-
-            result.map(|(output, _, _, _)| agent_tool_output("spawn_agent", output))
+            handle_spawn_agent(invocation)
+                .await
+                .map(|output| agent_tool_output("spawn_agent", output))
         })
     }
 }
 
 async fn handle_spawn_agent(
     invocation: ToolInvocation,
-) -> Result<
-    (
-        SpawnAgentResult,
-        ThreadId,
-        AgentStatus,
-        ThreadConfigSnapshot,
-    ),
-    FunctionCallError,
-> {
+) -> Result<SpawnAgentResult, FunctionCallError> {
     let ToolInvocation {
         session,
         step_context,
@@ -121,11 +70,6 @@ async fn handle_spawn_agent(
     }
     let fork_mode = args.fork_mode()?;
     let message = message_content(args.message)?;
-    let role_name = args
-        .agent_type
-        .as_deref()
-        .map(str::trim)
-        .filter(|role| !role.is_empty());
 
     let spawned = crate::thread_spawn::spawn(
         &session,
@@ -134,8 +78,8 @@ async fn handle_spawn_agent(
         ThreadSpawnRequest {
             task_name: args.task_name,
             message: agent_message_from_tool(message, &source),
-            fork_mode: fork_mode.clone(),
-            agent_type: args.agent_type.clone(),
+            fork_mode,
+            agent_type: args.agent_type,
             model: args.model,
             reasoning_effort: args.reasoning_effort,
             service_tier: args.service_tier,
@@ -145,24 +89,12 @@ async fn handle_spawn_agent(
     .await
     .map_err(|err| match err {
         ThreadSpawnError::Preparation(message) => FunctionCallError::RespondToModel(message),
-        ThreadSpawnError::Backend(err) => {
-            record_collab_spawn_failure(
-                &turn.session_telemetry,
-                turn.config.apps_mcp_product_sku.as_deref(),
-                &err,
-                &call_id,
-                &turn.sub_id,
-                fork_mode.as_ref(),
-                turn.multi_agent_version,
-            );
-            collab_spawn_error(err)
-        }
+        ThreadSpawnError::Backend(err) => collab_spawn_error(err),
     })?;
     let spawned_agent = spawned.agent;
     let agent_snapshot = spawned.config;
     let new_agent_path = spawned.task_name;
     let new_thread_id = spawned_agent.thread_id;
-    let agent_status = spawned_agent.status;
     let nickname = agent_snapshot
         .session_source
         .get_nickname()
@@ -180,12 +112,6 @@ async fn handle_spawn_agent(
         },
     )
     .await;
-    let role_tag = role_name.unwrap_or(DEFAULT_ROLE_NAME);
-    turn.session_telemetry.counter(
-        "codex.multi_agent.spawn",
-        /*inc*/ 1,
-        &[("role", role_tag), ("version", "v2")],
-    );
     let task_name = String::from(new_agent_path);
 
     let hide_agent_metadata = turn.config.multi_agent_v2.hide_spawn_agent_metadata;
@@ -197,7 +123,7 @@ async fn handle_spawn_agent(
             nickname,
         }
     };
-    Ok((output, new_thread_id, agent_status, agent_snapshot))
+    Ok(output)
 }
 
 impl CoreToolRuntime for Handler {

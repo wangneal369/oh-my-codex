@@ -58,15 +58,10 @@ async fn background_routing_call_sites_skip_config(api_key: Option<&str>) -> any
         loader,
     );
     let (outgoing_tx, mut outgoing_rx) = mpsc::channel(/*buffer*/ 16);
-    let analytics_events_client = AnalyticsEventsClient::disabled();
-    let outgoing = Arc::new(OutgoingMessageSender::new(
-        outgoing_tx,
-        analytics_events_client.clone(),
-    ));
+    let outgoing = Arc::new(OutgoingMessageSender::new(outgoing_tx));
     let processor = Arc::new(MessageProcessor::new(MessageProcessorArgs {
         cloud_skill_provider: None,
         outgoing,
-        analytics_events_client,
         arg0_paths: Arg0DispatchPaths::default(),
         startup_cwd: Some(config.cwd.to_path_buf()),
         config,

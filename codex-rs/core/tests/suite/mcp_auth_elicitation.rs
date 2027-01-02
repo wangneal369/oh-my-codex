@@ -1,10 +1,6 @@
 //! Exercise MCP analytics with real Core sessions and a mock analytics backend.
 
 use anyhow::Result;
-use omc_analytics::AnalyticsEventsClient;
-use omc_analytics::AppServerRpcTransport;
-use omc_app_server_protocol as app;
-use omc_core::McpRefreshReason;
 use omc_core::RestrictRootCapabilities;
 use omc_core::StartThreadOptions;
 use omc_core::TurnInputRequest;
@@ -15,9 +11,7 @@ use omc_extension_api::McpToolResultInput;
 use omc_extension_api::ToolLifecycleContributor;
 use omc_extension_api::ToolLifecycleFuture;
 use omc_features::Feature;
-use omc_login::CodexAuth;
 use omc_mcp::CODEX_APPS_MCP_SERVER_NAME;
-use omc_mcp::McpSnapshotDetail;
 use omc_protocol::SessionId;
 use omc_protocol::approvals::ElicitationRequest;
 use omc_protocol::config_types::ApprovalsReviewer;
@@ -147,114 +141,6 @@ impl ToolLifecycleContributor for RemoveAuthMetadata {
     }
 }
 
-pub(super) async fn analytics_client(server: &MockServer) -> AnalyticsEventsClient {
-    Mock::given(method("POST"))
-        .and(path("/codex/analytics-events/events"))
-        .respond_with(ResponseTemplate::new(/*status*/ 200))
-        .mount(server)
-        .await;
-
-    AnalyticsEventsClient::new(
-        omc_core::test_support::auth_manager_from_auth(
-            CodexAuth::create_dummy_chatgpt_auth_for_testing(),
-        ),
-        server.uri(),
-        /*analytics_enabled*/ Some(true),
-    )
-}
-
-pub(super) fn track_thread_start(client: &AnalyticsEventsClient, test: &TestCodex) -> Result<()> {
-    let session = &test.session_configured;
-    client.track_initialize(
-        /*connection_id*/ 1,
-        app::InitializeParams::default(),
-        "test-client".to_string(),
-        AppServerRpcTransport::Stdio,
-    );
-    let thread_response = serde_json::from_value(json!({
-        "thread": {
-            "id": session.thread_id, "sessionId": session.session_id.to_string(), "preview": "",
-            "ephemeral": false, "modelProvider": session.model_provider_id,
-            "createdAt": 1, "updatedAt": 1, "status": {"type": "idle"},
-            "cwd": session.cwd, "cliVersion": "0.0.0", "source": "exec", "turns": [],
-        },
-        "model": session.model, "modelProvider": session.model_provider_id, "cwd": session.cwd,
-        "approvalPolicy": app::AskForApproval::from(session.approval_policy),
-        "approvalsReviewer": app::ApprovalsReviewer::from(session.approvals_reviewer),
-        "sandbox": app::SandboxPolicy::from(test.config.permissions.effective_permission_profile().to_legacy_sandbox_policy(test.config.cwd.as_path())?),
-    }))?;
-    client.track_response(
-        /*connection_id*/ 1,
-        app::RequestId::Integer(1),
-        &app::ClientResponsePayload::ThreadStart(thread_response),
-    );
-    Ok(())
-}
-
-#[tokio::test]
-async fn mcp_refresh_reports_distinct_reasons_after_thread_start() -> Result<()> {
-    skip_if_no_network!(Ok(()));
-    const EVENT: &str = "codex_mcp_runtime_refresh_event";
-    let server = responses::start_mock_server().await;
-    let client = analytics_client(&server).await;
-    let test = test_codex()
-        .with_analytics_events_client(client.clone())
-        .with_config(|config| {
-            config
-                .features
-                .set_enabled(Feature::McpRefreshReasonTelemetry, /*enabled*/ true)
-                .expect("refresh telemetry should be configurable");
-        })
-        .build_with_auto_env(&server)
-        .await?;
-
-    // On this single-thread runtime, queue every reason before prewarm can run.
-    for reason in [
-        McpRefreshReason::InstalledPluginMetadata(Uuid::from_u128(1)),
-        McpRefreshReason::InstalledPluginMetadata(Uuid::from_u128(2)),
-        McpRefreshReason::PluginInstalled,
-    ] {
-        test.thread_manager
-            .invalidate_mcp_runtimes_for(reason)
-            .now_or_never()
-            .expect("uncontended invalidation should finish in one poll");
-    }
-    // A status read waits for pending refreshes without starting a model turn.
-    test.codex
-        .mcp_server_status_snapshot(
-            "unused",
-            /*environment_id*/ None,
-            McpSnapshotDetail::ToolsAndAuthOnly,
-            /*expected_registration*/ None,
-        )
-        .await?;
-
-    client.flush().await;
-    assert!(
-        responses::received_analytics_events(&server, EVENT)
-            .await
-            .is_empty()
-    );
-    track_thread_start(&client, &test)?;
-    client.flush().await;
-
-    let events = responses::received_analytics_events(&server, EVENT).await;
-    let [event] = events.as_slice() else {
-        anyhow::bail!("expected one refresh event, received {events:?}");
-    };
-    let params = &event["event_params"];
-    let session = &test.session_configured;
-    assert_eq!(
-        json!([params["thread_id"], params["session_id"], params["reasons"]]),
-        json!([
-            session.thread_id,
-            session.session_id,
-            ["plugin_installed", "installed_plugin_metadata"]
-        ])
-    );
-    Ok(())
-}
-
 #[test_case(Scenario::DefaultAuth; "auth requests elicitation by default")]
 #[test_case(Scenario::ModernAuth; "modern accepted auth")]
 #[test_case(Scenario::AuthMetadataRemoved; "auth metadata removed by callback")]
@@ -274,7 +160,6 @@ async fn actual_turn_elicitation_analytics(scenario: Scenario) -> Result<()> {
     );
     let server = responses::start_mock_server().await;
     AppsTestServer::mount_searchable(&server).await?;
-    let client = analytics_client(&server).await;
 
     if auth_failure {
         Mock::given(method("POST"))
@@ -313,7 +198,6 @@ async fn actual_turn_elicitation_analytics(scenario: Scenario) -> Result<()> {
     .await;
 
     let mut builder = search_capable_apps_builder(server.uri())
-        .with_analytics_events_client(client.clone())
         .with_config(move |config| {
             config.permissions.approval_policy = Constrained::allow_any(AskForApproval::OnRequest);
             config.approvals_reviewer = ApprovalsReviewer::User;
@@ -348,8 +232,6 @@ approvals_reviewer = "user"
     }
     let test = builder.build_with_auto_env(&server).await?;
     let session = &test.session_configured;
-    let thread_id = session.thread_id.to_string();
-    track_thread_start(&client, &test)?;
 
     let request = TurnInputRequest::user_input(vec![UserInput::Text {
         text: "Use [$calendar](app://calendar) to create a calendar event.".to_string(),
@@ -370,13 +252,6 @@ approvals_reviewer = "user"
             match event.msg {
                 EventMsg::TurnStarted(started) => {
                     assert_eq!(started.turn_id, turn_id);
-                    client.track_notification(&app::ServerNotification::TurnStarted(
-                        serde_json::from_value(json!({
-                            "threadId": thread_id,
-                            "turn": {"id": started.turn_id, "items": [],
-                                "status": "inProgress", "startedAt": started.started_at},
-                        }))?,
-                    ));
                 }
                 message @ (EventMsg::ItemStarted(_) | EventMsg::ItemCompleted(_)) => {
                     let (item, item_thread_id, item_turn_id, completed) = match &message {
@@ -398,9 +273,6 @@ approvals_reviewer = "user"
                         assert_eq!(item.connector_id.as_deref(), Some("calendar"));
                         target_lifecycle[usize::from(completed)] += 1;
                     }
-                    let notification =
-                        app::item_event_to_server_notification(message, &thread_id, &event_turn_id);
-                    client.track_notification(&notification);
                 }
                 EventMsg::RequestUserInput(request) => {
                     assert!(!modern, "legacy approval requested for {scenario:?}");
@@ -459,15 +331,6 @@ approvals_reviewer = "user"
                 }
                 EventMsg::TurnComplete(completed) => {
                     assert_eq!(completed.turn_id, turn_id);
-                    client.track_notification(&app::ServerNotification::TurnCompleted(
-                        serde_json::from_value(json!({
-                            "threadId": thread_id,
-                            "turn": {"id": completed.turn_id, "items": [], "status": "completed",
-                                "startedAt": completed.started_at,
-                                "completedAt": completed.completed_at,
-                                "durationMs": completed.duration_ms},
-                        }))?,
-                    ));
                     break;
                 }
                 EventMsg::Error(error) => {
@@ -536,61 +399,6 @@ approvals_reviewer = "user"
         );
         assert!(!output.to_string().contains(PRIVATE_SENTINEL));
     }
-
-    tokio::time::timeout(Duration::from_secs(10), client.flush()).await?;
-    let mut events = Vec::new();
-    for request in server.received_requests().await.unwrap_or_default() {
-        if request.method != "POST" || request.url.path() != "/codex/analytics-events/events" {
-            continue;
-        }
-        let payload: Value = serde_json::from_slice(&request.body)?;
-        let batch = payload["events"].as_array().expect("analytics events");
-        events.extend(batch.iter().cloned());
-    }
-    let mcp_events = events
-        .iter()
-        .filter(|event| {
-            event["event_type"] == "codex_mcp_tool_call_event"
-                && event["event_params"]["item_id"] == CALL_ID
-        })
-        .collect::<Vec<_>>();
-    let app_used_events = events
-        .iter()
-        .filter(|event| {
-            event["event_type"] == "codex_app_used"
-                && event["event_params"]["connector_id"] == "calendar"
-                && event["event_params"]["turn_id"] == turn_id
-        })
-        .collect::<Vec<_>>();
-    assert_eq!(mcp_events.len(), 1);
-    assert_eq!(app_used_events.len(), usize::from(approved));
-    assert_eq!(mcp_events[0]["event_params"]["connector_id"], "calendar");
-    assert_eq!(mcp_events[0]["event_params"]["thread_id"], thread_id);
-    assert_eq!(mcp_events[0]["event_params"]["turn_id"], turn_id);
-    assert_eq!(
-        mcp_events[0]["event_params"]["terminal_status"],
-        if scenario == Scenario::LegacySuccess {
-            "completed"
-        } else {
-            "failed"
-        }
-    );
-    let expected = match scenario {
-        Scenario::DefaultAuth | Scenario::ModernAuth | Scenario::AuthMetadataRemoved => {
-            json!("auth_or_link")
-        }
-        Scenario::LegacySuccess => Value::Null,
-        Scenario::LegacyCancelled | Scenario::ModernDeclined => json!("approval"),
-    };
-    for event in mcp_events.iter().chain(app_used_events.iter()) {
-        assert_eq!(
-            event["event_params"].get("elicitation_type"),
-            Some(&expected)
-        );
-    }
-    let target_payload = serde_json::to_string(&(mcp_events, app_used_events))?;
-    assert!(!target_payload.contains(PRIVATE_SENTINEL));
-    assert!(!target_payload.contains("https://chatgpt.com/apps/"));
 
     Ok(())
 }

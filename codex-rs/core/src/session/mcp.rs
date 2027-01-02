@@ -24,7 +24,6 @@ use omc_mcp::ElicitationReviewer;
 use omc_mcp::ElicitationReviewerHandle;
 use omc_mcp::MCP_TOOL_CODEX_APPS_META_KEY;
 use omc_mcp::McpServerKey;
-use omc_otel::auth_storage::AuthStorageOriginator;
 use omc_protocol::capabilities::CapabilityRootLocation;
 use omc_protocol::capabilities::SelectedCapabilityRoot;
 use omc_protocol::config_types::ApprovalsReviewer;
@@ -32,31 +31,17 @@ use omc_protocol::mcp::is_node_repl_backed_connector;
 use omc_protocol::mcp::is_node_repl_backed_server;
 use omc_protocol::mcp_approval_meta::APPROVAL_KIND_KEY as MCP_ELICITATION_APPROVAL_KIND_KEY;
 use omc_protocol::mcp_approval_meta::APPROVAL_KIND_MCP_TOOL_CALL as MCP_ELICITATION_APPROVAL_KIND_MCP_TOOL_CALL;
-use omc_protocol::mcp_approval_meta::APPROVAL_KIND_TOOL_SUGGESTION as MCP_ELICITATION_APPROVAL_KIND_TOOL_SUGGESTION;
 use omc_protocol::mcp_approval_meta::CONNECTOR_ID_KEY as MCP_ELICITATION_CONNECTOR_ID_KEY;
 use omc_protocol::mcp_approval_meta::PERSIST_KEY as MCP_ELICITATION_PERSIST_KEY;
 use omc_protocol::mcp_approval_meta::SENSITIVE_ACTION_KEY as MCP_ELICITATION_SENSITIVE_ACTION_KEY;
 use omc_protocol::mcp_approval_meta::STRICT_AUTO_REVIEW_KEY as MCP_ELICITATION_STRICT_AUTO_REVIEW_KEY;
-use omc_protocol::mcp_approval_meta::TOOL_NAME_KEY as MCP_ELICITATION_TOOL_NAME_KEY;
 use omc_protocol::openai_models::GuardianScope;
 use omc_rmcp_client::Elicitation;
 use rmcp::model::ElicitationAction;
 use serde_json::Map;
 
-const TOOL_SUGGESTION_ACTION_INSTALL: &str = "install";
-const TOOL_SUGGESTION_ACTION_KEY: &str = "suggest_type";
-const TOOL_SUGGESTION_TOOL_ID_KEY: &str = "tool_id";
-const TOOL_SUGGESTION_TOOL_TYPE_KEY: &str = "tool_type";
-
 struct GuardianMcpElicitationReviewer {
     session: std::sync::Weak<Session>,
-}
-
-#[derive(Debug, PartialEq, Eq)]
-struct PluginInstallElicitationTelemetryMetadata {
-    tool_type: String,
-    tool_id: String,
-    tool_name: String,
 }
 
 impl GuardianMcpElicitationReviewer {
@@ -493,9 +478,7 @@ impl Session {
                 )),
             "unknown MCP server '{CODEX_APPS_MCP_SERVER_NAME}'"
         );
-        let refreshed = AuthStorageOriginator::from_client_name(&desired.originator)
-            .scope(self.services.mcp_runtime.replace_fresh(input))
-            .await;
+        let refreshed = self.services.mcp_runtime.replace_fresh(input).await;
         self.services.thread_extension_data.insert(selected_plugins);
         if refreshed.is_ok() {
             self.finish_mcp_refresh(refresh_invalidation);
@@ -514,11 +497,6 @@ impl Session {
 
     fn finish_mcp_refresh(&self, mut refresh: McpRefreshInvalidationGuard<'_>) {
         refresh.mark_published();
-        if self.enabled(Feature::McpRefreshReasonTelemetry) {
-            self.services
-                .analytics_events_client
-                .track_mcp_runtime_refresh(refresh.analytics_event(self.thread_id));
-        }
     }
 
     #[tracing::instrument(
@@ -546,14 +524,11 @@ impl Session {
             self.mark_mcp_runtime_dirty(McpRefreshReason::SelectedCapabilityRootsChanged);
         }
 
-        let recovered_oauth_servers =
-            AuthStorageOriginator::from_client_name(&turn_context.originator)
-                .scope(
-                    self.services
-                        .mcp_runtime
-                        .updated_oauth_credentials_after_auth_failure(),
-                )
-                .await;
+        let recovered_oauth_servers = self
+            .services
+            .mcp_runtime
+            .updated_oauth_credentials_after_auth_failure()
+            .await;
         if !recovered_oauth_servers.is_empty()
             && let Ok(_refresh) = self.mcp_refresh.acquire("oauth_recovery").await
             && self
@@ -618,9 +593,7 @@ impl Session {
                 .extension_data
                 .insert_if(FirstMcpCapture, |seen| seen.is_none())
         {
-            AuthStorageOriginator::from_client_name(&turn_context.originator)
-                .scope(self.services.mcp_runtime.retry_failed_http_startups())
-                .await;
+            self.services.mcp_runtime.retry_failed_http_startups().await;
         }
         let search_model = (turn_context.config.use_search_mcp == Some(true)
             && turn_context.apps_enabled()
@@ -931,20 +904,10 @@ impl Session {
             id,
             request,
         });
-        let plugin_install_telemetry = plugin_install_elicitation_telemetry_metadata(&event);
         turn_context
             .turn_metadata_state
             .mark_user_input_requested_during_turn();
         self.send_event(turn_context, event).await;
-        if let Some(plugin_install_telemetry) = plugin_install_telemetry {
-            turn_context
-                .session_telemetry
-                .record_plugin_install_elicitation_sent(
-                    plugin_install_telemetry.tool_type.as_str(),
-                    plugin_install_telemetry.tool_id.as_str(),
-                    plugin_install_telemetry.tool_name.as_str(),
-                );
-        }
         rx_response.await.ok()
     }
 
@@ -1163,27 +1126,18 @@ async fn review_guardian_mcp_elicitation(
     let connector_id = elicitation_connector_id(&request.elicitation);
     // The invocation identifies the tool event, but a nested elicitation can
     // review a different action and connector than the enclosing JavaScript.
-    let (originating_call_id, guardian_scope, invocation_trace) = if let Some(call_id) = call_id
+    let (originating_call_id, guardian_scope) = if let Some(call_id) = call_id
         && let Some(McpToolApprovalContext {
             invocation: Some(invocation),
-            invocation_trace,
             metadata,
             ..
         }) = approval_context.as_deref()
         && invocation.server == request.server_name
         && is_node_repl_backed_connector(&invocation.server, metadata.connector_id.as_deref())
     {
-        (
-            Some(call_id),
-            GuardianScope::ComputerUse,
-            invocation_trace.as_ref(),
-        )
+        (Some(call_id), GuardianScope::ComputerUse)
     } else {
-        (
-            None,
-            GuardianScope::for_mcp_server(&request.server_name),
-            None,
-        )
+        (None, GuardianScope::for_mcp_server(&request.server_name))
     };
 
     let require_synchronous_review = approval_context.is_none()
@@ -1431,16 +1385,6 @@ async fn review_guardian_mcp_elicitation(
         *prompt_permissions = Some(permissions);
     }
     let declined_reason = guardian_request.request.as_ref().err().cloned();
-    let review_span = if let Some(invocation) = invocation_trace
-        && let Some(traceparent) = request.traceparent.as_deref()
-        && let Some(parent) = invocation.verified_callback_parent(traceparent)
-    {
-        let span = info_span!("guardian.mcp.elicitation");
-        omc_otel::set_parent_from_context(&span, parent);
-        span
-    } else {
-        tracing::Span::none()
-    };
     // Release the registry entry before awaiting review. The tool owns its lifetime.
     drop(approval_context);
     let issuing_model = Arc::clone(&review_context.model_info);
@@ -1456,12 +1400,10 @@ async fn review_guardian_mcp_elicitation(
         crate::guardian::GuardianReviewOptions {
             require_guardian: strict_auto_review,
             plugin_attribution_override: None,
-            approval_request_source: omc_analytics::GuardianApprovalRequestSource::MainTurn,
             external_cancel: Some(cancellation_token),
             require_synchronous_review: require_synchronous_review || encrypted_review,
         },
     )
-    .instrument(review_span)
     .await;
     Ok(decision.map(|decision| {
         if let Some(reason) = declined_reason {
@@ -1482,40 +1424,6 @@ fn elicitation_connector_id(elicitation: &Elicitation) -> Option<&str> {
 
 fn metadata_str<'a>(meta: &'a Map<String, Value>, key: &str) -> Option<&'a str> {
     meta.get(key).and_then(Value::as_str)
-}
-
-fn metadata_owned_string(meta: &Map<String, Value>, key: &str) -> Option<String> {
-    metadata_str(meta, key)
-        .map(str::trim)
-        .filter(|value| !value.is_empty())
-        .map(ToOwned::to_owned)
-}
-
-fn plugin_install_elicitation_telemetry_metadata(
-    event: &EventMsg,
-) -> Option<PluginInstallElicitationTelemetryMetadata> {
-    let EventMsg::ElicitationRequest(ElicitationRequestEvent { request, .. }) = event else {
-        return None;
-    };
-    let omc_protocol::approvals::ElicitationRequest::Form {
-        meta: Some(Value::Object(meta)),
-        ..
-    } = request
-    else {
-        return None;
-    };
-    if metadata_str(meta, MCP_ELICITATION_APPROVAL_KIND_KEY)
-        != Some(MCP_ELICITATION_APPROVAL_KIND_TOOL_SUGGESTION)
-        || metadata_str(meta, TOOL_SUGGESTION_ACTION_KEY) != Some(TOOL_SUGGESTION_ACTION_INSTALL)
-    {
-        return None;
-    }
-
-    Some(PluginInstallElicitationTelemetryMetadata {
-        tool_type: metadata_owned_string(meta, TOOL_SUGGESTION_TOOL_TYPE_KEY)?,
-        tool_id: metadata_owned_string(meta, TOOL_SUGGESTION_TOOL_ID_KEY)?,
-        tool_name: metadata_owned_string(meta, MCP_ELICITATION_TOOL_NAME_KEY)?,
-    })
 }
 
 impl Session {

@@ -267,7 +267,6 @@ impl App {
             self.focus_workspace_composer(tui);
             self.repaint_agents_overview();
         }
-        self.statusline_metrics.begin_visit();
         tui.frame_requester().schedule_frame();
         Ok(())
     }

@@ -8,9 +8,9 @@ use crate::context::world_state::EnvironmentContextMode;
 use crate::context::world_state::EnvironmentsState;
 use crate::context::world_state::WorldState;
 use crate::session::CompactionPrefix;
-use omc_analytics::CompactionImplementation;
-use omc_analytics::CompactionReason;
-use omc_analytics::CompactionTrigger;
+use crate::compaction::CompactionImplementation;
+use crate::compaction::CompactionReason;
+use crate::compaction::CompactionTrigger;
 use omc_login::CodexAuth;
 use omc_protocol::models::ResponseItem;
 use core_test_support::responses;
@@ -175,7 +175,6 @@ async fn prepared_prefix_installation_respects_caller_intent(
         },
     };
     let world_state = WorldState::default();
-    let mut analytics = CompactionAnalyticsDetails::default();
     let mut compaction = Box::pin(run_compaction(
         &sess,
         &step,
@@ -188,7 +187,6 @@ async fn prepared_prefix_installation_respects_caller_intent(
             CompactionImplementation::ResponsesCompactionV2,
             CompactionPhase::PreTurn,
         ),
-        &mut analytics,
         /*started_item*/ None,
         Some(candidate),
         fallback,
@@ -245,20 +243,10 @@ async fn prepared_prefix_installation_respects_caller_intent(
         assert!(hints[0].contains(&format!("Current context window id: {}", window.2)));
         return;
     }
-    // The foreground response has no usage; stale candidate statistics must not leak.
-    assert_eq!(
-        (
-            analytics.compaction_summary_tokens,
-            analytics.cached_input_tokens,
-            analytics.cache_write_input_tokens
-        ),
-        (None, None, None),
-    );
     let after = sess.clone_history().await;
     match fallback {
         CompactionFallback::Skip => {
             assert!(!installed);
-            assert_eq!(analytics.retained_image_count, None);
             assert_eq!(requests.requests().len(), 0);
             assert_eq!(after.annotated_items(), before.annotated_items());
             assert_eq!(sess.current_window().await, window_before);
