@@ -1034,6 +1034,7 @@ mod tests {
             .expect("lagged marker should arrive before timeout");
         assert!(matches!(event, Some(AppServerEvent::Lagged { skipped: 3 })));
 
+        drop(_commands);
         client.shutdown().await.expect("shutdown should complete");
     }
 
