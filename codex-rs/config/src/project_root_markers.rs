@@ -93,7 +93,10 @@ mod tests {
         let stack = ConfigLayerStack::new(
             vec![
                 ConfigLayerEntry::new(
-                    ConfigLayerSource::User { file: user_path },
+                    ConfigLayerSource::User {
+                        file: user_path,
+                        profile: None,
+                    },
                     toml::toml! { project_root_markers = [".workspace"] }.into(),
                 ),
                 ConfigLayerEntry::new(
