@@ -879,6 +879,7 @@ mod tests {
     use omc_protocol::models::ContentItemKind;
     use omc_protocol::models::InternalChatMessageMetadataPassthrough;
     use omc_protocol::models::MessagePhase;
+    use omc_protocol::protocol::EventMsg;
     use pretty_assertions::assert_eq;
     use std::sync::Mutex;
     use tokio::sync::mpsc;

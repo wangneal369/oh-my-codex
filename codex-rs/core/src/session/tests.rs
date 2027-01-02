@@ -11598,17 +11598,18 @@ async fn remote_compaction_v2_retains_only_the_selected_step(first_attempt: Firs
     };
     let requests = responses::mount_response_sequence(&server, replies).await;
     let mut client_session = session.services.model_client.new_session();
-    crate::compact_remote_v2::run_inline_remote_auto_compact_task(
+    crate::compaction::CompactionCoordinator::run_remote_with_world_state(
         Arc::clone(&session),
         Arc::clone(&primary),
         Arc::clone(&fallback),
-        &mut client_session,
+        Some(&mut client_session),
         Arc::new(
             session
                 .build_world_state_for_step(&fallback, /*new_window*/ true)
                 .await
                 .unwrap(),
         ),
+        omc_analytics::CompactionTrigger::Auto,
         CompactionReason::ModelDownshift,
         CompactionPhase::PreTurn,
         /*candidate*/ None,

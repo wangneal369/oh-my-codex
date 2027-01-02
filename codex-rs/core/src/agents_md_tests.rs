@@ -6,6 +6,7 @@ use crate::environment_selection::EnvironmentConfigOrigin;
 use crate::environment_selection::TurnEnvironmentSnapshot;
 use crate::session::turn_context::TurnEnvironment;
 use omc_config::ConfigLayerEntry;
+use omc_config::ConfigLayerSource;
 use omc_config::ConfigLayerStack;
 use omc_config::ConfigRequirements;
 use omc_config::ConfigRequirementsToml;
@@ -50,6 +51,7 @@ use std::sync::atomic::Ordering;
 use tempfile::TempDir;
 use tokio::sync::Notify;
 use tokio::sync::Semaphore;
+use toml::Value as TomlValue;
 
 #[derive(Clone, Copy)]
 enum InjectedFailure {
