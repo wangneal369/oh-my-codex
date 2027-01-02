@@ -425,3 +425,89 @@ fn does_not_classify_non_sandbox_mode() {
 
     assert!(SandboxDenial::detect(SandboxType::None, &output).is_none());
 }
+
+#[test]
+fn materializes_owned_details_and_formats_model_diagnostics() {
+    let output = make_exec_output(
+        /*exit_code*/ 1,
+        "",
+        "bash: /etc/shadow: Permission denied",
+        "bash: /etc/shadow: Permission denied",
+    );
+    let details = SandboxDenial::detect(SandboxType::LinuxSeccomp, &output)
+        .expect("denial")
+        .into_details();
+    assert_eq!(
+        details,
+        SandboxDenialDetails {
+            backend: "linux_sandbox",
+            reason: "permission_denied",
+            denied_path: Some("/etc/shadow".to_string()),
+        }
+    );
+
+    let with_additional = append_sandbox_denial_diagnostic(
+        &output.aggregated_output.text,
+        Some(&details),
+        SandboxDenialRecovery::EscalationWithAdditionalPermissions,
+    );
+    assert!(with_additional.contains("reason: permission_denied, path: /etc/shadow"));
+    assert!(with_additional.contains("with_additional_permissions"));
+    assert!(with_additional.contains("require_escalated"));
+
+    let escalation_only = format_sandbox_denial_diagnostic(
+        Some(&details),
+        SandboxDenialRecovery::EscalationOnly,
+    );
+    assert!(!escalation_only.contains("with_additional_permissions"));
+    assert!(escalation_only.contains("require_escalated"));
+
+    let disallowed = format_sandbox_denial_diagnostic(
+        None,
+        SandboxDenialRecovery::PolicyDisallowsEscalation,
+    );
+    assert!(disallowed.contains("reason: policy_denied"));
+    assert!(disallowed.contains("escalation prompts are disabled"));
+}
+
+#[cfg(unix)]
+#[test]
+fn preserves_sigsys_reason_across_details_and_diagnostic_formatting() {
+    let output = make_exec_output(
+        /*exit_code*/ EXIT_CODE_SIGNAL_BASE + libc::SIGSYS,
+        "",
+        "",
+        "",
+    );
+    let details = SandboxDenial::detect(SandboxType::LinuxSeccomp, &output)
+        .expect("seccomp sigsys")
+        .into_details();
+    assert_eq!(details.reason, "sigsys");
+    assert_eq!(details.denied_path, None);
+
+    let diagnostic = append_sandbox_denial_diagnostic(
+        &output.aggregated_output.text,
+        Some(&details),
+        SandboxDenialRecovery::EscalationOnly,
+    );
+    assert!(diagnostic.starts_with("Sandbox denial diagnostic: command was blocked by the sandbox (reason: sigsys)."));
+}
+
+#[test]
+fn detects_executor_managed_denial_details_with_path() {
+    let output = make_exec_output(
+        /*exit_code*/ 1,
+        "",
+        r"C:\workspace\protected.txt: Access is denied.",
+        "",
+    );
+    let details = detect_executor_managed_sandbox_denial(&output).expect("executor denial");
+    assert_eq!(
+        details,
+        SandboxDenialDetails {
+            backend: "executor_managed",
+            reason: "access_denied",
+            denied_path: Some(r"C:\workspace\protected.txt".to_string()),
+        }
+    );
+}

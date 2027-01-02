@@ -128,6 +128,19 @@ impl WriteStdinHandler {
             Err(UnifiedExecError::StdinApproval(ToolError::Codex(err))) => {
                 format!("write_stdin approval failed: {err}")
             }
+            Err(UnifiedExecError::SandboxDenied { output, denial, .. }) => {
+                let recovery = crate::tools::sandbox_denial_recovery(
+                    context.step_context.settings.approval_policy(),
+                    session
+                        .features()
+                        .enabled(omc_features::Feature::ExecPermissionApprovals),
+                );
+                omc_sandboxing::append_sandbox_denial_diagnostic(
+                    &output.aggregated_output.text,
+                    denial.as_ref(),
+                    recovery,
+                )
+            }
             Err(err) => format!("write_stdin failed: {err}"),
         };
         Err(FunctionCallError::RespondToModel(message))

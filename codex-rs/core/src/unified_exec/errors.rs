@@ -1,3 +1,4 @@
+use omc_protocol::error::SandboxDenialDetails;
 use omc_protocol::exec_output::ExecToolCallOutput;
 use omc_utils_path_uri::PathUri;
 use std::num::NonZeroUsize;
@@ -28,6 +29,7 @@ pub(crate) enum UnifiedExecError {
     SandboxDenied {
         message: String,
         output: ExecToolCallOutput,
+        denial: Option<SandboxDenialDetails>,
         original_token_count: Option<usize>,
         output_omitted_bytes: Option<NonZeroUsize>,
     },
@@ -44,10 +46,15 @@ impl UnifiedExecError {
         Self::ProcessFailed { message }
     }
 
-    pub(crate) fn sandbox_denied(message: String, output: ExecToolCallOutput) -> Self {
+    pub(crate) fn sandbox_denied(
+        message: String,
+        output: ExecToolCallOutput,
+        denial: Option<SandboxDenialDetails>,
+    ) -> Self {
         Self::SandboxDenied {
             message,
             output,
+            denial,
             original_token_count: None,
             output_omitted_bytes: None,
         }
@@ -60,10 +67,14 @@ impl UnifiedExecError {
     ) -> Self {
         match self {
             Self::SandboxDenied {
-                message, output, ..
+                message,
+                output,
+                denial,
+                ..
             } => Self::SandboxDenied {
                 message,
                 output,
+                denial,
                 original_token_count: Some(original_token_count),
                 output_omitted_bytes,
             },

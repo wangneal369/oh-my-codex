@@ -406,9 +406,19 @@ impl ToolEmitter {
                     let result = Err(FunctionCallError::RespondToModel(response));
                     (event, result)
                 }
-                CodexErrorDetails::Sandbox(SandboxErr::Denied { output, .. }) => {
+                CodexErrorDetails::Sandbox(SandboxErr::Denied { output, denial, .. }) => {
                     let output = output.as_ref().clone();
-                    let response = self.format_exec_output_for_model(&output, ctx);
+                    let recovery = crate::tools::sandbox_denial_recovery(
+                        ctx.turn.approval_policy(),
+                        ctx.session
+                            .features()
+                            .enabled(omc_features::Feature::ExecPermissionApprovals),
+                    );
+                    let response = omc_sandboxing::append_sandbox_denial_diagnostic(
+                        &self.format_exec_output_for_model(&output, ctx),
+                        denial.as_ref(),
+                        recovery,
+                    );
                     // apply_patch can be denied after it has already committed a
                     // known prefix. Reuse the output-bearing path so the visible
                     // item still fails while the turn diff consumes that prefix.
@@ -731,10 +741,68 @@ mod tests {
             Err(ToolError::Codex(CodexErr::Sandbox(SandboxErr::Denied {
                 output: Box::new(output),
                 network_policy_decision: None,
+                denial: Some(omc_protocol::error::SandboxDenialDetails {
+                    backend: "linux_sandbox",
+                    reason: "sigsys",
+                    denied_path: None,
+                }),
             }))),
             PatchApplyStatus::Failed,
         )
         .await;
+    }
+
+    #[tokio::test]
+    async fn denied_apply_patch_surfaces_structured_sandbox_diagnostic() {
+        let (session, turn, _rx_event) =
+            make_session_and_context_with_dynamic_tools_and_rx(Vec::new()).await;
+        let dir = tempdir().expect("tempdir");
+        let cwd = PathUri::from_host_native_path(dir.path()).expect("absolute cwd");
+        let output = ExecToolCallOutput {
+            exit_code: 1,
+            stderr: omc_protocol::exec_output::StreamOutput::new(
+                "open /etc/hosts: Permission denied".to_string(),
+            ),
+            aggregated_output: omc_protocol::exec_output::StreamOutput::new(
+                "open /etc/hosts: Permission denied".to_string(),
+            ),
+            ..Default::default()
+        };
+        let err = ToolEmitter::ApplyPatch {
+            changes: Arc::default(),
+            auto_approved: false,
+            cwd: RegisteredPath::new("local".into(), cwd),
+        }
+        .finish(
+            ToolEventCtx::new(
+                session.as_ref(),
+                turn.as_ref(),
+                turn.model_info(),
+                "call-id",
+                /*turn_diff_tracker*/ None,
+            ),
+            Err(ToolError::Codex(CodexErr::Sandbox(SandboxErr::Denied {
+                output: Box::new(output),
+                network_policy_decision: None,
+                denial: Some(omc_protocol::error::SandboxDenialDetails {
+                    backend: "linux_sandbox",
+                    reason: "permission_denied",
+                    denied_path: Some("/etc/hosts".to_string()),
+                }),
+            }))),
+            /*applied_patch_delta*/ None,
+        )
+        .await
+        .expect_err("denied apply_patch must respond to model");
+
+        let FunctionCallError::RespondToModel(message) = err else {
+            panic!("expected RespondToModel, got {err:?}");
+        };
+        assert!(
+            message.contains("Sandbox denial diagnostic: command was blocked by the sandbox (reason: permission_denied, path: /etc/hosts)."),
+            "unexpected diagnostic message: {message}"
+        );
+        assert!(message.contains("Recovery:"), "missing recovery guidance: {message}");
     }
 
     #[tokio::test]

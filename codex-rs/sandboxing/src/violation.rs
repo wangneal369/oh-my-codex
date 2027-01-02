@@ -1,106 +1,101 @@
 use crate::SandboxType;
 use omc_network_proxy::BlockedRequest;
+use omc_protocol::error::SandboxDenialDetails;
 use omc_protocol::exec_output::ExecToolCallOutput;
 use tracing::warn;
 
 #[cfg(unix)]
 const EXIT_CODE_SIGNAL_BASE: i32 = 128;
 
-const SANDBOX_DENIED_KEYWORDS: &[(&str, &str)] = &[
+struct DenialPhrase {
+    needle: &'static str,
+    reason: &'static str,
+    extracts_path: bool,
+}
+
+const fn phrase(needle: &'static str, reason: &'static str, extracts_path: bool) -> DenialPhrase {
+    DenialPhrase {
+        needle,
+        reason,
+        extracts_path,
+    }
+}
+
+const DENIAL_PHRASES: &[DenialPhrase] = &[
     // POSIX / macOS / Linux filesystem errors
-    ("operation not permitted", "operation_not_permitted"),
-    ("permission denied", "permission_denied"),
-    ("read-only file system", "read_only_file_system"),
-    ("read-only filesystem", "read_only_file_system"),
-    ("failed to write file", "failed_to_write_file"),
+    phrase("operation not permitted", "operation_not_permitted", true),
+    phrase("permission denied", "permission_denied", true),
+    phrase("read-only file system", "read_only_file_system", true),
+    phrase("read-only filesystem", "read_only_file_system", true),
+    phrase("failed to write file", "failed_to_write_file", false),
     // Windows filesystem / ACL errors
-    ("access is denied", "access_denied"),
+    phrase("access is denied", "access_denied", true),
     // Contextual sandbox policy denials (avoid bare "sandbox" false positives)
-    ("seccomp", "policy_denied"),
-    ("landlock", "policy_denied"),
-    ("sandbox denied", "policy_denied"),
-    ("denied by sandbox", "policy_denied"),
-    ("denied by the sandbox", "policy_denied"),
-    ("blocked by sandbox", "policy_denied"),
-    ("blocked by the sandbox", "policy_denied"),
-    ("sandbox violation", "policy_denied"),
-    ("sandbox policy denied", "policy_denied"),
-    ("sandbox policy violation", "policy_denied"),
-    ("sandbox-exec:", "policy_denied"),
-    ("not permitted by sandbox", "policy_denied"),
-    ("disallowed by sandbox", "policy_denied"),
-    ("denied by seatbelt", "policy_denied"),
-    ("denied by the codex sandbox", "policy_denied"),
-    ("denied by the omc sandbox", "policy_denied"),
-    ("no permissions", "policy_denied"),
-    ("bwrap: creating new namespace failed", "policy_denied"),
+    phrase("seccomp", "policy_denied", false),
+    phrase("landlock", "policy_denied", false),
+    phrase("sandbox denied", "policy_denied", false),
+    phrase("denied by sandbox", "policy_denied", false),
+    phrase("denied by the sandbox", "policy_denied", false),
+    phrase("blocked by sandbox", "policy_denied", false),
+    phrase("blocked by the sandbox", "policy_denied", false),
+    phrase("sandbox violation", "policy_denied", false),
+    phrase("sandbox policy denied", "policy_denied", false),
+    phrase("sandbox policy violation", "policy_denied", false),
+    phrase("sandbox-exec:", "policy_denied", false),
+    phrase("not permitted by sandbox", "policy_denied", false),
+    phrase("disallowed by sandbox", "policy_denied", false),
+    phrase("denied by seatbelt", "policy_denied", false),
+    phrase("denied by the codex sandbox", "policy_denied", false),
+    phrase("denied by the omc sandbox", "policy_denied", false),
+    phrase("no permissions", "policy_denied", false),
+    phrase("bwrap: creating new namespace failed", "policy_denied", false),
     // Simplified Chinese (zh-CN)
-    ("拒绝访问", "access_denied"),
-    ("权限不够", "permission_denied"),
-    ("权限不足", "permission_denied"),
-    ("没有权限", "permission_denied"),
-    ("不允许的操作", "operation_not_permitted"),
-    ("只读文件系统", "read_only_file_system"),
+    phrase("拒绝访问", "access_denied", true),
+    phrase("权限不够", "permission_denied", true),
+    phrase("权限不足", "permission_denied", true),
+    phrase("没有权限", "permission_denied", false),
+    phrase("不允许的操作", "operation_not_permitted", true),
+    phrase("只读文件系统", "read_only_file_system", true),
     // Traditional Chinese (zh-TW)
-    ("存取被拒", "access_denied"),
-    ("拒絕存取", "access_denied"),
-    ("權限不足", "permission_denied"),
-    ("不允許的操作", "operation_not_permitted"),
-    ("唯讀檔案系統", "read_only_file_system"),
+    phrase("存取被拒", "access_denied", true),
+    phrase("拒絕存取", "access_denied", true),
+    phrase("權限不足", "permission_denied", true),
+    phrase("不允許的操作", "operation_not_permitted", true),
+    phrase("唯讀檔案系統", "read_only_file_system", true),
     // Japanese (ja)
-    ("アクセスが拒否されました", "access_denied"),
-    ("許可がありません", "permission_denied"),
-    ("許可されていない操作です", "operation_not_permitted"),
-    ("読み込み専用ファイルシステムです", "read_only_file_system"),
+    phrase("アクセスが拒否されました", "access_denied", true),
+    phrase("許可がありません", "permission_denied", true),
+    phrase("許可されていない操作です", "operation_not_permitted", true),
+    phrase("読み込み専用ファイルシステムです", "read_only_file_system", true),
     // Korean (ko)
-    ("액세스가 거부되었습니다", "access_denied"),
-    ("허가 거부", "permission_denied"),
-    ("명령을 허용하지 않음", "operation_not_permitted"),
-    ("읽기 전용 파일 시스템", "read_only_file_system"),
+    phrase("액세스가 거부되었습니다", "access_denied", true),
+    phrase("허가 거부", "permission_denied", true),
+    phrase("명령을 허용하지 않음", "operation_not_permitted", false),
+    phrase("읽기 전용 파일 시스템", "read_only_file_system", false),
     // German (de)
-    ("zugriff verweigert", "access_denied"),
-    ("keine berechtigung", "permission_denied"),
-    ("die operation ist nicht erlaubt", "operation_not_permitted"),
+    phrase("zugriff verweigert", "access_denied", true),
+    phrase("keine berechtigung", "permission_denied", true),
+    phrase("die operation ist nicht erlaubt", "operation_not_permitted", false),
     // French (fr)
-    ("accès refusé", "access_denied"),
-    ("permission non accordée", "permission_denied"),
-    ("opération non permise", "operation_not_permitted"),
+    phrase("accès refusé", "access_denied", true),
+    phrase("permission non accordée", "permission_denied", true),
+    phrase("opération non permise", "operation_not_permitted", false),
     // Spanish (es)
-    ("acceso denegado", "access_denied"),
-    ("permiso denegado", "permission_denied"),
-    ("operación no permitida", "operation_not_permitted"),
+    phrase("acceso denegado", "access_denied", true),
+    phrase("permiso denegado", "permission_denied", true),
+    phrase("operación no permitida", "operation_not_permitted", true),
 ];
 
-const PATH_MARKERS: &[&str] = &[
-    "operation not permitted",
-    "permission denied",
-    "read-only file system",
-    "read-only filesystem",
-    "access is denied",
-    "拒绝访问",
-    "权限不够",
-    "权限不足",
-    "不允许的操作",
-    "只读文件系统",
-    "存取被拒",
-    "拒絕存取",
-    "權限不足",
-    "不允許的操作",
-    "唯讀檔案系統",
-    "アクセスが拒否されました",
-    "許可がありません",
-    "許可されていない操作です",
-    "読み込み専用ファイルシステムです",
-    "액세스가 거부되었습니다",
-    "허가 거부",
-    "zugriff verweigert",
-    "keine berechtigung",
-    "accès refusé",
-    "permission non accordée",
-    "acceso denegado",
-    "permiso denegado",
-    "operación no permitida",
-];
+/// Recovery guidance options rendered in model-facing sandbox denial diagnostics.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SandboxDenialRecovery {
+    /// Escalation prompts are disabled by the active approval policy.
+    PolicyDisallowsEscalation,
+    /// Escalation is allowed, including `with_additional_permissions` and `require_escalated`.
+    EscalationWithAdditionalPermissions,
+    /// Escalation is allowed via `require_escalated` only.
+    EscalationOnly,
+}
 
 /// A likely denial, borrowing the matching stream until the caller opts into diagnostics.
 pub struct SandboxDenial<'a> {
@@ -142,16 +137,6 @@ impl<'a> SandboxDenial<'a> {
         None
     }
 
-    /// Classify the denial reason and optional denied path for an already-confirmed
-    /// sandbox denial, regardless of exit code.
-    pub fn from_confirmed_denial_output(exec_output: &'a ExecToolCallOutput) -> Option<Self> {
-        filesystem_reason_from_output_any_exit(exec_output).map(|(reason, output)| Self {
-            backend: "sandbox",
-            reason,
-            output: Some(output),
-        })
-    }
-
     /// Record the detected denial only when the caller permits output-derived diagnostics.
     pub fn record(&self) {
         warn!(
@@ -169,11 +154,72 @@ impl<'a> SandboxDenial<'a> {
     pub fn denied_path(&self) -> Option<&str> {
         self.output.and_then(extract_denied_path_from_text)
     }
+
+    /// Materialize an owned classification that can travel across error seams without re-parsing.
+    pub fn into_details(&self) -> SandboxDenialDetails {
+        SandboxDenialDetails {
+            backend: self.backend,
+            reason: self.reason,
+            denied_path: self.denied_path().map(str::to_owned),
+        }
+    }
+}
+
+/// Classify a denial from text when the executor did not report a local sandbox backend.
+pub fn detect_executor_managed_sandbox_denial(
+    exec_output: &ExecToolCallOutput,
+) -> Option<SandboxDenialDetails> {
+    let (reason, output) = filesystem_reason_from_output(exec_output)?;
+    Some(SandboxDenialDetails {
+        backend: "executor_managed",
+        reason,
+        denied_path: extract_denied_path_from_text(output).map(str::to_owned),
+    })
 }
 
 /// An executor that did not report its backend only supports text-based detection.
 pub fn is_likely_executor_managed_sandbox_denied(exec_output: &ExecToolCallOutput) -> bool {
-    filesystem_reason_from_output(exec_output).is_some()
+    detect_executor_managed_sandbox_denial(exec_output).is_some()
+}
+
+/// Format a structured model-facing sandbox denial diagnostic from owned details.
+pub fn format_sandbox_denial_diagnostic(
+    denial: Option<&SandboxDenialDetails>,
+    recovery: SandboxDenialRecovery,
+) -> String {
+    let reason = denial.map_or("policy_denied", |details| details.reason);
+    let detail = match denial.and_then(|details| details.denied_path.as_deref()) {
+        Some(path) => format!("reason: {reason}, path: {path}"),
+        None => format!("reason: {reason}"),
+    };
+    let guidance = match recovery {
+        SandboxDenialRecovery::EscalationWithAdditionalPermissions => {
+            "Recovery: stay within allowed workspace paths, or retry with sandbox_permissions=\"with_additional_permissions\" (with additional_permissions) or sandbox_permissions=\"require_escalated\" (with justification) if broader access is needed."
+        }
+        SandboxDenialRecovery::EscalationOnly => {
+            "Recovery: stay within allowed workspace paths, or retry with sandbox_permissions=\"require_escalated\" (with justification) if broader access is needed."
+        }
+        SandboxDenialRecovery::PolicyDisallowsEscalation => {
+            "Recovery: escalation prompts are disabled by the current approval policy; stay within allowed workspace paths or ask the user to relax sandbox permissions."
+        }
+    };
+    format!("Sandbox denial diagnostic: command was blocked by the sandbox ({detail}).\n{guidance}")
+}
+
+/// Append a formatted sandbox denial diagnostic to model-facing tool output.
+pub fn append_sandbox_denial_diagnostic(
+    base_output: &str,
+    denial: Option<&SandboxDenialDetails>,
+    recovery: SandboxDenialRecovery,
+) -> String {
+    let diagnostic = format_sandbox_denial_diagnostic(denial, recovery);
+    if base_output.is_empty() {
+        diagnostic
+    } else if base_output.ends_with('\n') {
+        format!("{base_output}\n{diagnostic}")
+    } else {
+        format!("{base_output}\n\n{diagnostic}")
+    }
 }
 
 /// Record a network sandbox violation from a managed-proxy blocked request.
@@ -196,12 +242,6 @@ fn filesystem_reason_from_output(exec_output: &ExecToolCallOutput) -> Option<(&'
     if exec_output.exit_code == 0 {
         return None;
     }
-    filesystem_reason_from_output_any_exit(exec_output)
-}
-
-fn filesystem_reason_from_output_any_exit(
-    exec_output: &ExecToolCallOutput,
-) -> Option<(&'static str, &str)> {
     [
         exec_output.stderr.text.as_str(),
         exec_output.stdout.text.as_str(),
@@ -215,9 +255,9 @@ fn filesystem_reason_from_output_any_exit(
 }
 
 fn match_reason_in_lower(lower: &str) -> Option<&'static str> {
-    if let Some(reason) = SANDBOX_DENIED_KEYWORDS
+    if let Some(reason) = DENIAL_PHRASES
         .iter()
-        .find_map(|&(needle, reason)| lower.contains(needle).then_some(reason))
+        .find_map(|entry| lower.contains(entry.needle).then_some(entry.reason))
     {
         return Some(reason);
     }
@@ -235,10 +275,10 @@ fn extract_denied_path_from_text(text: &str) -> Option<&str> {
 
         for (sep_idx, sep) in line.match_indices([':', '：']) {
             let trimmed_after = line[sep_idx + sep.len()..].trim_start();
-            if PATH_MARKERS
-                .iter()
-                .any(|marker| strip_prefix_case_insensitive(trimmed_after, marker).is_some())
-                && let Some(path) = extract_path_prefix(&line[..sep_idx])
+            if DENIAL_PHRASES.iter().any(|entry| {
+                entry.extracts_path
+                    && strip_prefix_case_insensitive(trimmed_after, entry.needle).is_some()
+            }) && let Some(path) = extract_path_prefix(&line[..sep_idx])
             {
                 return Some(path);
             }
